@@ -152,16 +152,20 @@ class WebCalibratorTests(unittest.TestCase):
 
     def test_07_import_inputs_through_real_file_controls(self):
         self.browser.open((self.package / '标定工具.html').as_uri())
-        for filename, expected_sources, expected_entries in [('标准头小翌11.18.afs', 1, 153), ('墨甲2号原始标定.json', 2, 153), ('标准头小翌12.2.json', 3, 136)]:
+        samples = ROOT / 'web/calibrator/examples'
+        bom_file = self.folder / 'UTF8_BOM.json'
+        bom_file.write_bytes(b'\xef\xbb\xbf' + (samples / '标准头小翌12.2.json').read_bytes())
+        for file, expected_sources, expected_entries in [(samples / '标准头小翌11.18.afs', 1, 153), (samples / '墨甲2号原始标定.json', 2, 153), (samples / '标准头小翌12.2.json', 3, 136), (bom_file, 4, 136)]:
             doc = self.browser.call('DOM.getDocument')['root']['nodeId']
             selector = self.browser.call('DOM.querySelector', dict(nodeId=doc, selector='#import'))['nodeId']
-            self.browser.call('DOM.setFileInputFiles', dict(nodeId=selector, files=[str(ROOT / 'web/calibrator/examples' / filename)]))
+            self.browser.call('DOM.setFileInputFiles', dict(nodeId=selector, files=[str(file)]))
             import time
             time.sleep(.2)
             value = self.browser.evaluate('({sources:CalibratorApp.project.sources.length, entries:CalibratorApp.report().participatingEntries, error:document.getElementById("error").hidden?null:document.getElementById("error").textContent})')
             self.assertIsNone(value['error'])
             self.assertEqual(value['entries'], expected_entries)
             self.assertEqual(value['sources'], expected_sources)
+            self.assertEqual(self.browser.evaluate('CalibratorApp.project.sources.at(-1).sha256'), hashlib.sha256(file.read_bytes()).hexdigest())
 
     def test_08_latest_sample_button_uses_own_metadata(self):
         result = self.browser.evaluate("""(async () => {document.getElementById('latest-sample').click(); await new Promise(r=>setTimeout(r,30)); return {entries:CalibratorApp.report().participatingEntries,fileConflicts:CalibratorApp.report().fileConflicts,source:CalibratorApp.project.sources[0].name,hasLegacyRanges:CalibratorApp.project.axes.some(a=>a.fileMin!==null),captureDisabled:document.getElementById('capture').disabled,states:CalibratorApp.ctrl.states.size,sent:document.getElementById('sent').textContent};})()""")

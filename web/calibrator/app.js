@@ -111,7 +111,7 @@
     if (file.size > 4 * 1024 * 1024) throw new Error('文件最多4MiB');
     const source = await file.text(), next = C.importData(source, file.name, project);
     if (crypto.subtle && next.sources.length) {
-      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+      const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
       next.sources[next.sources.length - 1].sha256 = [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2, '0')).join('');
     }
     await replace(next); $('import').value = '';
