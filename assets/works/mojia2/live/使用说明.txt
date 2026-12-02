@@ -1,0 +1,9 @@
+翌脑科技：离线节目制作与预览
+
+1. 双击各作品目录里的 preview.html，再点播放，即可听音频并查看头部动作示意。无需Orin或舵机，不依赖联网。示意图不是硅胶脸仿真。
+2. 00012_live 是白骨夫人Live：音频、52通道面部及既有面部目标完全保留，增加独立颈部编排。
+3. video_495ce81f 是参考视频的演唱模仿：使用视频原声解码音频，提取面部动作和相对头部姿态，做平滑和减幅；开头结尾0.2秒面部渐入渐出。
+4. face_targets.json 可供当前墨甲2号的面部入口预览；neck_score.json 是颈部角度编排；source.json 是61通道源动画。
+5. 墨甲2号的颈部几何尚待确认，目前没有开放颈部真机执行。neck_motor_candidate.json 仅用旧墨甲CAD作数值示意，不是可直接播放的电机文件。
+6. performance.json 和 production.json 记录来源、哈希、制作参数与限制；neck_trajectory.png 是角度曲线。
+7. 原版作品未覆盖。实物试播与口部联动开关的测试命令见项目 docs/developer/MOJIA2_CALIBRATION.md 及 SONG_LIBRARY.md。

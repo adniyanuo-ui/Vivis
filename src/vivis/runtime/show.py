@@ -512,6 +512,7 @@ def main(argv=None,vision_readiness=None):
                              mouth_speed_override=profile.get('mouth_speed_override'),
                              mouth_command_mode=profile['mouth_command_mode'],direct_position_ids=profile['direct_position_ids'],
                              mouth_coordination=profile['mouth_coordination'],
+                             work_neck_status=work.get('neck_status'),neck_score_applied=False,
                              acceleration_control='servo_register_41',
                              upstream_trajectory=trajectory_settings,
                              parallel_neck=parallel_settings['enabled'],
@@ -540,6 +541,7 @@ def main(argv=None,vision_readiness=None):
     summary['parallel_neck_enabled']=parallel_settings['enabled']
     summary['mouth_command_mode']=profile['mouth_command_mode']
     summary['mouth_coordination']=profile['mouth_coordination']
+    summary['work_neck_status']=work.get('neck_status')
     summary['round_lip_gain_report']=profile['round_lip_gain_report']
     summary['mouth_speed_override']=profile.get('mouth_speed_override')
     summary['homing']={}

@@ -79,7 +79,7 @@ class Robot:
             raise ValueError('Work was generated with another calibration')
         for key in ('audio', 'targets'):
             w[key] = ROOT / w[key]
-        for key in ('source_clip','inference_audio','inference_alignment'):
+        for key in ('source_clip','inference_audio','inference_alignment','neck_score'):
             if key in w:w[key]=ROOT/w[key]
         return w
 
