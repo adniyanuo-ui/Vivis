@@ -43,7 +43,9 @@ class Mojia2RuntimeTests(unittest.TestCase):
         active={a['id'] for a in self.robot.home('face')['axes']}
         snapshots=[s for s in scan['axes'] if s['id'] in active]
         speeds,plan=startup_plan(self.robot.startup(inventory_ids=active),snapshots,60)
-        self.assertEqual(set(speeds.values()),{300})
+        mouth={10,11,12,13,15,25,26,27,28,29,30,31,35,36}
+        self.assertEqual(speeds,{sid:1200 if sid in mouth else 1000 for sid in active})
+        self.assertNotIn(300,speeds.values())
         self.assertTrue(plan)
         self.assertTrue(all(p['address']==46 and p['width']==2 and p['target']==60 for p in plan))
         self.assertFalse(any('pid_raw' in a or 'deadband_raw' in a for a in self.robot.startup(inventory_ids=active)['axes']))
