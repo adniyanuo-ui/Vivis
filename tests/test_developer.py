@@ -249,7 +249,7 @@ class DeveloperResourcesTests(unittest.TestCase):
         finally:preview.close()
 
     def test_camera_only_service_publishes_the_identity_expected_by_the_launcher(self):
-        import hashlib,time
+        import hashlib,signal,time
         from vivis.vision import service
         from vivis.vision.policy import VERSION
         from vivis.runtime.developer import compatible_vision
@@ -257,7 +257,13 @@ class DeveloperResourcesTests(unittest.TestCase):
         camera=Mock();camera.actual={};camera.get.side_effect=lambda:(1,time.monotonic(),None)
         detector=Mock();detector.detect.side_effect=lambda sample:(dict(schema_version=VERSION,
             sequence=1,timestamp_monotonic=sample[1],target=None),b'jpeg',dict(processing_ms=1.,faces=0))
-        preview=Mock();preview.update.side_effect=lambda state,jpeg=None:states.append({**state,'service_age_s':0.})
+        preview=Mock()
+        def published(state,jpeg=None):
+            states.append({**state,'service_age_s':0.})
+            # Validate the first published identity, not host-dependent40ms
+            # startup timing. Invoke the installed handler without an OS signal.
+            signal.getsignal(signal.SIGTERM)(signal.SIGTERM,None)
+        preview.update.side_effect=published
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);path=root/'config.json';path.write_text(json.dumps(config))
             presence=root/'configs/perception/speech_presence.json';presence.parent.mkdir(parents=True)
@@ -265,7 +271,7 @@ class DeveloperResourcesTests(unittest.TestCase):
             with patch.object(service,'ROOT',root),patch.object(service,'LatestCamera',return_value=camera),\
                     patch.object(service,'FaceVision',return_value=detector),patch.object(service,'Preview',return_value=preview),\
                     patch.object(service.socket,'socket'),redirect_stdout(io.StringIO()):
-                service.main(['--config',str(path),'--output',str(root/'vision'),'--seconds','.04'])
+                service.main(['--config',str(path),'--output',str(root/'vision'),'--seconds','5'])
             self.assertTrue(states)
             digest=hashlib.sha256(path.read_bytes()).hexdigest()
             self.assertTrue(compatible_vision(states[0],config,digest))

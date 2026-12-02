@@ -397,6 +397,7 @@ def main(argv=None,vision_readiness=None):
     parser.add_argument('--repeat',type=int,default=3)
     parser.add_argument('--mouth-gain',type=float,default=1.,help='Mouth displacement multiplier, clipped to existing command limits')
     parser.add_argument('--round-lip-gain',type=float,default=1.,help='Runtime MouthFunnel/MouthPucker channel multiplier')
+    parser.add_argument('--jaw-forward-gain',type=float,default=1.,help='Runtime JawForward channel multiplier')
     parser.add_argument('--mouth-speed',type=int,help='Task RAM speed preset for calibrated mouth axes')
     parser.add_argument('--mouth-command-mode',choices=('limited','lips-direct'),
                         help='Default from robot; lips-direct uses its calibrated direct group, keeping hardware speed and homing')
@@ -446,8 +447,9 @@ def main(argv=None,vision_readiness=None):
         config['control']['axes']=[a for a in config['control']['axes'] if a['id'] not in (7,22)]
         config['control']['held_eye_ids']=[7,22]
     ids,positions,fps=load_targets(args.targets,original,args.audio,calibration)
-    from vivis.motion.channel_gain import round_lip_gain_targets
-    positions,channel_gain_report=round_lip_gain_targets(robot,work,ids,positions,fps,args.round_lip_gain)
+    from vivis.motion.channel_gain import mouth_channel_gain_targets
+    positions,channel_gain_report=mouth_channel_gain_targets(robot,work,ids,positions,fps,
+                                                           args.round_lip_gain,args.jaw_forward_gain)
     original['round_lip_gain_report']=channel_gain_report
     profile,ids,trajectory=prepare(config,original,ids,positions,args.authorized_tongue_observation,args.mouth_gain,telemetry_policy,args.mode,args.mouth_command_mode)
     if fps!=60:parser.error('The reviewed combined controller requires the 60 FPS source')

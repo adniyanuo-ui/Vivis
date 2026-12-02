@@ -33,6 +33,9 @@ class TransitionTests(unittest.IsolatedAsyncioTestCase):
     async def cleanup_speech(self):
         self.s.cancel_farewell('test_cleanup')
         if self.s.farewell_task:await asyncio.gather(self.s.farewell_task,return_exceptions=True)
+        # These tests call _connection directly rather than the service run()
+        # owner, so they also own its expression publisher's shutdown.
+        await asyncio.to_thread(self.s.conversation_animation.close)
 
     def body(self,count=1,pending=False):
         now=time.monotonic();self.pub.last=-float('inf')

@@ -168,6 +168,7 @@ def run_example(mode, argv=None, default_work='wz2', default_repeat=1):
     parser.add_argument('--home-only', action='store_true')
     parser.add_argument('--mouth-gain', type=float)
     parser.add_argument('--round-lip-gain',type=float,default=1.,help='Runtime MouthFunnel/MouthPucker channel multiplier')
+    parser.add_argument('--jaw-forward-gain',type=float,default=1.,help='Runtime JawForward channel multiplier')
     parser.add_argument('--mouth-speed',type=int,help='Task RAM speed for calibrated mouth axes; default saved hardware speed')
     parser.add_argument('--mouth-command-mode',choices=('limited','lips-direct'),
                         help='Default from robot; direct mouth group is configured per robot')
@@ -205,6 +206,7 @@ def run_example(mode, argv=None, default_work='wz2', default_repeat=1):
                '--mouth-gain', str(args.mouth_gain if args.mouth_gain is not None else defaults['mouth_gain']),
                '--mouth-command-mode',args.mouth_command_mode,
                '--round-lip-gain',str(args.round_lip_gain),
+               '--jaw-forward-gain',str(args.jaw_forward_gain),
                '--home-speed', str(args.home_speed if args.home_speed is not None else
                                     json.loads(robot.resolve('homing').read_text())['home_speed_counts_s']),
                '--control-fps', str(args.control_fps or defaults['control_hz']),
@@ -266,7 +268,9 @@ def run_example(mode, argv=None, default_work='wz2', default_repeat=1):
         if args.mouth_speed is not None:
             print(f'口部速度对照：{args.mouth_speed}计数/秒；通过原启动流程写入并核验SRAM，默认配置不改。',flush=True)
         if args.round_lip_gain!=1.:
-            print(f'圆唇通道增益：MouthFunnel/MouthPucker ×{args.round_lip_gain}；原素材及其他通道保持。',flush=True)
+            print(f'圆唇通道增益：MouthFunnel/MouthPucker ×{args.round_lip_gain}；按原标定组合换算。',flush=True)
+        if args.jaw_forward_gain!=1.:
+            print(f'前突通道增益：JawForward ×{args.jaw_forward_gain}；包含标定中关联的下颌动作，原素材及限位保持。',flush=True)
         if args.mouth_command_mode=='lips-direct' and not args.home_only:
             direct=direct_mouth_ids(robot.motion_profile())
             print(f'口型对照：歌曲阶段直接发送{len(direct)}个口型轴的映射目标；启动避让、回中和硬件限速保留。',flush=True)

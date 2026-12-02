@@ -142,6 +142,41 @@ class MouthCommandTests(unittest.TestCase):
                 with self.assertRaises(ValueError):play(profile,[2,12],trajectory,60,'fake',Path(directory)/'log.json',Path(directory)/'STOP')
                 hardware.assert_not_called();audio.assert_not_called()
 
+    def test_forward_scope_sends_id35_direct_with_hardware_speed_and_bounded_approach(self):
+        profile,bus,clock=self.fixture(True)
+        forward=copy.deepcopy(profile['motors'][-1]);forward.update(id=35,max_speed_counts_s=1200)
+        profile['motors'].append(forward)
+        profile.update(mouth_motion_ids=[12,35],direct_mouth_scope='round-lip-jaw-forward',
+                       jaw_forward_motion_ids=[35],direct_position_ids=[12,35])
+        snapshot=bus.snapshot.side_effect;feedback=bus.feedback.side_effect;goals=bus.goals.side_effect
+        position={35:2047}
+        bus.snapshot.side_effect=lambda sid:({**snapshot(12),'position_raw':position[35]} if sid==35 else snapshot(sid))
+        bus.feedback.side_effect=lambda sid:({**feedback(12),'position':position[35]} if sid==35 else feedback(sid))
+        def send(targets,speeds):
+            goals(targets,speeds);position[35]=targets[35]
+        bus.goals.side_effect=send
+        trajectory=np.full((9,3),2250.);trajectory[0]=[2047,2047,2100]
+        with tempfile.TemporaryDirectory() as directory,patch('vivis.runtime.playback.Bus',return_value=bus), \
+             patch('vivis.runtime.playback.AudioClock',return_value=clock):
+            result=play(profile,[2,12,35],trajectory,60,'fake',Path(directory)/'log.json',Path(directory)/'STOP')
+        self.assertTrue(result['completed']);self.assertGreater(result['initial_approach_commands'],1)
+        for event in result['events']:
+            self.assertEqual(event['goals'][35],round(trajectory[event['frame'],2]))
+        initial=bus.goals.call_args_list[:result['initial_approach_commands']]
+        self.assertTrue(all(call.args[0][35]<=2100 for call in initial))
+        for call in bus.goals.call_args_list:self.assertEqual(call.args[1][35],1200)
+
+    def test_mojia2_direct_scope_does_not_include_tongue_and_old_heads_are_unchanged(self):
+        from vivis.paths import ROOT
+        from vivis.motion.mapping import direct_mouth_ids
+        robot=Robot(ROOT/'configs/robots/mojia2/robot.json');profile=robot.motion_profile()
+        self.assertEqual(profile['jaw_forward_motion_ids'],[31,35])
+        self.assertEqual(direct_mouth_ids(profile),[10,12,13,15,25,27,28,30,31,35])
+        self.assertFalse({29,36}&set(direct_mouth_ids(profile)))
+        original=Robot().motion_profile()
+        self.assertEqual(original['direct_mouth_scope'],'round-lip-jaw')
+        self.assertNotIn(35,direct_mouth_ids(original))
+
     def test_jaw_song_targets_are_direct_but_initial_approach_and_1500_speed_remain(self):
         profile,bus,clock=self.fixture(True)
         jaw=copy.deepcopy(profile['motors'][-1]);jaw.update(id=31,max_speed_counts_s=1500)

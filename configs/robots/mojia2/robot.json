@@ -31,7 +31,8 @@
     "usb_volume_times_three": false,
     "authorized_tongue_observation": true,
     "hold_vertical_eyes": false,
-    "mouth_command_mode": "limited"
+    "mouth_command_mode": "lips-direct",
+    "direct_mouth_scope": "round-lip-jaw-forward"
   },
   "cameras": {
     "right": {

@@ -21,7 +21,7 @@ class Robot:
             raise ValueError('Unsupported robot definition')
         defaults=self.definition.get('defaults',{})
         if (defaults.get('mouth_command_mode','limited') not in ('limited','lips-direct')
-                or defaults.get('direct_mouth_scope','round-lip-jaw') not in ('round-lip-jaw','all')):
+                or defaults.get('direct_mouth_scope','round-lip-jaw') not in ('round-lip-jaw','round-lip-jaw-forward','all')):
             raise ValueError('Invalid robot mouth delivery configuration')
         self.directory = self.path.parent
         self.calibration = self.resolve('calibration')
@@ -106,6 +106,8 @@ class Robot:
             if shape['shape'] in ('MouthFunnel','MouthPucker') for point in shape['positions'] if point['id'] not in self.excluded_actuator_ids})
         p['jaw_open_motion_ids']=sorted({point['id'] for shape in shapes
             if shape['shape']=='JawOpen' for point in shape['positions'] if point['id'] not in self.excluded_actuator_ids})
+        p['jaw_forward_motion_ids']=sorted({point['id'] for shape in shapes
+            if shape['shape']=='JawForward' for point in shape['positions'] if point['id'] not in self.excluded_actuator_ids})
         if hasattr(self,'mouth_speed_override'):
             p['mouth_speed_override']=copy.deepcopy(self.mouth_speed_override)
         apply_policy(p, self.telemetry())
