@@ -13,7 +13,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'web/calibrator'
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 
 
 def data():
@@ -22,6 +22,7 @@ def data():
     afs = json.loads((SOURCE / 'examples/标准头小翌11.18.afs').read_text())
     runtime = json.loads((SOURCE / 'examples/墨甲2号原始标定.json').read_text())
     updated_runtime = json.loads((SOURCE / 'examples/标准头小翌12.2.json').read_text())
+    formal_runtime = json.loads((SOURCE / 'examples/标准头小翌12.2_过滤±5.json').read_text())
     hardware = json.loads((ROOT / 'configs/robots/mojia/hardware.json').read_text())
     translations = {
         'BrowDownLeft': '左眉下压', 'BrowDownRight': '右眉下压', 'BrowInnerUp': '眉心抬起',
@@ -42,7 +43,7 @@ def data():
             translations[key + suffix] = side + name
     return dict(version=VERSION, channels=channels, translations=translations,
                 roles=[dict(id=a['id'], name=a['role']) for a in hardware['axes']],
-                afs=afs, runtime=runtime, updatedRuntime=updated_runtime,
+                afs=afs, runtime=runtime, updatedRuntime=updated_runtime, formalRuntime=formal_runtime,
                 demo=json.loads((SOURCE / 'examples/模拟设备范围.json').read_text())['axes'])
 
 
@@ -86,7 +87,7 @@ def build(destination: Path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=ROOT / 'outputs/releases/yinao-calibrator-0.1.0')
+    parser.add_argument('--output', type=Path, default=ROOT / f'outputs/releases/yinao-calibrator-{VERSION}')
     args = parser.parse_args()
     build(args.output.resolve())
 

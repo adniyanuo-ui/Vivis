@@ -19,6 +19,12 @@
     eq(C.runtime(C.importData(JSON.stringify(p), '12.2.project')), D.updatedRuntime); eq(C.audit(p).participatingEntries, 136);
     ok(ids.has(35) && ids.has(36) && !ids.has(9) && !ids.has(24)); ok(p.axes.every(a => a.fileMin === null));
   });
+  await test('Formal 132 and original 136 are separate supplied files, export never filters', () => {
+    const original = C.fromRuntime(D.updatedRuntime), formal = C.fromRuntime(D.formalRuntime);
+    eq(C.runtime(original), D.updatedRuntime); eq(C.runtime(formal), D.formalRuntime);
+    eq(C.audit(original).participatingEntries, 136); eq(C.audit(formal).participatingEntries, 132);
+    eq([...new Set(original.shapes.flatMap(s => s.positions.map(p => p.id)))].sort(), [...new Set(formal.shapes.flatMap(s => s.positions.map(p => p.id)))].sort());
+  });
   await test('Original AFS metadata survives native save/reopen', () => { const p = C.importData(JSON.stringify(base()), 'project'); eq(p.sources[0].original, D.afs); });
   await test('Explicit neutral membership survives export and reopen', () => { const p = base(); C.setEntry(p, p.shapes[0].shape, 35, true, 2047); eq(C.entry(C.fromRuntime(C.runtime(p)), p.shapes[0].shape, 35), {id: 35, position: 2047}); });
   await test('Removing a participant updates posSize without changing other rows', () => { const p = base(), s = p.shapes[0], old = C.runtime(p); C.setEntry(p, s.shape, s.positions[0].id, false, 2047); const v = C.runtime(p); eq(v.blendShapes[0].posSize, old.blendShapes[0].posSize - 1); eq(v.blendShapes.slice(1), old.blendShapes.slice(1)); });

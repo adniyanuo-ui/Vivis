@@ -97,7 +97,7 @@
     $('hold').disabled = (!active || blocked || !ctrl.owner?.ready || !ctrl.hardwareConfirmed || !ctrl.scanComplete) && !ctrl.holding;
     $('stop').disabled = !bus; $('hold').classList.toggle('pressed', ctrl.holding);
     text('log', ctrl.log.slice(-35).map(x => `${x.time.slice(11, 19)}  ${x.message}`).join('\n'));
-    for (const id of ['latest-sample', 'sample', 'new', 'save', 'restore', 'export', 'report']) $(id).disabled = blocked;
+    for (const id of ['formal-sample', 'latest-sample', 'sample', 'new', 'save', 'restore', 'export', 'report']) $(id).disabled = blocked;
   }
   async function replace(next) {
     await ctrl.disconnect(); ctrl.states.clear(); ctrl.lastSent.clear(); ctrl.hardwareConfirmed = false;
@@ -105,6 +105,7 @@
   }
   $('sample').onclick = () => task(() => replace(C.fromRuntime(D.runtime, C.fromAFS(D.afs, '标准头小翌11.18.afs'), '墨甲2号原始标定.json')));
   $('latest-sample').onclick = () => task(() => replace(C.fromRuntime(D.updatedRuntime, null, '标准头小翌12.2.json')));
+  $('formal-sample').onclick = () => task(() => replace(C.fromRuntime(D.formalRuntime, null, '标准头小翌12.2_过滤±5.json')));
   $('new').onclick = () => task(() => replace(C.blank()));
   $('import').onchange = () => task(async () => {
     const file = $('import').files[0]; if (!file) return;
@@ -163,7 +164,7 @@
   window.addEventListener('pagehide', () => ctrl.cancel());
   navigator.serial?.addEventListener('disconnect', event => { if (event.target === ctrl.bus?.port) { ctrl.cancel(); ctrl.bus.fail(new CalibratorIO.SerialFault('USB端口已断开')); } });
   text('browser-support', globalThis.isSecureContext && navigator.serial ? '浏览器支持Web Serial。只在点击连接并授权后访问USB。' : '可离线编辑和模拟。真机连接请用桌面Chrome/Edge及包内本机启动器。');
-  project = C.fromRuntime(D.updatedRuntime, null, '标准头小翌12.2.json'); renderAll();
+  project = C.fromRuntime(D.formalRuntime, null, '标准头小翌12.2_过滤±5.json'); renderAll();
   setInterval(() => ctrl.poll(), 250);
   // Read-only inspection hook used by the offline browser tests; no port opener exposed.
   globalThis.CalibratorApp = {get project() { return project; }, get shape() { return shape; }, ctrl, report};

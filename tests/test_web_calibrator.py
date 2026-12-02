@@ -81,11 +81,18 @@ class WebCalibratorTests(unittest.TestCase):
         latest_original = CompiledFaceMapping(order, shapes(latest_baseline), profile, eye_input='blendshapes')
         latest_actual = CompiledFaceMapping(order, shapes(latest), profile, eye_input='blendshapes')
         np.testing.assert_array_equal(latest_original.map(values), latest_actual.map(values))
+        formal = self.browser.evaluate('CalibratorCore.runtime(CalibratorCore.fromRuntime(CALIBRATOR_DATA.formalRuntime))')
+        formal_baseline = json.loads((ROOT / 'web/calibrator/examples/标准头小翌12.2_过滤±5.json').read_text())
+        self.assertEqual(formal, formal_baseline)
+        formal_original = CompiledFaceMapping(order, shapes(formal_baseline), profile, eye_input='blendshapes')
+        formal_actual = CompiledFaceMapping(order, shapes(formal), profile, eye_input='blendshapes')
+        np.testing.assert_array_equal(formal_original.map(values), formal_actual.map(values))
         (self.folder / 'mapping_equivalence.json').write_text(json.dumps(dict(
             frames_per_file=309, seed=20261202, eye_input='blendshapes',
             nominal_ranges='prior Mojia2 read-only sample; not old-head deployment commissioning',
             results=[dict(source='11.18', raw_max_difference=0, clamped_max_difference=0),
-                     dict(source='12.2', raw_max_difference=0, clamped_max_difference=0)]), indent=2))
+                     dict(source='12.2 original', raw_max_difference=0, clamped_max_difference=0),
+                     dict(source='12.2 supplied formal 132', raw_max_difference=0, clamped_max_difference=0)]), indent=2))
         (self.folder / 'exported_runtime.json').write_text(json.dumps(exported, ensure_ascii=False, indent=2))
 
     def test_04_zip_is_self_contained_and_integrity_manifest_matches(self):
@@ -170,6 +177,18 @@ class WebCalibratorTests(unittest.TestCase):
     def test_08_latest_sample_button_uses_own_metadata(self):
         result = self.browser.evaluate("""(async () => {document.getElementById('latest-sample').click(); await new Promise(r=>setTimeout(r,30)); return {entries:CalibratorApp.report().participatingEntries,fileConflicts:CalibratorApp.report().fileConflicts,source:CalibratorApp.project.sources[0].name,hasLegacyRanges:CalibratorApp.project.axes.some(a=>a.fileMin!==null),captureDisabled:document.getElementById('capture').disabled,states:CalibratorApp.ctrl.states.size,sent:document.getElementById('sent').textContent};})()""")
         self.assertEqual(result, dict(entries=136, fileConflicts=0, source='标准头小翌12.2.json', hasLegacyRanges=False, captureDisabled=True, states=0, sent='—'))
+
+    def test_09_formal_sample_and_raw_sample_remain_distinct(self):
+        self.browser.open((self.package / '标定工具.html').as_uri())
+        self.assertEqual(self.browser.evaluate('CalibratorApp.report().participatingEntries'), 132)
+        self.assertEqual(self.browser.evaluate('CalibratorCore.runtime(CalibratorApp.project)'), json.loads((ROOT / 'web/calibrator/examples/标准头小翌12.2_过滤±5.json').read_text()))
+        self.browser.evaluate('document.getElementById("latest-sample").click()')
+        import time
+        time.sleep(.05)
+        self.assertEqual(self.browser.evaluate('CalibratorApp.report().participatingEntries'), 136)
+        self.browser.evaluate('document.getElementById("formal-sample").click()')
+        time.sleep(.05)
+        self.assertEqual(self.browser.evaluate('CalibratorApp.report().participatingEntries'), 132)
 
 
 if __name__ == '__main__':
