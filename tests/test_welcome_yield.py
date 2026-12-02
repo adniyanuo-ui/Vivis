@@ -110,7 +110,9 @@ class WelcomeReceiveTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(np.any(s.player.render(960,20.)))
                 self.assertTrue(any(p['type']=='response.cancel' for p in sent))
             finally:
-                task.cancel();await asyncio.gather(task,return_exceptions=True);s.log.close()
+                task.cancel();await asyncio.gather(task,return_exceptions=True)
+                # Join background writers before TemporaryDirectory removes their files.
+                s.conversation_animation.close();s.recorders.close();s.log.close()
     async def test_user_asr_precedes_queued_welcome_output(self):await self.exercise()
     async def test_user_asr_precedes_welcome_response_created(self):await self.exercise(True)
 

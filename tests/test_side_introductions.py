@@ -147,6 +147,8 @@ class SideDialogueTests(unittest.IsolatedAsyncioTestCase):
         self.v.shutdown.clear();self.v.context=dict(revision=8,mode='interaction',ready=True)
         self.v.cloud_state=VoiceSession(self.v.player,self.v.log)
         self.v.knowledge.root=Path(self.tmp.name);self.v.knowledge.persona='小帅20岁';self.v.knowledge.business='翌脑科技前台'
+        # This isolated test must not depend on the operator's private gallery.
+        self.v.knowledge.people={'heyude':dict(display_name='何工',preferred_address='何工')}
         self.request=dict(id='1'*32,person=None,session=self.v.memory_session,revision=8,
             connection=self.v.message_connection,guest_key='a'*32,guest=None)
         self.lane=SideDialogue(self.v,self.request)

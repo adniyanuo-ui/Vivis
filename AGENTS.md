@@ -1,5 +1,15 @@
 # Repository Guidelines
 
+## Windows独立标定台已实现（2026-12-02）
+
+本节更新此前“仅做分析”记录。用户明确授权在`/home/james/project/Vivis-calibration-web`、`feat/web-calibration`实现；没有改主线工作树、启动服务、打开真实设备、写EEPROM、执行真机运动或推送发布。入口和构建说明见`docs/developer/WEB_CALIBRATION_CLIENT.md`。本地浏览器客户端＋Web Serial，交付后不依赖Orin、Python、云服务；附Windows本机静态启动器。目标现场为用户提供的Win10专业版22H2/19045.6466、Edge158.0.4370.45 x64，尚未在该电脑或真机验收。
+
+实现52表情/35轴工程编辑、显式参与关系与中位项保存、AFS完整原资料保留、运行JSON导出、核对报告、模拟串口和受限单轴试摆。首次连接只读；用户接管后当前位置预置再使能；临时30计数/秒、每段距反馈≤6计数、按住最长30秒；松手/失焦/换项目/断线取消旧请求。仅核实过的READ及RAM40/42—47，独立读回验证；恢复原速度含0，失败不冒充成功、不重放。32/33/34颈部只读；29/31/35/36按现场确认的口舌约束，不能猜避让位置。浏览器没有独立硬实时看门狗；直接关页可能保留临时速度和扭矩，先结束/断开，现场验证真实低速、停机、避让和胶皮。没有JS权重合成或整脸自动姿态；正式换算仍为现有Python。
+
+三份原始样例字节与来源SHA保持不变：11.18 AFS、153项旧2号JSON、后补12.2新JSON（52表情136项，含35/36、去9/24）；默认新文件，旧版对照独立。12.2 SHA为`1614b96e9973019c6e53c27373acaaab72dffb6700e97de4ee58e351b5ce8650`。主线另行17:07只读复核全部端点在当前EEPROM内，但ID9/29当前位置超限、扭矩关闭；这不是本程序运动通过，也未导入原机参数。Windows连接时重新读取本机数据，先由厂家工具处理超限位置。
+
+离线证据：整库1553项，1550通过/3可选跳过；8项浏览器集成测试内32个JS边界用例通过；315组报文与现有Python goal_packet一致；新旧两份JSON各309帧原始/限幅目标差0；素材核对、三个示例--check、diff检查通过。测试平台Linux Chromium157，未申请真实USB权限。修复了旧测试对私人人物库的隐式依赖（显式临时人物资料）及欢迎测试未关闭后台写文件线程的问题，只改测试夹具，没有改身份或语音生产逻辑。详细日志、截图、数值和交付物在`outputs/calibration_tests/`、`outputs/releases/yinao-calibrator-0.1.0.zip`。Windows/启动器/驱动与真实运动仍须同事按包内验收步骤验证；不可将离线模拟描述为现场通过。
+
 ## Separate-session implementation authorized (2026-12-02, latest)
 
 User now authorizes implementing the Windows calibration application on Orin+Codex but requires a NEW forked conversation to isolate development from the P1 mainline. The shipped Windows client must run while Orin is shut down. Continue implementation only in /home/james/project/Vivis-calibration-web on feat/web-calibration; do not mutate mainline/old worktrees. Read docs/developer/WEB_CALIBRATION_HANDOFF.md for accepted scope, inputs, safety and handoff. Earlier analysis-only notes are historical. Formal weight conversion remains existing Python; first browser tool captures servo positions and exports current JSON, no duplicate JS weight algorithm. No actual actuation or new external publication authorized; use offline/mock checks and provide Windows onsite steps. Local commits only. Report progress in the new session, return only a concise completion pointer to the original mainline conversation.

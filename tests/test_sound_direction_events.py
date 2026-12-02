@@ -196,6 +196,8 @@ class VoiceScopeTests(unittest.IsolatedAsyncioTestCase):
         from vivis.speech.realtime import VoiceSession
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         v=CloudBackendTests().service(self.tmp.name,[]);self.v=v
+        # Familiar authority is explicit fixture data, not a private disk dependency.
+        v.knowledge.people={'heyude':dict(display_name='何工',preferred_address='何工')}
         self.addCleanup(v.log.close);self.addCleanup(v.recorders.close);self.addCleanup(v.conversation_animation.close)
         v.context=dict(revision=1,mode='interaction',ready=True);v.enabled=True;v.health_available=True
         v.sound_gate=SideSpeechGate(configuration(),lambda _:True)

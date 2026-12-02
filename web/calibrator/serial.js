@@ -1,0 +1,165 @@
+/* Verified FT-SCS framing, a single transaction at a time, RAM whitelist only. */
+(() => {
+  'use strict';
+  const C = globalThis.CalibratorCore;
+  class Cancelled extends Error {}
+  class SerialFault extends Error {}
+  const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const u16 = (b, i) => b[i] | (b[i + 1] << 8);
+  const bytes16 = v => [v & 255, v >> 8];
+  function packet(id, instruction, params = []) {
+    C.integer(id, 0, 254, '协议ID');
+    if (!Array.isArray(params) || params.length > 250 || params.some(v => !Number.isInteger(v) || v < 0 || v > 255)) throw new Error('协议参数无效');
+    const body = [id, params.length + 2, instruction, ...params];
+    return Uint8Array.from([255, 255, ...body, (~body.reduce((a, b) => a + b, 0)) & 255]);
+  }
+  function allowed(raw, restore = null) {
+    if (!(raw instanceof Uint8Array) || raw.length < 6 || raw[0] !== 255 || raw[1] !== 255 || raw[3] !== raw.length - 4 || (raw.slice(2).reduce((a, b) => a + b, 0) & 255) !== 255) throw new Error('发送报文无效');
+    if (raw[4] === 2 && raw.length === 8 && C.IDS.includes(raw[2]) && raw[5] <= 70 && raw[6] >= 1 && raw[6] <= 8 && raw[5] + raw[6] <= 71) return;
+    if (raw[4] !== 0x83 || raw[2] !== 254 || !C.IDS.includes(raw[7])) throw new Error('拒绝非白名单指令');
+    const address = raw[5], count = raw[6];
+    if (address === 40 && count === 1 && raw.length === 10 && [0, 1].includes(raw[8])) return;
+    if (address === 42 && count === 6 && raw.length === 15 && u16(raw, 8) <= 4095 && u16(raw, 10) === 0 && u16(raw, 12) >= 1 && u16(raw, 12) <= 60) return;
+    if (address === 46 && count === 2 && raw.length === 11 && restore?.id === raw[7] && restore?.speed === u16(raw, 8)) return;
+    throw new Error('拒绝EEPROM或未核验的RAM写入');
+  }
+  class Bus {
+    constructor(port, {timeoutMs = 180, onFault = () => {}, onEvent = () => {}} = {}) {
+      this.port = port; this.timeoutMs = timeoutMs; this.onFault = onFault; this.onEvent = onEvent;
+      this.opened = false; this.broken = false; this.pending = null; this.buffer = []; this.chain = Promise.resolve();
+      this.simulated = port.simulated === true; this.originalSpeeds = new Map(); this.history = [];
+      this.recentTransmits = [];
+    }
+    event(type, fields = {}) {
+      const e = {time: new Date().toISOString(), type, ...fields}; this.history.push(e);
+      if (this.history.length > 600) this.history.shift(); this.onEvent(e);
+    }
+    async open() {
+      await this.port.open({baudRate: 1000000, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none', bufferSize: 4096});
+      this.opened = true;
+      try { await this.port.setSignals?.({dataTerminalReady: false, requestToSend: false}); } catch (e) { this.event('signals_unsupported', {message: e.message}); }
+      this.reader = this.port.readable.getReader(); this.writer = this.port.writable.getWriter();
+      this.readTask = this.receive(); this.event('opened', {source: this.simulated ? 'demo' : 'serial'});
+    }
+    async receive() {
+      try {
+        while (this.opened) {
+          const {value, done} = await this.reader.read();
+          if (done) { if (this.opened) this.fail(new SerialFault('串口读取结束；旧操作已撤销')); break; }
+          if (value) this.feed(value);
+        }
+      } catch (e) { if (this.opened) this.fail(new SerialFault(`串口读取失败：${e.message}`)); }
+    }
+    feed(data) {
+      this.buffer.push(...data);
+      if (this.buffer.length > 4096) return this.fail(new SerialFault('串口数据超出缓冲上限'));
+      while (this.buffer.length >= 2) {
+        if (this.buffer[0] !== 255 || this.buffer[1] !== 255) { this.buffer.shift(); continue; }
+        if (this.buffer.length < 4) return;
+        const length = this.buffer[3] + 4;
+        if (length < 6 || length > 32) return this.fail(new SerialFault('回包长度无效'));
+        if (this.buffer.length < length) return;
+        const raw = Uint8Array.from(this.buffer.splice(0, length));
+        const echo = this.recentTransmits.findIndex(tx => same([...raw], tx));
+        if (echo >= 0) { this.recentTransmits.splice(echo, 1); this.event('echo_ignored'); continue; }
+        if (!this.pending) { this.event('unsolicited', {hex: [...raw]}); continue; }
+        const p = this.pending;
+        if (raw[2] !== p.id || raw.length !== p.count + 6 || (raw.slice(2).reduce((a, b) => a + b, 0) & 255) !== 255) return this.fail(new SerialFault('回包ID、长度或校验和不匹配，需重新连接'));
+        clearTimeout(p.timer); this.pending = null;
+        if (raw[4] !== 0) { p.reject(new SerialFault(`ID${p.id}报告报警位0x${raw[4].toString(16)}`)); continue; }
+        this.event('rx', {id: raw[2], data: [...raw.slice(5, -1)]}); p.resolve(raw.slice(5, -1));
+      }
+    }
+    fail(error) {
+      if (this.broken) return;
+      this.broken = true;
+      if (this.pending) { clearTimeout(this.pending.timer); this.pending.reject(error); this.pending = null; }
+      this.event('fault', {message: error.message}); this.onFault(error);
+    }
+    enqueue(action, permit = null) {
+      const work = this.chain.catch(() => {}).then(() => {
+        if (!this.opened || this.broken) throw new SerialFault('串口不可用，请重新连接');
+        if (permit && !permit()) throw new Cancelled('旧请求已撤销');
+        return action();
+      });
+      this.chain = work; return work;
+    }
+    async transmit(raw, permit, restore = null) {
+      if (!this.opened || this.broken) throw new SerialFault('串口不可用');
+      if (permit && !permit()) throw new Cancelled('旧请求已撤销');
+      allowed(raw, restore); this.event('tx', {hex: [...raw]});
+      this.recentTransmits.push([...raw]); if (this.recentTransmits.length > 12) this.recentTransmits.shift();
+      try { await this.writer.write(raw); }
+      catch (e) { const fault = new SerialFault(`串口发送失败：${e.message}`); this.fail(fault); throw fault; }
+    }
+    read(id, address, count, permit = null) {
+      C.integer(id, 2, 36, 'ID'); C.integer(address, 0, 70, '读取地址'); C.integer(count, 1, 8, '读取长度');
+      const command = packet(id, 2, [address, count]); allowed(command);
+      return this.enqueue(() => new Promise((resolve, reject) => {
+        const timer = setTimeout(() => this.fail(new SerialFault(`ID${id}读取超时；不重放写操作，请重新连接`)), this.timeoutMs);
+        this.pending = {id, count, command, timer, resolve, reject};
+        this.transmit(command, permit).catch(e => { clearTimeout(timer); if (this.pending?.timer === timer) this.pending = null; reject(e); });
+      }), permit);
+    }
+    async chunks(id, address, count, permit = null) {
+      const result = [];
+      for (let i = 0; i < count; i += 8) result.push(...await this.read(id, address + i, Math.min(8, count - i), permit));
+      return Uint8Array.from(result);
+    }
+    async snapshot(id, permit = null) {
+      const config = await this.chunks(id, 0, 40, permit), ram = await this.chunks(id, 40, 31, permit);
+      return {id, deviceId: config[5], model: u16(config, 3), mode: config[33], min: u16(config, 9), max: u16(config, 11),
+        maxTemperature: config[13], maxVoltage: config[14], minVoltage: config[15],
+        torque: ram[0], acceleration: ram[1], goal: u16(ram, 2), speed: u16(ram, 6),
+        position: u16(ram, 16), load: u16(ram, 20), voltage: ram[22], temperature: ram[23],
+        status: ram[25], moving: ram[26], current: u16(ram, 29),
+        source: this.simulated ? 'demo' : 'serial', readAt: new Date().toISOString(), stamp: performance.now()};
+    }
+    async feedback(id, permit = null) {
+      const a = await this.read(id, 56, 8, permit), b = await this.read(id, 65, 2, permit);
+      return {position: u16(a, 0), load: u16(a, 4), voltage: a[6], temperature: a[7], status: b[0], moving: b[1], stamp: performance.now()};
+    }
+    async sync(id, address, values, permit, restore = null) {
+      const raw = packet(254, 0x83, [address, values.length, id, ...values]);
+      allowed(raw, restore);
+      return this.enqueue(() => this.transmit(raw, permit, restore), permit);
+    }
+    async goal(id, position, speed, permit) {
+      C.integer(position, 0, 4095, '目标'); C.integer(speed, 1, 60, '临时低速');
+      await this.sync(id, 42, [...bytes16(position), 0, 0, ...bytes16(speed)], permit);
+      const data = await this.read(id, 42, 6, permit);
+      if (u16(data, 0) !== position || u16(data, 2) !== 0 || u16(data, 4) !== speed) {
+        const error = new SerialFault('位置／速度写入未能独立读回，停止本次控制'); this.fail(error); throw error;
+      }
+    }
+    async torque(id, value, permit) {
+      C.integer(value, 0, 1, '扭矩开关'); await this.sync(id, 40, [value], permit);
+      if ((await this.read(id, 40, 1, permit))[0] !== value) {
+        const error = new SerialFault('扭矩开关未能读回核验'); this.fail(error); throw error;
+      }
+    }
+    async restoreSpeed(id, speed, permit) {
+      if (this.originalSpeeds.get(id) !== speed) throw new Error('只能恢复本会话原读回速度');
+      C.integer(speed, 0, 32767, '原速度'); const restore = {id, speed};
+      await this.sync(id, 46, bytes16(speed), permit, restore);
+      if (u16(await this.read(id, 46, 2, permit), 0) !== speed) throw new SerialFault('原速度恢复未核验');
+    }
+    async close() {
+      this.opened = false;
+      if (this.pending) { clearTimeout(this.pending.timer); this.pending.reject(new Cancelled('连接已关闭')); this.pending = null; }
+      const errors = [];
+      const bounded = async fn => {
+        let timer;
+        try { await Promise.race([fn(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('关闭等待超时')), 500); })]); }
+        catch (e) { errors.push(e.message); }
+        finally { clearTimeout(timer); }
+      };
+      await bounded(() => this.reader?.cancel()); await bounded(() => this.readTask);
+      try { this.reader?.releaseLock(); } catch (e) { errors.push(e.message); }
+      try { this.writer?.releaseLock(); } catch (e) { errors.push(e.message); }
+      await bounded(() => this.port.close());
+      const result = {confirmed: errors.length === 0, errors}; this.event('closed', result); return result;
+    }
+  }
+  globalThis.CalibratorIO = {Bus, Cancelled, SerialFault, packet, allowed, u16, bytes16};
+})();

@@ -1,5 +1,7 @@
 # 墨甲仿生灵巧脸：安装与播放
 
+Windows本机52表情标定工具位于独立的`feat/web-calibration`分支，见[Windows标定台说明](docs/developer/WEB_CALIBRATION_CLIENT.md)。该工具交付后独立运行，不要求Orin开机。
+
 当前P1交互研发成果位于`feat/multimodal-p1`分支；双RTX4090服务器复现见[服务器迁移说明](docs/developer/RTX4090_REPRODUCTION.md)。下文保留墨甲随箱安装与播放流程，当前P1功能和声源验收以该迁移说明及[现场验收记录](docs/developer/ACCEPTANCE.md)为准。
 
 拿到小盒子（NVIDIA Jetson AGX Orin）后，首次建议接上显示器、键盘和鼠标，便于查看本机IP和摄像头人脸跟踪画面。将仿生灵巧脸自带的USB串口、标记为“Type-B／右”的眼内摄像头接到小盒子，再连接一个USB音箱。确认头颈可靠支撑，给小盒子、机器头上电。
