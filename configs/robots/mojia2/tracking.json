@@ -1,0 +1,30 @@
+{
+  "schema_version": "mojia-person-gaze-1.0",
+  "camera": {
+    "device": null,
+    "width": 640,
+    "height": 480,
+    "fps": 30,
+    "rotation_deg": 0,
+    "mirror_x": false
+  },
+  "control": {
+    "camera_mount": "eye",
+    "axes": [],
+    "held_eye_ids": [],
+    "vertical_enabled": false
+  },
+  "neck": {
+    "id": 32,
+    "upstream_trajectory": {
+      "enabled": false
+    }
+  },
+  "parallel_neck": {
+    "enabled": false
+  },
+  "independent_neck": {
+    "enabled": false
+  },
+  "note": "Inactive placeholder for face-only test. No camera or eye/neck tracking is commissioned."
+}

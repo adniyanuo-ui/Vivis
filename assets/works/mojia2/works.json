@@ -46,6 +46,47 @@
       "targets": "assets/works/mojia2/0001/targets2.json",
       "targets_sha256": "8e5bea56e4c0a37b5fd0e39714bbfe2729f4e8b3d365da2067e2dfbfdab9da53",
       "fps": 60
+    },
+    "pose_check": {
+      "name": "pose_check",
+      "title": "墨甲2号小幅单动作检查（静音14秒）",
+      "targets": "assets/works/mojia2/pose_check/targets.json",
+      "targets_sha256": "a0110d7352b6a6e8af1ec4acdf798b399b43941ff3ce790d187dd681b1ecef18",
+      "audio": "assets/works/mojia2/pose_check/audio.wav",
+      "audio_sha256": "99eac2cb3afc55a031c1a6814f31f65fa71ad53031440d97152624be7d742784",
+      "source_clip": "assets/works/mojia2/pose_check/source.json",
+      "source_clip_sha256": "9f7ba03dff4222b768cb1152f0923a90570db1c0d2ebdc511eb367b992e841d7",
+      "calibration_sha256": "24bb8078d4c752d82abee81e0e7d668d5ef4a7f28b4dde77198674e12b465d06",
+      "fps": 60,
+      "frames": 840,
+      "motor_ids": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        35,
+        36
+      ]
     }
   }
 }

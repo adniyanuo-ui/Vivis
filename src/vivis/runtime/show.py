@@ -100,17 +100,22 @@ def prepare(config,profile,ids,positions,authorize_tongue=False,mouth_gain=1.,te
     p['scheduled_feedback']=True
     motors={m['id']:m for m in p['motors']}
     if authorize_tongue:
+        tongue_tolerance=p.get('tongue_recovery_settle_tolerance_counts',40)
+        if type(tongue_tolerance) is not int or not 1<=tongue_tolerance<=40:
+            raise ValueError('Invalid configured tongue recovery tolerance')
         # Existing operator authorization for ID29 only; preserve hardware
         # alarms and device temperature ceiling. Never globally disable guards.
-        motors[29].update(max_load_raw=1023,max_temperature_c=80,initial_settle_tolerance_counts=40)
+        motors[29].update(max_load_raw=1023,max_temperature_c=80,initial_settle_tolerance_counts=tongue_tolerance)
         p['acceptance_exception']=dict(id=29,load_threshold_raw=1023,temperature_ceiling_c=80,
-                                      initial_settle_tolerance_counts=40,
+                                      initial_settle_tolerance_counts=tongue_tolerance,
                                       basis='Authorized ID29 observation; measured 36-count startup residual within device feedback range')
     if telemetry_policy is not None:
         apply_policy(p,telemetry_policy)
         if authorize_tongue:
-            p['acceptance_exception']=dict(id=29,initial_settle_tolerance_counts=40,
+            p['acceptance_exception']=dict(id=29,initial_settle_tolerance_counts=tongue_tolerance,
                 basis='Existing authorized startup residual; load/temperature use the common telemetry policy')
+        if authorize_tongue and 'tongue_recovery_settle_tolerance_counts' in p:
+            p['acceptance_exception']['basis']='Per-robot tongue recovery tolerance; device feedback corridor remains mandatory'
     trajectory=np.column_stack([positions,*[np.full(len(positions),motors[sid]['neutral']) for sid in extra]])
     for sid in p['gaze_owner_ids']:trajectory[:,monitored.index(sid)]=motors[sid]['neutral']
     for sid in p.get('held_eye_ids',[]):

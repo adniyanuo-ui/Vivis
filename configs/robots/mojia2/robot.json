@@ -1,0 +1,52 @@
+{
+  "schema_version": "vivis-robot-1.0",
+  "name": "mojia2",
+  "calibration": "calibration.json",
+  "calibration_sha256": "24bb8078d4c752d82abee81e0e7d668d5ef4a7f28b4dde77198674e12b465d06",
+  "hardware": "hardware.json",
+  "tracking": "tracking.json",
+  "homing": "homing.json",
+  "telemetry": "telemetry.json",
+  "works": "../../../assets/works/mojia2/works.json",
+  "channels": "../../schemas/blendshape_channels_61.csv",
+  "excluded_actuator_ids": [
+    7,
+    8,
+    9,
+    22,
+    23,
+    24,
+    32,
+    33,
+    34
+  ],
+  "supported_modes": [
+    "face"
+  ],
+  "defaults": {
+    "control_hz": 60,
+    "face_hz": 60,
+    "mouth_gain": 1.0,
+    "repeat": 1,
+    "usb_volume_times_three": false,
+    "authorized_tongue_observation": true,
+    "hold_vertical_eyes": false,
+    "mouth_command_mode": "limited"
+  },
+  "cameras": {
+    "right": {
+      "device": null,
+      "mount": "eye",
+      "validated": false,
+      "eye_id": 23
+    },
+    "left": {
+      "device": null,
+      "mount": "eye",
+      "validated": false,
+      "eye_id": 8
+    }
+  },
+  "calibration_source": "标准头小翌12.2_过滤±5.json",
+  "commissioning_stage": "Face-only onsite test; neutral/recovery order confirmed; actual motion pending"
+}
