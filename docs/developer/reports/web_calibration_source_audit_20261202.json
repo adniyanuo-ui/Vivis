@@ -1,0 +1,744 @@
+{
+  "date": "2026-12-02",
+  "purpose": "Feasibility analysis only; no application implementation or device I/O",
+  "decisions": {
+    "connection": "USB directly connected to local Windows",
+    "reference": "Existing V1.2 manual",
+    "runtime_math": "Current code is authoritative; do not replace with documentation formula"
+  },
+  "afs": {
+    "path": "/home/james/project/Vivis/标准头小翌11.18.afs",
+    "sha256": "66dce8916b6db77d94f5aa9bd7f4c383d6f48f6872299a97816b8dc460b966f6",
+    "bytes": 494508,
+    "version": "1.0.0",
+    "legacy_keys": [
+      "blenShapes",
+      "shapeSize",
+      "version"
+    ],
+    "shape_key": "blenShapes",
+    "servo_key": "servoInofs",
+    "shapes": 52,
+    "rows_per_shape": 33,
+    "total_rows": 1716,
+    "ids": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34
+    ],
+    "nonneutral_rows": 153,
+    "nonneutral_ids": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+    ],
+    "consistent_repeated_axis_metadata": true,
+    "own_limit_violation_count": 49,
+    "own_limit_violation_shapes": 30,
+    "own_limit_violation_ids": 16,
+    "own_limit_violations": [
+      {
+        "shape": "BrowDownLeft",
+        "id": 2,
+        "position": 2547,
+        "file_min": 1500,
+        "file_max": 2400
+      },
+      {
+        "shape": "BrowDownRight",
+        "id": 17,
+        "position": 1547,
+        "file_min": 1750,
+        "file_max": 2430
+      },
+      {
+        "shape": "BrowInnerUp",
+        "id": 18,
+        "position": 2207,
+        "file_min": 1885,
+        "file_max": 2200
+      },
+      {
+        "shape": "EyeBlinkLeft",
+        "id": 6,
+        "position": 2347,
+        "file_min": 1831,
+        "file_max": 2210
+      },
+      {
+        "shape": "JawForward",
+        "id": 31,
+        "position": 1702,
+        "file_min": 2000,
+        "file_max": 2900
+      },
+      {
+        "shape": "JawLeft",
+        "id": 31,
+        "position": 1702,
+        "file_min": 2000,
+        "file_max": 2900
+      },
+      {
+        "shape": "JawRight",
+        "id": 31,
+        "position": 1700,
+        "file_min": 2000,
+        "file_max": 2900
+      },
+      {
+        "shape": "JawOpen",
+        "id": 31,
+        "position": 1347,
+        "file_min": 2000,
+        "file_max": 2900
+      },
+      {
+        "shape": "MouthFunnel",
+        "id": 15,
+        "position": 1547,
+        "file_min": 1668,
+        "file_max": 2100
+      },
+      {
+        "shape": "MouthFunnel",
+        "id": 28,
+        "position": 2800,
+        "file_min": 1900,
+        "file_max": 2747
+      },
+      {
+        "shape": "MouthPucker",
+        "id": 10,
+        "position": 1747,
+        "file_min": 1847,
+        "file_max": 2547
+      },
+      {
+        "shape": "MouthPucker",
+        "id": 13,
+        "position": 2500,
+        "file_min": 1347,
+        "file_max": 2080
+      },
+      {
+        "shape": "MouthPucker",
+        "id": 15,
+        "position": 2187,
+        "file_min": 1668,
+        "file_max": 2100
+      },
+      {
+        "shape": "MouthPucker",
+        "id": 25,
+        "position": 2347,
+        "file_min": 1547,
+        "file_max": 2247
+      },
+      {
+        "shape": "MouthPucker",
+        "id": 30,
+        "position": 1800,
+        "file_min": 2020,
+        "file_max": 2400
+      },
+      {
+        "shape": "MouthLeft",
+        "id": 11,
+        "position": 2307,
+        "file_min": 1547,
+        "file_max": 2147
+      },
+      {
+        "shape": "MouthLeft",
+        "id": 12,
+        "position": 1446,
+        "file_min": 1547,
+        "file_max": 2347
+      },
+      {
+        "shape": "MouthRight",
+        "id": 26,
+        "position": 1788,
+        "file_min": 1947,
+        "file_max": 2547
+      },
+      {
+        "shape": "MouthRight",
+        "id": 27,
+        "position": 2647,
+        "file_min": 1747,
+        "file_max": 2547
+      },
+      {
+        "shape": "MouthSmileLeft",
+        "id": 12,
+        "position": 1445,
+        "file_min": 1547,
+        "file_max": 2347
+      },
+      {
+        "shape": "MouthSmileLeft",
+        "id": 13,
+        "position": 2500,
+        "file_min": 1347,
+        "file_max": 2080
+      },
+      {
+        "shape": "MouthSmileRight",
+        "id": 27,
+        "position": 2647,
+        "file_min": 1747,
+        "file_max": 2547
+      },
+      {
+        "shape": "MouthFrownLeft",
+        "id": 11,
+        "position": 2307,
+        "file_min": 1547,
+        "file_max": 2147
+      },
+      {
+        "shape": "MouthFrownLeft",
+        "id": 12,
+        "position": 1047,
+        "file_min": 1547,
+        "file_max": 2347
+      },
+      {
+        "shape": "MouthFrownRight",
+        "id": 26,
+        "position": 1787,
+        "file_min": 1947,
+        "file_max": 2547
+      },
+      {
+        "shape": "MouthFrownRight",
+        "id": 27,
+        "position": 3047,
+        "file_min": 1747,
+        "file_max": 2547
+      },
+      {
+        "shape": "MouthDimpleLeft",
+        "id": 13,
+        "position": 2084,
+        "file_min": 1347,
+        "file_max": 2080
+      },
+      {
+        "shape": "MouthDimpleRight",
+        "id": 27,
+        "position": 2548,
+        "file_min": 1747,
+        "file_max": 2547
+      },
+      {
+        "shape": "MouthStretchLeft",
+        "id": 12,
+        "position": 1047,
+        "file_min": 1547,
+        "file_max": 2347
+      },
+      {
+        "shape": "MouthStretchRight",
+        "id": 27,
+        "position": 3047,
+        "file_min": 1747,
+        "file_max": 2547
+      },
+      {
+        "shape": "MouthRollLower",
+        "id": 13,
+        "position": 2084,
+        "file_min": 1347,
+        "file_max": 2080
+      },
+      {
+        "shape": "MouthRollLower",
+        "id": 30,
+        "position": 1947,
+        "file_min": 2020,
+        "file_max": 2400
+      },
+      {
+        "shape": "MouthRollUpper",
+        "id": 10,
+        "position": 1842,
+        "file_min": 1847,
+        "file_max": 2547
+      },
+      {
+        "shape": "MouthRollUpper",
+        "id": 25,
+        "position": 2248,
+        "file_min": 1547,
+        "file_max": 2247
+      },
+      {
+        "shape": "MouthShrugLower",
+        "id": 13,
+        "position": 2085,
+        "file_min": 1347,
+        "file_max": 2080
+      },
+      {
+        "shape": "MouthShrugLower",
+        "id": 30,
+        "position": 1947,
+        "file_min": 2020,
+        "file_max": 2400
+      },
+      {
+        "shape": "MouthShrugUpper",
+        "id": 15,
+        "position": 1547,
+        "file_min": 1668,
+        "file_max": 2100
+      },
+      {
+        "shape": "MouthPressLeft",
+        "id": 13,
+        "position": 2086,
+        "file_min": 1347,
+        "file_max": 2080
+      },
+      {
+        "shape": "MouthPressLeft",
+        "id": 15,
+        "position": 2147,
+        "file_min": 1668,
+        "file_max": 2100
+      },
+      {
+        "shape": "MouthPressLeft",
+        "id": 30,
+        "position": 1947,
+        "file_min": 2020,
+        "file_max": 2400
+      },
+      {
+        "shape": "MouthPressRight",
+        "id": 15,
+        "position": 2146,
+        "file_min": 1668,
+        "file_max": 2100
+      },
+      {
+        "shape": "MouthPressRight",
+        "id": 30,
+        "position": 1947,
+        "file_min": 2020,
+        "file_max": 2400
+      },
+      {
+        "shape": "MouthLowerDownRight",
+        "id": 28,
+        "position": 2800,
+        "file_min": 1900,
+        "file_max": 2747
+      },
+      {
+        "shape": "MouthUpperUpLeft",
+        "id": 10,
+        "position": 2741,
+        "file_min": 1847,
+        "file_max": 2547
+      },
+      {
+        "shape": "MouthUpperUpLeft",
+        "id": 15,
+        "position": 1500,
+        "file_min": 1668,
+        "file_max": 2100
+      },
+      {
+        "shape": "MouthUpperUpRight",
+        "id": 15,
+        "position": 1500,
+        "file_min": 1668,
+        "file_max": 2100
+      },
+      {
+        "shape": "MouthUpperUpRight",
+        "id": 25,
+        "position": 1347,
+        "file_min": 1547,
+        "file_max": 2247
+      },
+      {
+        "shape": "TongueOut",
+        "id": 29,
+        "position": 1147,
+        "file_min": 1166,
+        "file_max": 2049
+      },
+      {
+        "shape": "TongueOut",
+        "id": 31,
+        "position": 1546,
+        "file_min": 2000,
+        "file_max": 2900
+      }
+    ],
+    "axis_metadata": [
+      {
+        "id": 2,
+        "descEn": "Middle left eyebrow",
+        "descZh": "左眉中",
+        "minPosition": 1500,
+        "maxPosition": 2400
+      },
+      {
+        "id": 3,
+        "descEn": "Left eyebrow head",
+        "descZh": "左眉头",
+        "minPosition": 1880,
+        "maxPosition": 2200
+      },
+      {
+        "id": 4,
+        "descEn": "Left eyebrow tail",
+        "descZh": "左眉尾",
+        "minPosition": 1981,
+        "maxPosition": 2250
+      },
+      {
+        "id": 5,
+        "descEn": "Left Upper Eyelid",
+        "descZh": "左上眼皮",
+        "minPosition": 1681,
+        "maxPosition": 2480
+      },
+      {
+        "id": 6,
+        "descEn": "Left Lower Eyelid",
+        "descZh": "左下眼皮",
+        "minPosition": 1831,
+        "maxPosition": 2210
+      },
+      {
+        "id": 7,
+        "descEn": "Left Eyes Up/Down Gaze",
+        "descZh": "左眼上下看",
+        "minPosition": 1880,
+        "maxPosition": 2251
+      },
+      {
+        "id": 8,
+        "descEn": "Left Eyes Left/Right Gaze",
+        "descZh": "左眼左右看",
+        "minPosition": 1925,
+        "maxPosition": 2224
+      },
+      {
+        "id": 9,
+        "descEn": "Left Cheek",
+        "descZh": "左脸颊",
+        "minPosition": 1654,
+        "maxPosition": 2049
+      },
+      {
+        "id": 10,
+        "descEn": "Upper Lip Left",
+        "descZh": "左上唇",
+        "minPosition": 1847,
+        "maxPosition": 2547
+      },
+      {
+        "id": 11,
+        "descEn": "Left Upper Corner Mouth Movement",
+        "descZh": "左上嘴角运动",
+        "minPosition": 1547,
+        "maxPosition": 2147
+      },
+      {
+        "id": 12,
+        "descEn": "Lower Lip Left",
+        "descZh": "左下唇",
+        "minPosition": 1547,
+        "maxPosition": 2347
+      },
+      {
+        "id": 13,
+        "descEn": "Left Lower Corner Mouth Movement",
+        "descZh": "左下嘴角运动",
+        "minPosition": 1347,
+        "maxPosition": 2080
+      },
+      {
+        "id": 14,
+        "descEn": "Left Nose",
+        "descZh": "左鼻",
+        "minPosition": 1749,
+        "maxPosition": 2050
+      },
+      {
+        "id": 15,
+        "descEn": "Upper Lip Center",
+        "descZh": "上唇中央",
+        "minPosition": 1668,
+        "maxPosition": 2100
+      },
+      {
+        "id": 16,
+        "descEn": "Right nose",
+        "descZh": "右鼻",
+        "minPosition": 2040,
+        "maxPosition": 2447
+      },
+      {
+        "id": 17,
+        "descEn": "Middle right eyebrow",
+        "descZh": "右眉中",
+        "minPosition": 1750,
+        "maxPosition": 2430
+      },
+      {
+        "id": 18,
+        "descEn": "Right eyebrow head",
+        "descZh": "右眉头",
+        "minPosition": 1885,
+        "maxPosition": 2200
+      },
+      {
+        "id": 19,
+        "descEn": "Right eyebrow tail",
+        "descZh": "右眉尾",
+        "minPosition": 1871,
+        "maxPosition": 2180
+      },
+      {
+        "id": 20,
+        "descEn": "Right Upper Eyelid",
+        "descZh": "右上眼皮",
+        "minPosition": 1614,
+        "maxPosition": 2413
+      },
+      {
+        "id": 21,
+        "descEn": "Right Lower Eyelid",
+        "descZh": "右下眼皮",
+        "minPosition": 1884,
+        "maxPosition": 2263
+      },
+      {
+        "id": 22,
+        "descEn": "Right Eyes Up/Down Gaze",
+        "descZh": "右眼上下看",
+        "minPosition": 1844,
+        "maxPosition": 2250
+      },
+      {
+        "id": 23,
+        "descEn": "Right Eyes Left/Right Gaze",
+        "descZh": "右眼左右看",
+        "minPosition": 1939,
+        "maxPosition": 2210
+      },
+      {
+        "id": 24,
+        "descEn": "Right Cheek",
+        "descZh": "右脸颊",
+        "minPosition": 2047,
+        "maxPosition": 2373
+      },
+      {
+        "id": 25,
+        "descEn": "Upper Lip Right",
+        "descZh": "右上唇",
+        "minPosition": 1547,
+        "maxPosition": 2247
+      },
+      {
+        "id": 26,
+        "descEn": "Right Upper Corner Mouth Movement",
+        "descZh": "右上嘴角运动",
+        "minPosition": 1947,
+        "maxPosition": 2547
+      },
+      {
+        "id": 27,
+        "descEn": "Lower Lip Right",
+        "descZh": "右下唇",
+        "minPosition": 1747,
+        "maxPosition": 2547
+      },
+      {
+        "id": 28,
+        "descEn": "Right Lower Corner Mouth Movement",
+        "descZh": "右下嘴角运动",
+        "minPosition": 1900,
+        "maxPosition": 2747
+      },
+      {
+        "id": 29,
+        "descEn": "Lower Lip Center",
+        "descZh": "下唇中央",
+        "minPosition": 1166,
+        "maxPosition": 2049
+      },
+      {
+        "id": 30,
+        "descEn": "Jaw Left/Right",
+        "descZh": "下巴左右",
+        "minPosition": 2020,
+        "maxPosition": 2400
+      },
+      {
+        "id": 31,
+        "descEn": "Mouth Open/Close",
+        "descZh": "嘴巴张合",
+        "minPosition": 2000,
+        "maxPosition": 2900
+      },
+      {
+        "id": 32,
+        "descEn": "Neck Rotation",
+        "descZh": "颈部旋转",
+        "minPosition": 2047,
+        "maxPosition": 2460
+      },
+      {
+        "id": 33,
+        "descEn": "Neck front and back",
+        "descZh": "颈部前后",
+        "minPosition": 1771,
+        "maxPosition": 2370
+      },
+      {
+        "id": 34,
+        "descEn": "Neck Left and right",
+        "descZh": "颈部左右",
+        "minPosition": 1600,
+        "maxPosition": 2600
+      }
+    ]
+  },
+  "runtime_json": {
+    "path": "/home/james/project/Vivis/标准头小翌11.18（17：30-墨甲2号）.json",
+    "sha256": "92f566c0a6059b56346472234a04f0ae94e912e02f4dcf6aa110f573f7360008",
+    "nonneutral_mapping_exactly_matches": true
+  },
+  "physical_eeprom_reference": {
+    "path": "/home/james/project/Vivis-delivery/outputs/diagnostics/mojia2_20261202/eeprom_readback.json",
+    "sha256": "5b6ec2cc8984e81b6f4b5b9530517749a816703236a5393e992826cc07ee202c",
+    "scope": "Prior read-only audit from this session, not new I/O during feasibility work",
+    "axes": 35,
+    "ids": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+    ],
+    "imported_file_missing_device_ids": [
+      35,
+      36
+    ],
+    "json_endpoint_conflicts": 47
+  },
+  "offline_mapping_probe": {
+    "source": "src/vivis/motion/mapping.py",
+    "source_sha256": "6be12f65a8ef741a2b5cb12fe57b917cac6e134fca489fd9001045e2497203dd",
+    "frames": 309,
+    "zero_frames": 1,
+    "single_full_shapes": 52,
+    "seeded_combination_frames": 256,
+    "active_numeric_axes": 30,
+    "eye_input": "blendshapes",
+    "mixing": "bounded_weighted_deltas",
+    "raw_max_delta_counts": 0.0,
+    "bounded_max_delta_counts": 0.0,
+    "limitation": "Checks nonneutral extraction against existing runtime JSON using unchanged mapping; not a GUI, roundtrip through vendor software, Windows packaging or physical actuation test"
+  },
+  "hardware_opened": false,
+  "source_files_changed": false
+}
