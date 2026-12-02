@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Offline calibration comparison; never register a work or open hardware.
+"""Offline calibration comparison or readback-verified retargeting; no hardware I/O.
 
-Retain the accepted work's authored blink recipe. Encoder-domain checks are
-numeric checks only: an EEPROM scan is required before this candidate can play.
+Retain the accepted work's authored blink recipe. Without --eeprom only the
+encoder domain is checked. A supplied scan verifies bounds, not physical motion.
 """
 import argparse
 import copy
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -20,6 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from vivis.motion.mapping import compile_trajectory, inputs, read_json
 from vivis.paths import ROOT
 from vivis.runtime.robot import Robot
+sys.path.insert(0, str(ROOT))
+from tools.audit_calibration_file import audit as audit_calibration
 
 
 def digest(path):
@@ -79,7 +82,9 @@ def replay_blinks(values, order, shapes, profile, recipe):
     return ids, result, report
 
 
-def prepare(calibration, calibration_dir, output_dir):
+def prepare(calibration, calibration_dir, output_dir, eeprom=None, replace=False):
+    if eeprom is None and (calibration_dir/'calibration_source.json').exists():
+        raise ValueError('Formal calibration updates require --eeprom; use fresh paths for an unverified candidate')
     robot = Robot()
     work = robot.work('0001')
     for key in ('targets', 'audio', 'source_clip'):
@@ -104,23 +109,40 @@ def prepare(calibration, calibration_dir, output_dir):
             corrections.append(dict(shape=shape['shape'], field='posSize', before=shape['posSize'], after=count))
             shape['posSize'] = count
     normalized_bytes = json_bytes(normalized)
+    checked_limits = None
+    file_audit = None
+    if eeprom is not None:
+        _, file_audit, checked_limits = audit_calibration(calibration, eeprom)
+        if file_audit['removed']:
+            raise ValueError('Filter near-neutral entries before installing the formal calibration')
+        # Formal source was already reviewed/filtered: retain its exact bytes.
+        normalized_bytes = Path(calibration).read_bytes()
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory)/'calibration.json'
         path.write_bytes(normalized_bytes)
         _, _, _, shapes = inputs(work['source_clip'], path, robot.resolve('channels'), set(robot.axes))
 
-    # No old device limits are inherited. These bounds are encoder-domain only.
+    # Never inherit original-head limits; verified mode uses the supplied scan.
     profile = robot.motion_profile()
-    profile['motors'] = [dict(id=sid, neutral=axis['neutral'], safe_min=0, safe_max=4095)
+    profile['motors'] = [dict(id=sid, neutral=axis['neutral'],
+                        safe_min=checked_limits[sid][0] if checked_limits else 0,
+                        safe_max=checked_limits[sid][1] if checked_limits else 4095)
                         for sid, axis in robot.axes.items()]
     ids, positions, report = replay_blinks(values, order, shapes, profile, recipe)
     if not np.isfinite(positions).all() or np.any(positions < 0) or np.any(positions > 4095):
         raise ValueError('Candidate exceeds numeric encoder range')
     if any(report['clipped_samples_by_id'].values()):
-        raise ValueError('Numeric-domain clipping would change the new calibration')
+        raise ValueError('Clipping would change the new calibration trajectory')
+    if checked_limits is not None:
+        for j,sid in enumerate(ids):
+            if np.any(positions[:,j] < checked_limits[sid][0]) or np.any(positions[:,j] > checked_limits[sid][1]):
+                raise ValueError('Postprocessed trajectory exceeds actual EEPROM limits: '+str(sid))
     ranges = {str(sid): [float(positions[:,j].min()), float(positions[:,j].max())] for j,sid in enumerate(ids)}
     report.update(draft_only=True, device_limits_verified=False, target_ranges=ranges,
                   encoder_domain_only=[0,4095], postprocessing='Replay accepted blink timing with new endpoints')
+    if checked_limits is not None:
+        report.update(draft_only=False, device_limits_verified=True,
+                      encoder_domain_only=None, physical_motion_validated=False)
     source_hash = digest(calibration)
     normalized_hash = hashlib.sha256(normalized_bytes).hexdigest()
     with wave.open(str(work['audio'])) as wav:
@@ -158,20 +180,77 @@ def prepare(calibration, calibration_dir, output_dir):
             max_abs_delta_counts=float(np.max(np.abs(positions[:,ids.index(sid)]-reproduced[:,j]))))
             for j,sid in enumerate(old_ids)},
         limitation='No old hardware limits were applied; no device parameter or motion validation is implied.')
+    if checked_limits is not None:
+        target.pop('playback_ready')
+        target.update(device_limits_applied=True,
+            limits_source=str(calibration_dir.relative_to(ROOT)/'eeprom_readback.json'),
+            limits_source_sha256=digest(eeprom),
+            physical_motion_validated=False,
+            pending_review=['Mojia2 physical neutral/home and tongue clearance',
+                            'Physical expression and combination acceptance'])
+        audit.update(status='formal calibration; EEPROM-verified offline trajectory; onsite motion pending',
+            device_limits_verified=True, pending_eeprom_ids=[], calibration_audit=file_audit,
+            eeprom_sha256=digest(eeprom), physical_motion_validated=False,
+            limitation='Actual Mojia2 EEPROM bounds checked; no motion, homing, startup parameters or runtime entry commissioned.')
     # Refuse overwrites. Compute and verify the whole candidate before saving.
     destinations = [calibration_dir/Path(calibration).name, calibration_dir/'calibration.json',
                     output_dir/'targets2.json', output_dir/'calibration_review.json']
-    if any(p.exists() for p in destinations):
+    if eeprom is not None:
+        destinations.append(calibration_dir/'eeprom_readback.json')
+        source_record_path = calibration_dir/'calibration_source.json'
+        source_record = read_json(source_record_path) if source_record_path.exists() else {}
+        if source_record.get('calibration_sha256') != normalized_hash:
+            source_record = {}  # Never carry another calibration's raw-source attribution.
+        source_record.update(schema_version='vivis-calibration-source-1.0',robot='mojia2',status='formal',
+            calibration='calibration.json',calibration_sha256=normalized_hash,
+            filtered_source=Path(calibration).name,neutral_reference=2047,filter_tolerance_counts=5,
+            eeprom_readback='eeprom_readback.json',eeprom_sha256=digest(eeprom),
+            physical_motion_validated=False)
+        source_record.setdefault('installed_date',datetime.now().date().isoformat())
+        manifest_path = output_dir.parent/'works.json'
+        manifest = read_json(manifest_path) if manifest_path.exists() else dict(
+            schema_version='vivis-works-1.0',robot='mojia2',works={})
+        if manifest.get('schema_version') != 'vivis-works-1.0' or not isinstance(manifest.get('works'),dict):
+            raise ValueError('Invalid Mojia2 work manifest')
+        entry = copy.deepcopy(manifest['works'].get('00012',{}))
+        entry.update({k:target[k] for k in ('audio','audio_sha256','source_clip','source_clip_sha256',
+                                           'calibration_sha256','frames','motor_ids')})
+        entry.update(name='00012',title='白骨夫人（墨甲2号）',
+            targets=str(destinations[2].relative_to(ROOT)),fps=60)
+        destinations.extend([source_record_path,manifest_path])
+    if len(set(destinations)) != len(destinations):
+        raise ValueError('Source filename must differ from calibration.json')
+    if any(p.exists() for p in destinations) and not replace:
         raise FileExistsError('Candidate already exists; choose fresh output paths')
+    backup = None
+    if any(p.exists() for p in destinations):
+        backup = ROOT/'outputs/diagnostics'/('mojia2_before_release_'+datetime.now().strftime('%Y%m%d_%H%M%S_%f'))
+        backup.mkdir(parents=True, exist_ok=False)
+        records = []
+        for i,p in enumerate(destinations):
+            if p.exists():
+                name = str(i)+'_'+p.name
+                shutil.copyfile(p,backup/name)
+                records.append(dict(path=str(p.relative_to(ROOT)),backup=name,sha256=digest(p)))
+        (backup/'backup_manifest.json').write_bytes(json_bytes(records))
     calibration_dir.mkdir(parents=True, exist_ok=True)
     output_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(calibration, destinations[0])
+    if Path(calibration).resolve() != destinations[0].resolve():
+        shutil.copyfile(calibration, destinations[0])
     destinations[1].write_bytes(normalized_bytes)
     destinations[2].write_bytes((json.dumps(target,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n').encode())
     audit['targets_sha256'] = digest(destinations[2])
     destinations[3].write_bytes(json_bytes(audit))
+    if eeprom is not None and Path(eeprom).resolve() != destinations[4].resolve():
+        shutil.copyfile(eeprom,destinations[4])
+    if eeprom is not None:
+        entry['targets_sha256'] = audit['targets_sha256']
+        manifest['works']['00012'] = entry
+        destinations[5].write_bytes(json_bytes(source_record))
+        destinations[6].write_bytes(json_bytes(manifest))
     return dict(targets=str(destinations[2]), audio=str(work['audio']), frames=len(values),
-                motor_ids=ids, metadata_corrections=corrections, baseline_error_counts=error)
+                motor_ids=ids, metadata_corrections=corrections, baseline_error_counts=error,
+                device_limits_verified=checked_limits is not None, backup=str(backup) if backup else None)
 
 
 def main():
@@ -179,8 +258,11 @@ def main():
     parser.add_argument('--calibration', type=Path, required=True)
     parser.add_argument('--calibration-dir', type=Path, default=ROOT/'configs/robots/mojia2')
     parser.add_argument('--output-dir', type=Path, default=ROOT/'assets/works/mojia2/0001')
+    parser.add_argument('--eeprom', type=Path, help='Complete read-only Mojia2 audit; checks real bounds')
+    parser.add_argument('--replace', action='store_true', help='Back up existing derived files before replacement')
     args = parser.parse_args()
-    print(json.dumps(prepare(args.calibration.resolve(),args.calibration_dir.resolve(),args.output_dir.resolve()),
+    print(json.dumps(prepare(args.calibration.resolve(),args.calibration_dir.resolve(),args.output_dir.resolve(),
+                             args.eeprom.resolve() if args.eeprom else None,args.replace),
                      ensure_ascii=False,indent=2))
 
 

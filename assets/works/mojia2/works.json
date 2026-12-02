@@ -1,0 +1,51 @@
+{
+  "schema_version": "vivis-works-1.0",
+  "robot": "mojia2",
+  "works": {
+    "00012": {
+      "audio": "assets/works/0001/audio.wav",
+      "audio_sha256": "cbd18a1080ce5c1830df8c4e1cbc3cacbcbee37f5075e18ab344549e0a36e3a6",
+      "source_clip": "assets/works/0001/source.json",
+      "source_clip_sha256": "d023e6f09cf0a381dd3b12b713a178b5e40a6cf2b32a3e4033352cac86512b96",
+      "calibration_sha256": "24bb8078d4c752d82abee81e0e7d668d5ef4a7f28b4dde77198674e12b465d06",
+      "frames": 6774,
+      "motor_ids": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        35,
+        36
+      ],
+      "name": "00012",
+      "title": "白骨夫人（墨甲2号）",
+      "targets": "assets/works/mojia2/0001/targets2.json",
+      "targets_sha256": "8e5bea56e4c0a37b5fd0e39714bbfe2729f4e8b3d365da2067e2dfbfdab9da53",
+      "fps": 60
+    }
+  }
+}

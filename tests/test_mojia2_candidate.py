@@ -1,7 +1,9 @@
-"""Offline comparison keeps timing/media and cannot pass the live safety gate."""
+"""Mojia2 retargeting uses its own readback without altering accepted media."""
 import copy
 import importlib.util
 import json
+from pathlib import Path
+import tempfile
 import unittest
 
 import numpy as np
@@ -28,7 +30,7 @@ class Mojia2CandidateTests(unittest.TestCase):
         cls.target = json.loads(cls.target_path.read_text())
         cls.audit = json.loads((cls.directory/'calibration_review.json').read_text())
 
-    def test_metadata_correction_never_changes_position_endpoints(self):
+    def test_formal_calibration_keeps_filtered_source_bytes_and_provenance(self):
         source = json.loads((self.calibration.parent/self.audit['source_calibration_name']).read_text())
         expected = copy.deepcopy(source)
         changed = []
@@ -36,8 +38,11 @@ class Mojia2CandidateTests(unittest.TestCase):
             if shape['posSize'] != len(shape['positions']):
                 changed.append(shape['shape'])
                 shape['posSize'] = len(shape['positions'])
-        self.assertEqual(changed, ['JawForward', 'JawLeft', 'JawRight'])
+        self.assertEqual(changed, [])
         self.assertEqual(json.loads(self.calibration.read_text()), expected)
+        self.assertEqual(self.calibration.read_bytes(),(self.calibration.parent/self.audit['source_calibration_name']).read_bytes())
+        self.assertEqual(sum(len(s['positions']) for s in expected['blendShapes']),132)
+        self.assertTrue(all(abs(p['position']-2047)>5 for s in expected['blendShapes'] for p in s['positions']))
         self.assertEqual(candidate_tool.digest(self.calibration), self.target['calibration_sha256'])
         self.assertEqual(candidate_tool.digest(self.calibration.parent/self.audit['source_calibration_name']),
                          self.audit['source_calibration_sha256'])
@@ -50,20 +55,25 @@ class Mojia2CandidateTests(unittest.TestCase):
         np.testing.assert_array_equal(positions,np.asarray(self.accepted['positions']))
         self.assertEqual(fps,60)
 
-    def test_new_endpoints_reproduce_candidate_without_old_device_clipping(self):
+    def verified_profile(self):
+        profile=self.robot.motion_profile()
+        scan=json.loads((self.calibration.parent/'eeprom_readback.json').read_text())
+        limits={s['id']:(s['configured_min'],s['configured_max']) for s in scan['axes']}
+        profile['motors']=[dict(id=sid,neutral=2047,safe_min=lo,safe_max=hi) for sid,(lo,hi) in limits.items()]
+        return profile
+
+    def test_new_endpoints_reproduce_song_with_actual_mojia2_bounds(self):
         values, fps, order, shapes = inputs(self.work['source_clip'],self.calibration,self.robot.resolve('channels'))
-        profile = self.robot.motion_profile()
-        profile['motors'] = [dict(id=sid,neutral=axis['neutral'],safe_min=0,safe_max=4095)
-                            for sid,axis in self.robot.axes.items()]
+        profile = self.verified_profile()
         ids, positions, report = candidate_tool.replay_blinks(values,order,shapes,profile,
                                                             self.accepted['blink_adjustment'])
         self.assertEqual(ids,self.target['motor_ids'])
-        self.assertEqual(set(ids)-set(self.accepted['motor_ids']),{9,24})
+        self.assertEqual(set(ids),set(self.accepted['motor_ids']))
+        self.assertEqual(len(ids),30)
+        self.assertTrue(set(ids).isdisjoint({9,24}))
         self.assertTrue(set(ids).isdisjoint({32,33,34}))
         np.testing.assert_array_equal(positions,np.asarray(self.target['positions']))
         self.assertFalse(any(report['clipped_samples_by_id'].values()))
-        for sid in (9,24):
-            self.assertGreater(np.ptp(positions[:,ids.index(sid)]),0)
         for side in ('Left','Right'):
             for event in self.accepted['blink_adjustment']['events']:
                 if event['side'] == side:
@@ -78,16 +88,35 @@ class Mojia2CandidateTests(unittest.TestCase):
         self.assertEqual(self.target['frames'],6774)
         self.assertEqual(self.target['motion_gain'],1.)
         self.assertEqual(candidate_tool.digest(self.target_path),self.audit['targets_sha256'])
+        manifest=json.loads((self.directory.parent/'works.json').read_text())['works']['00012']
+        self.assertEqual(manifest['targets_sha256'],self.audit['targets_sha256'])
+        source=json.loads((self.calibration.parent/'calibration_source.json').read_text())
+        self.assertEqual(source['calibration_sha256'],self.target['calibration_sha256'])
 
-    def test_live_loader_refuses_candidate_before_a_real_hardware_scan(self):
-        profile = self.robot.profile('0001')
+    def test_unverified_mode_cannot_replace_a_formal_calibration(self):
+        before=candidate_tool.digest(self.calibration)
+        with self.assertRaisesRegex(ValueError,'Formal calibration updates require'):
+            candidate_tool.prepare(self.calibration.parent/self.audit['source_calibration_name'],
+                                   self.calibration.parent,self.directory,replace=True)
+        self.assertEqual(candidate_tool.digest(self.calibration),before)
+
+    def test_verified_trajectory_loads_and_unverified_copy_is_still_rejected(self):
+        profile = self.verified_profile()
         profile.update(targets_sha256=candidate_tool.digest(self.target_path),
-                       calibration_sha256=candidate_tool.digest(self.calibration))
-        self.assertFalse(self.target['device_limits_applied'])
-        self.assertFalse(self.target['playback_ready'])
-        self.assertTrue(self.target['trajectory_report']['draft_only'])
-        with self.assertRaisesRegex(ValueError,'complete Mojia hardware scan'):
-            load_targets(self.target_path,profile,self.work['audio'],self.calibration)
+                       calibration_sha256=candidate_tool.digest(self.calibration),audio_sha256=self.work['audio_sha256'])
+        self.assertTrue(self.target['device_limits_applied'])
+        self.assertFalse(self.target['trajectory_report']['draft_only'])
+        self.assertFalse(self.target['physical_motion_validated'])
+        ids,positions,fps=load_targets(self.target_path,profile,self.work['audio'],self.calibration)
+        self.assertEqual(ids,self.target['motor_ids'])
+        self.assertEqual(fps,60)
+        self.assertEqual(len(positions),6774)
+        unverified=copy.deepcopy(self.target);unverified['device_limits_applied']=False
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'unverified.json';path.write_text(json.dumps(unverified))
+            profile['targets_sha256']=candidate_tool.digest(path)
+            with self.assertRaisesRegex(ValueError,'complete Mojia hardware scan'):
+                load_targets(path,profile,self.work['audio'],self.calibration)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,844 @@
+{
+    "blendShapes": [
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 2,
+                    "position": 2547
+                },
+                {
+                    "id": 3,
+                    "position": 2167
+                }
+            ],
+            "shape": "BrowDownLeft"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 17,
+                    "position": 1547
+                },
+                {
+                    "id": 18,
+                    "position": 1927
+                }
+            ],
+            "shape": "BrowDownRight"
+        },
+        {
+            "posSize": 6,
+            "positions": [
+                {
+                    "id": 2,
+                    "position": 1900
+                },
+                {
+                    "id": 3,
+                    "position": 1917
+                },
+                {
+                    "id": 4,
+                    "position": 1947
+                },
+                {
+                    "id": 17,
+                    "position": 2200
+                },
+                {
+                    "id": 18,
+                    "position": 2177
+                },
+                {
+                    "id": 19,
+                    "position": 2147
+                }
+            ],
+            "shape": "BrowInnerUp"
+        },
+        {
+            "posSize": 1,
+            "positions": [
+                {
+                    "id": 4,
+                    "position": 2147
+                }
+            ],
+            "shape": "BrowOuterUpLeft"
+        },
+        {
+            "posSize": 1,
+            "positions": [
+                {
+                    "id": 19,
+                    "position": 1947
+                }
+            ],
+            "shape": "BrowOuterUpRight"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 5,
+                    "position": 2217
+                },
+                {
+                    "id": 6,
+                    "position": 2147
+                }
+            ],
+            "shape": "EyeBlinkLeft"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 6,
+                    "position": 1947
+                },
+                {
+                    "id": 7,
+                    "position": 1947
+                }
+            ],
+            "shape": "EyeLookDownLeft"
+        },
+        {
+            "posSize": 1,
+            "positions": [
+                {
+                    "id": 8,
+                    "position": 2147
+                }
+            ],
+            "shape": "EyeLookInLeft"
+        },
+        {
+            "posSize": 1,
+            "positions": [
+                {
+                    "id": 8,
+                    "position": 1947
+                }
+            ],
+            "shape": "EyeLookOutLeft"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 5,
+                    "position": 1987
+                },
+                {
+                    "id": 7,
+                    "position": 2187
+                }
+            ],
+            "shape": "EyeLookUpLeft"
+        },
+        {
+            "posSize": 1,
+            "positions": [
+                {
+                    "id": 6,
+                    "position": 2147
+                }
+            ],
+            "shape": "EyeSquintLeft"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 5,
+                    "position": 1987
+                },
+                {
+                    "id": 6,
+                    "position": 1947
+                }
+            ],
+            "shape": "EyeWideLeft"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 20,
+                    "position": 1884
+                },
+                {
+                    "id": 21,
+                    "position": 1947
+                }
+            ],
+            "shape": "EyeBlinkRight"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 21,
+                    "position": 2147
+                },
+                {
+                    "id": 22,
+                    "position": 2147
+                }
+            ],
+            "shape": "EyeLookDownRight"
+        },
+        {
+            "posSize": 1,
+            "positions": [
+                {
+                    "id": 23,
+                    "position": 1947
+                }
+            ],
+            "shape": "EyeLookInRight"
+        },
+        {
+            "posSize": 1,
+            "positions": [
+                {
+                    "id": 23,
+                    "position": 2147
+                }
+            ],
+            "shape": "EyeLookOutRight"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 20,
+                    "position": 2107
+                },
+                {
+                    "id": 22,
+                    "position": 1907
+                }
+            ],
+            "shape": "EyeLookUpRight"
+        },
+        {
+            "posSize": 1,
+            "positions": [
+                {
+                    "id": 21,
+                    "position": 1947
+                }
+            ],
+            "shape": "EyeSquintRight"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 20,
+                    "position": 2107
+                },
+                {
+                    "id": 21,
+                    "position": 2147
+                }
+            ],
+            "shape": "EyeWideRight"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 31,
+                    "position": 1648
+                },
+                {
+                    "id": 35,
+                    "position": 2600
+                }
+            ],
+            "shape": "JawForward"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 31,
+                    "position": 1748
+                },
+                {
+                    "id": 36,
+                    "position": 2267
+                }
+            ],
+            "shape": "JawLeft"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 31,
+                    "position": 1747
+                },
+                {
+                    "id": 36,
+                    "position": 1750
+                }
+            ],
+            "shape": "JawRight"
+        },
+        {
+            "posSize": 1,
+            "positions": [
+                {
+                    "id": 31,
+                    "position": 1547
+                }
+            ],
+            "shape": "JawOpen"
+        },
+        {
+            "posSize": 0,
+            "positions": [],
+            "shape": "MouthClose"
+        },
+        {
+            "posSize": 8,
+            "positions": [
+                {
+                    "id": 10,
+                    "position": 2148
+                },
+                {
+                    "id": 12,
+                    "position": 2347
+                },
+                {
+                    "id": 13,
+                    "position": 1748
+                },
+                {
+                    "id": 15,
+                    "position": 1547
+                },
+                {
+                    "id": 25,
+                    "position": 1946
+                },
+                {
+                    "id": 27,
+                    "position": 1747
+                },
+                {
+                    "id": 28,
+                    "position": 2347
+                },
+                {
+                    "id": 30,
+                    "position": 2300
+                }
+            ],
+            "shape": "MouthFunnel"
+        },
+        {
+            "posSize": 8,
+            "positions": [
+                {
+                    "id": 10,
+                    "position": 1847
+                },
+                {
+                    "id": 12,
+                    "position": 2347
+                },
+                {
+                    "id": 13,
+                    "position": 2347
+                },
+                {
+                    "id": 15,
+                    "position": 2147
+                },
+                {
+                    "id": 25,
+                    "position": 2247
+                },
+                {
+                    "id": 27,
+                    "position": 1747
+                },
+                {
+                    "id": 28,
+                    "position": 1747
+                },
+                {
+                    "id": 30,
+                    "position": 1947
+                }
+            ],
+            "shape": "MouthPucker"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 11,
+                    "position": 2307
+                },
+                {
+                    "id": 12,
+                    "position": 1047
+                }
+            ],
+            "shape": "MouthLeft"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 26,
+                    "position": 2167
+                },
+                {
+                    "id": 27,
+                    "position": 3047
+                }
+            ],
+            "shape": "MouthRight"
+        },
+        {
+            "posSize": 5,
+            "positions": [
+                {
+                    "id": 10,
+                    "position": 2246
+                },
+                {
+                    "id": 11,
+                    "position": 1928
+                },
+                {
+                    "id": 12,
+                    "position": 1448
+                },
+                {
+                    "id": 13,
+                    "position": 2147
+                },
+                {
+                    "id": 15,
+                    "position": 1880
+                }
+            ],
+            "shape": "MouthSmileLeft"
+        },
+        {
+            "posSize": 5,
+            "positions": [
+                {
+                    "id": 15,
+                    "position": 1879
+                },
+                {
+                    "id": 25,
+                    "position": 1848
+                },
+                {
+                    "id": 26,
+                    "position": 2167
+                },
+                {
+                    "id": 27,
+                    "position": 2648
+                },
+                {
+                    "id": 28,
+                    "position": 1947
+                }
+            ],
+            "shape": "MouthSmileRight"
+        },
+        {
+            "posSize": 5,
+            "positions": [
+                {
+                    "id": 10,
+                    "position": 1848
+                },
+                {
+                    "id": 11,
+                    "position": 2307
+                },
+                {
+                    "id": 12,
+                    "position": 2147
+                },
+                {
+                    "id": 13,
+                    "position": 1847
+                },
+                {
+                    "id": 15,
+                    "position": 2147
+                }
+            ],
+            "shape": "MouthFrownLeft"
+        },
+        {
+            "posSize": 5,
+            "positions": [
+                {
+                    "id": 15,
+                    "position": 2147
+                },
+                {
+                    "id": 25,
+                    "position": 2247
+                },
+                {
+                    "id": 26,
+                    "position": 1787
+                },
+                {
+                    "id": 27,
+                    "position": 1946
+                },
+                {
+                    "id": 28,
+                    "position": 2248
+                }
+            ],
+            "shape": "MouthFrownRight"
+        },
+        {
+            "posSize": 5,
+            "positions": [
+                {
+                    "id": 10,
+                    "position": 2147
+                },
+                {
+                    "id": 11,
+                    "position": 2147
+                },
+                {
+                    "id": 12,
+                    "position": 1248
+                },
+                {
+                    "id": 13,
+                    "position": 2147
+                },
+                {
+                    "id": 15,
+                    "position": 2084
+                }
+            ],
+            "shape": "MouthDimpleLeft"
+        },
+        {
+            "posSize": 5,
+            "positions": [
+                {
+                    "id": 15,
+                    "position": 2087
+                },
+                {
+                    "id": 25,
+                    "position": 1947
+                },
+                {
+                    "id": 26,
+                    "position": 1947
+                },
+                {
+                    "id": 27,
+                    "position": 2846
+                },
+                {
+                    "id": 28,
+                    "position": 1947
+                }
+            ],
+            "shape": "MouthDimpleRight"
+        },
+        {
+            "posSize": 4,
+            "positions": [
+                {
+                    "id": 10,
+                    "position": 2001
+                },
+                {
+                    "id": 11,
+                    "position": 2307
+                },
+                {
+                    "id": 12,
+                    "position": 1147
+                },
+                {
+                    "id": 13,
+                    "position": 1946
+                }
+            ],
+            "shape": "MouthStretchLeft"
+        },
+        {
+            "posSize": 4,
+            "positions": [
+                {
+                    "id": 25,
+                    "position": 2092
+                },
+                {
+                    "id": 26,
+                    "position": 1787
+                },
+                {
+                    "id": 27,
+                    "position": 2948
+                },
+                {
+                    "id": 28,
+                    "position": 2146
+                }
+            ],
+            "shape": "MouthStretchRight"
+        },
+        {
+            "posSize": 3,
+            "positions": [
+                {
+                    "id": 13,
+                    "position": 2347
+                },
+                {
+                    "id": 28,
+                    "position": 1747
+                },
+                {
+                    "id": 30,
+                    "position": 1947
+                }
+            ],
+            "shape": "MouthRollLower"
+        },
+        {
+            "posSize": 3,
+            "positions": [
+                {
+                    "id": 10,
+                    "position": 1948
+                },
+                {
+                    "id": 15,
+                    "position": 2147
+                },
+                {
+                    "id": 25,
+                    "position": 2146
+                }
+            ],
+            "shape": "MouthRollUpper"
+        },
+        {
+            "posSize": 3,
+            "positions": [
+                {
+                    "id": 13,
+                    "position": 2347
+                },
+                {
+                    "id": 28,
+                    "position": 1747
+                },
+                {
+                    "id": 30,
+                    "position": 1947
+                }
+            ],
+            "shape": "MouthShrugLower"
+        },
+        {
+            "posSize": 6,
+            "positions": [
+                {
+                    "id": 10,
+                    "position": 2152
+                },
+                {
+                    "id": 12,
+                    "position": 2142
+                },
+                {
+                    "id": 15,
+                    "position": 1603
+                },
+                {
+                    "id": 25,
+                    "position": 1911
+                },
+                {
+                    "id": 26,
+                    "position": 2083
+                },
+                {
+                    "id": 27,
+                    "position": 1948
+                }
+            ],
+            "shape": "MouthShrugUpper"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 10,
+                    "position": 1948
+                },
+                {
+                    "id": 13,
+                    "position": 2147
+                }
+            ],
+            "shape": "MouthPressLeft"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 25,
+                    "position": 2148
+                },
+                {
+                    "id": 28,
+                    "position": 1947
+                }
+            ],
+            "shape": "MouthPressRight"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 13,
+                    "position": 1567
+                },
+                {
+                    "id": 30,
+                    "position": 2158
+                }
+            ],
+            "shape": "MouthLowerDownLeft"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 28,
+                    "position": 2527
+                },
+                {
+                    "id": 30,
+                    "position": 2158
+                }
+            ],
+            "shape": "MouthLowerDownRight"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 10,
+                    "position": 2647
+                },
+                {
+                    "id": 15,
+                    "position": 1665
+                }
+            ],
+            "shape": "MouthUpperUpLeft"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 15,
+                    "position": 1665
+                },
+                {
+                    "id": 25,
+                    "position": 1447
+                }
+            ],
+            "shape": "MouthUpperUpRight"
+        },
+        {
+            "posSize": 0,
+            "positions": [],
+            "shape": "CheekPuff"
+        },
+        {
+            "posSize": 1,
+            "positions": [
+                {
+                    "id": 6,
+                    "position": 2147
+                }
+            ],
+            "shape": "CheekSquintLeft"
+        },
+        {
+            "posSize": 1,
+            "positions": [
+                {
+                    "id": 21,
+                    "position": 1947
+                }
+            ],
+            "shape": "CheekSquintRight"
+        },
+        {
+            "posSize": 1,
+            "positions": [
+                {
+                    "id": 14,
+                    "position": 1900
+                }
+            ],
+            "shape": "NoseSneerLeft"
+        },
+        {
+            "posSize": 1,
+            "positions": [
+                {
+                    "id": 16,
+                    "position": 2247
+                }
+            ],
+            "shape": "NoseSneerRight"
+        },
+        {
+            "posSize": 2,
+            "positions": [
+                {
+                    "id": 29,
+                    "position": 1147
+                },
+                {
+                    "id": 31,
+                    "position": 1547
+                }
+            ],
+            "shape": "TongueOut"
+        }
+    ],
+    "shapeSize": 52,
+    "version": "1.0.0"
+}

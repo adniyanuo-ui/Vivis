@@ -2,30 +2,11 @@
   "robot": "mojia2",
   "work": "00012",
   "source_work": "0001",
-  "status": "offline candidate; NOT commissioned",
-  "source_calibration_name": "标准头小翌11.18（17：30）.json",
-  "source_calibration_sha256": "4a77f50bc019c4789f1403326336553f5935e16c18038ae251586ea98087ba5c",
-  "calibration_sha256": "2181d4ba99479d1b1cf930de6dcfeec3128835b315552f12fa251402c830d9cb",
-  "metadata_corrections": [
-    {
-      "shape": "JawForward",
-      "field": "posSize",
-      "before": 1,
-      "after": 2
-    },
-    {
-      "shape": "JawLeft",
-      "field": "posSize",
-      "before": 1,
-      "after": 2
-    },
-    {
-      "shape": "JawRight",
-      "field": "posSize",
-      "before": 1,
-      "after": 2
-    }
-  ],
+  "status": "formal calibration; EEPROM-verified offline trajectory; onsite motion pending",
+  "source_calibration_name": "标准头小翌12.2_过滤±5.json",
+  "source_calibration_sha256": "24bb8078d4c752d82abee81e0e7d668d5ef4a7f28b4dde77198674e12b465d06",
+  "calibration_sha256": "24bb8078d4c752d82abee81e0e7d668d5ef4a7f28b4dde77198674e12b465d06",
+  "metadata_corrections": [],
   "position_endpoints_unchanged": true,
   "audio_unchanged": true,
   "source_clip_unchanged": true,
@@ -41,7 +22,6 @@
     6,
     7,
     8,
-    9,
     10,
     11,
     12,
@@ -56,7 +36,6 @@
     21,
     22,
     23,
-    24,
     25,
     26,
     27,
@@ -67,171 +46,124 @@
     35,
     36
   ],
-  "newly_mapped_ids": [
-    9,
-    24
-  ],
-  "pending_eeprom_ids": [
-    2,
-    3,
-    4,
-    5,
-    6,
-    7,
-    8,
-    9,
-    10,
-    11,
-    12,
-    13,
-    14,
-    15,
-    16,
-    17,
-    18,
-    19,
-    20,
-    21,
-    22,
-    23,
-    24,
-    25,
-    26,
-    27,
-    28,
-    29,
-    30,
-    31,
-    32,
-    33,
-    34,
-    35,
-    36
-  ],
+  "newly_mapped_ids": [],
+  "pending_eeprom_ids": [],
   "target_ranges": {
     "2": [
-      1931.7123725441684,
-      2055.707685160947
+      2033.6615591578486,
+      2096.6941644926
     ],
     "3": [
-      2013.1734274375383,
-      2049.5515495884924
+      2019.567456052523,
+      2049.104618462138
     ],
     "4": [
-      2047.0196596210121,
-      2070.20651342477
+      2012.616408502594,
+      2058.039157601399
     ],
     "5": [
-      2046.552844471954,
-      2480.0
+      2046.3569518366455,
+      2217.0
     ],
     "6": [
-      2046.1309150571028,
-      2347.0
+      2047.7235168713453,
+      2147.0
     ],
     "7": [
-      1980.2,
+      2007.0,
       2051.6666666666665
     ],
     "8": [
-      1994.1333333333332,
-      2135.5
-    ],
-    "9": [
-      1963.8487152457237,
-      2047.2617227733135
+      2003.6666666666667,
+      2097.0
     ],
     "10": [
-      1852.27439045161,
-      2339.689547488979
+      1912.7741721514612,
+      2234.491393291314
     ],
     "11": [
-      1922.4727887422778,
-      2098.55821852386
+      2020.5645119920373,
+      2137.214630961418
     ],
     "12": [
-      1687.3873578198254,
-      2234.59101331234
+      1646.8902088720351,
+      2285.8292863965034
     ],
     "13": [
-      1520.3485554295037,
-      2315.3637005761266
+      1735.917836825352,
+      2295.696554276863
     ],
     "14": [
-      1978.9080809354782,
+      2013.4110332131386,
       2047.0
     ],
     "15": [
-      1548.6169277443164,
-      2135.4749725572765
+      1598.9253915960783,
+      2133.194698225707
     ],
     "16": [
       2047.0,
-      2136.7806465625763
+      2091.890323281288
     ],
     "17": [
-      2026.112642452251,
-      2101.9961909294693
+      1999.365069702404,
+      2062.451432751169
     ],
     "18": [
-      2043.062190613718,
-      2081.3880340111314
+      2043.763740886605,
+      2074.8908798239418
     ],
     "19": [
-      2023.9833901271552,
-      2047.0
+      2035.8304706492002,
+      2081.383591497406
     ],
     "20": [
-      1750.0,
-      2042.7835652685035
+      1884.0,
+      2047.749286328063
     ],
     "21": [
-      1927.0,
-      2050.2098924590155
+      1947.0,
+      2046.2785265567318
     ],
     "22": [
-      2037.6082192155936,
+      2042.3333333333333,
       2087.0
     ],
     "23": [
-      2000.2,
-      2128.5
-    ],
-    "24": [
-      2047.0,
-      2130.2483117580414
+      2003.6666666666667,
+      2097.0
     ],
     "25": [
-      1758.8950999662256,
-      2243.9985507223755
+      1856.921628554336,
+      2183.720072492957
     ],
     "26": [
-      1999.85580686084,
-      2177.8575699701905
+      1956.4120794115588,
+      2079.1595519464463
     ],
     "27": [
-      1878.7294011823833,
-      2402.5919535423163
+      1821.981352071045,
+      2395.9188624694943
     ],
     "28": [
-      1999.0049827955663,
-      2627.747764939474
+      1797.4732379509408,
+      2345.5096731766876
     ],
     "29": [
       2047.0,
       2047.0
     ],
     "30": [
-      1866.1735006225192,
-      2325.6820057367113
+      1958.7429628968239,
+      2250.3082820046375
     ],
     "31": [
-      1570.0963359065354,
+      1701.5920503772795,
       2047.0
     ],
     "35": [
       2047.0,
-      2137.839660167694
+      2130.7238867878914
     ],
     "36": [
       2047.0,
@@ -241,55 +173,55 @@
   "changes_vs_old_targets": {
     "2": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 78.70825626454052
+      "max_abs_delta_counts": 110.70675720829422
     },
     "3": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 12.078329480534649
+      "max_abs_delta_counts": 17.56943958918896
     },
     "4": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 16.151882697249448
+      "max_abs_delta_counts": 21.038515332492352
     },
     "5": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 80.0
+      "max_abs_delta_counts": 183.0
     },
     "6": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 197.0
+      "max_abs_delta_counts": 7.31495654389164
     },
     "7": {
-      "changed_frames": 248,
-      "max_abs_delta_counts": 2.0
+      "changed_frames": 4818,
+      "max_abs_delta_counts": 26.799999999999955
     },
     "8": {
-      "changed_frames": 4047,
-      "max_abs_delta_counts": 38.5
+      "changed_frames": 1751,
+      "max_abs_delta_counts": 20.366666666666788
     },
     "10": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 193.41726835907093
+      "max_abs_delta_counts": 51.15842934534385
     },
     "11": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 117.76492147147655
+      "max_abs_delta_counts": 128.8534470726736
     },
     "12": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 133.20713923685253
+      "max_abs_delta_counts": 109.1719878911972
     },
     "13": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 894.831915426068
+      "max_abs_delta_counts": 657.7805012129247
     },
     "14": {
       "changed_frames": 3964,
-      "max_abs_delta_counts": 7.083387553691864
+      "max_abs_delta_counts": 27.419564723968506
     },
     "15": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 262.8490054353506
+      "max_abs_delta_counts": 207.52830680847705
     },
     "16": {
       "changed_frames": 3583,
@@ -297,47 +229,47 @@
     },
     "17": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 46.298189838371854
+      "max_abs_delta_counts": 108.16965269199864
     },
     "18": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 12.597345005276566
+      "max_abs_delta_counts": 12.284596807661728
     },
     "19": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 15.62106638918749
+      "max_abs_delta_counts": 25.261806390417405
     },
     "20": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 15.82341238952904
+      "max_abs_delta_counts": 137.0
     },
     "21": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 16.12584849094901
+      "max_abs_delta_counts": 7.525907744526194
     },
     "22": {
-      "changed_frames": 6708,
-      "max_abs_delta_counts": 26.82442112274748
+      "changed_frames": 4818,
+      "max_abs_delta_counts": 26.800000000000182
     },
     "23": {
-      "changed_frames": 4044,
-      "max_abs_delta_counts": 5.0
+      "changed_frames": 4046,
+      "max_abs_delta_counts": 26.5
     },
     "25": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 182.49978458566375
+      "max_abs_delta_counts": 39.17037357762456
     },
     "26": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 84.49389088805765
+      "max_abs_delta_counts": 92.73961691558361
     },
     "27": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 138.19363897293806
+      "max_abs_delta_counts": 96.68785466486588
     },
     "28": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 940.1334630211736
+      "max_abs_delta_counts": 574.3878014196871
     },
     "29": {
       "changed_frames": 0,
@@ -345,21 +277,74 @@
     },
     "30": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 150.22958072973415
+      "max_abs_delta_counts": 73.91648736223215
     },
     "31": {
-      "changed_frames": 6674,
-      "max_abs_delta_counts": 134.58367102593184
+      "changed_frames": 5394,
+      "max_abs_delta_counts": 14.837144494056702
     },
     "35": {
       "changed_frames": 5394,
-      "max_abs_delta_counts": 60.559773445129395
+      "max_abs_delta_counts": 53.44400006532669
     },
     "36": {
       "changed_frames": 0,
       "max_abs_delta_counts": 0.0
     }
   },
-  "limitation": "No old hardware limits were applied; no device parameter or motion validation is implied.",
-  "targets_sha256": "67b463381496d7650d592a21d5ac28f3df68fe8ee9be028af7c3a5fa1181dbcb"
+  "limitation": "Actual Mojia2 EEPROM bounds checked; no motion, homing, startup parameters or runtime entry commissioned.",
+  "device_limits_verified": true,
+  "calibration_audit": {
+    "schema_version": "vivis-calibration-audit-1.0",
+    "source_sha256": "24bb8078d4c752d82abee81e0e7d668d5ef4a7f28b4dde77198674e12b465d06",
+    "eeprom_sha256": "15c9bab4ec9673cc1f7c409c23d2b33c3f3fb0134f2500d2d717ae638bba22f1",
+    "eeprom_timestamp": "2026-12-02T17:07:32.348749+08:00",
+    "neutral": 2047,
+    "tolerance_counts": 5,
+    "inclusive": true,
+    "shape_count": 52,
+    "source_entries": 132,
+    "filtered_entries": 132,
+    "removed": [],
+    "mapped_ids": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      35,
+      36
+    ],
+    "removed_axis_ids": [],
+    "newly_empty_shapes": [],
+    "endpoint_violations": [],
+    "device_limits_verified": true,
+    "physical_motion_validated": false
+  },
+  "eeprom_sha256": "15c9bab4ec9673cc1f7c409c23d2b33c3f3fb0134f2500d2d717ae638bba22f1",
+  "physical_motion_validated": false,
+  "targets_sha256": "8e5bea56e4c0a37b5fd0e39714bbfe2729f4e8b3d365da2067e2dfbfdab9da53"
 }

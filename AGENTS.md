@@ -1,5 +1,15 @@
 # Repository Guidelines
 
+## Mojia2 formal calibration and future audits (2026-12-02)
+
+User selected 标准头小翌12.2_过滤±5.json as Mojia2 formal calibration. Its exact bytes are configs/robots/mojia2/calibration.json (SHA24bb8078...), provenance in calibration_source.json. Keep the original12.2 and11.18 sources unchanged. Every later calibration must preserve raw source, validate52 shape names/counts/duplicate IDs/integer endpoints, remove entries within inclusive±5 of this head's confirmed mapping neutral2047 into a DERIVED file, update posSize, and report newly empty shapes or lost axes. Other heads must use their own confirmed neutral. Do not change mapping/normalization to implement this filter.
+
+tools/audit_calibration_file.py checks a complete attributed read-only scan with no device I/O; no silent endpoint clipping or metadata repair. tools/prepare_mojia2_candidate.py --eeprom uses actual2-head bounds, preserves source/audio/gain/6774frames/60FPS/accepted36blink events, and checks all final targets. --replace backs up old outputs; absent --eeprom retains unverified candidate behavior. Current targets2.json has actual limits applied, zero clipping, and physical_motion_validated=false. Original Mojia/runtime source/media bytes remain unchanged. New2-head work manifest is assets/works/mojia2/works.json; it contains asset provenance only.
+
+No2-head robot.json/startup/homing entry is commissioned by this file-production task; do not drive2 with original-head config. EEPROM readback is measurement evidence, not permission to copy PID/speed/acceleration/protection settings. Physical neutral/tongue clearance/combined-motion acceptance remains onsite; unpowered9/29 were slightly outside ranges during the static scan. No serial/homing/playback or remote push was performed for this release.
+
+See docs/developer/MOJIA2_CALIBRATION.md for canonical files, offline regeneration and acceptance boundaries. Full1553 offline checks(3optional skips), assets/three example checks, then14 final calibration/trajectory focused checks passed; evidence outputs/diagnostics/mojia2_release_20261202.
+
 ## Dual4090 reproduction and authorized GitHub push (2026-11-27, latest)
 
 User now explicitly requests publishing current feat/multimodal-p1 and reproduction steps for ubuntu@192.168.110.109:/home/ubuntu/project. Read-only SSH verifies Ubuntu22.04/x86_64/Python3.10.12/two4090/driver595.80; existing SDK commit matches lock. Preserve old project, recommend isolated /home/ubuntu/Vivis-delivery and Python3.12. Current setup_p0 hardcodesSM87 and setup_seetaface6 permits onlyARM/NEON; document necessary x86/SM89 adaptation and engine rebuild, do NOT claim server runtime validated. Qwen stays cloud; no distributed Orin/server entry or automatic dualGPU. Private data/credentials do not enter GitHub. New migration guide includes commands, boundaries and server-Codex handoff. This step changes docs only, no GPU/USB/servo/service operations or server package/driver installation. Git push is authorized for this branch, not main or force-push; preserve all local history.

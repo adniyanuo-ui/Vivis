@@ -1,0 +1,76 @@
+{
+  "schema_version": "vivis-calibration-audit-1.0",
+  "source_sha256": "1614b96e9973019c6e53c27373acaaab72dffb6700e97de4ee58e351b5ce8650",
+  "eeprom_sha256": "15c9bab4ec9673cc1f7c409c23d2b33c3f3fb0134f2500d2d717ae638bba22f1",
+  "eeprom_timestamp": "2026-12-02T17:07:32.348749+08:00",
+  "neutral": 2047,
+  "tolerance_counts": 5,
+  "inclusive": true,
+  "shape_count": 52,
+  "source_entries": 136,
+  "filtered_entries": 132,
+  "removed": [
+    {
+      "shape": "MouthFunnel",
+      "id": 11,
+      "position": 2046,
+      "delta": -1
+    },
+    {
+      "shape": "MouthShrugLower",
+      "id": 31,
+      "position": 2046,
+      "delta": -1
+    },
+    {
+      "shape": "MouthShrugUpper",
+      "id": 11,
+      "position": 2048,
+      "delta": 1
+    },
+    {
+      "shape": "MouthUpperUpRight",
+      "id": 10,
+      "position": 2048,
+      "delta": 1
+    }
+  ],
+  "mapped_ids": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    35,
+    36
+  ],
+  "removed_axis_ids": [],
+  "newly_empty_shapes": [],
+  "endpoint_violations": [],
+  "device_limits_verified": true,
+  "physical_motion_validated": false,
+  "filtered_sha256": "24bb8078d4c752d82abee81e0e7d668d5ef4a7f28b4dde77198674e12b465d06"
+}
