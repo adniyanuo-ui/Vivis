@@ -265,6 +265,13 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
     for j,sid in enumerate(ids):
         if np.any(trajectory[:,j]<motors[sid]['safe_min']) or np.any(trajectory[:,j]>motors[sid]['safe_max']):
             raise ValueError('Prerecorded targets exceed command limits')
+    coordination=None
+    if profile.get('mouth_coordination',{}).get('enabled'):
+        if (not reviewed_face or not scheduled_feedback or record_only or frame_source is not None
+                or clock_factory is not None or max_seconds is not None):
+            raise ValueError('Mouth coordination currently requires full prerecorded face playback with scheduled feedback')
+        from vivis.runtime.mouth_coordination import MouthCoordination
+        coordination=MouthCoordination(profile,ids,trajectory,fps)
     last_good_feedback={}
     last_feedback_attempt={}
     speeds={sid:int(motors[sid]['max_speed_counts_s']) for sid in ids if sid in command_ids}
@@ -324,6 +331,8 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
         # This clock proves valid communication and position data. Sensor
         # alarms remain in the raw state and have independent stop counters.
         last_good_feedback[sid]=time.monotonic()
+        if coordination is not None:
+            coordination.observe(sid,state['position'],time.monotonic() if observed_at is None else observed_at)
         if not motors[sid]['safe_min']<=state['position']<=motors[sid]['safe_max']:
             if profile.get('tracking_feedback_range')=='device' and sid in profile.get('gaze_owner_ids',[]):
                 result.setdefault('feedback_outside_command_range_samples',[]).append(dict(
@@ -429,6 +438,7 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
         last=np.clip(np.array(positions,dtype=float),
                      np.array([motors[sid]['safe_min'] for sid in ids]),
                      np.array([motors[sid]['safe_max'] for sid in ids]))
+        if coordination is not None:coordination.validate_start()
         if mojia_gaze:
             trajectory=gaze_override.prepare(trajectory,last,result['preflight_snapshots'],time.monotonic())
         last_sent=None;poll=0
@@ -481,6 +491,7 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
             bus.set_read_policy(3,retry=False)
             priority_ids=tuple(sid for sid in gaze_override.feedback_priority_ids
                                if sid in command_ids) if mojia_gaze else ()
+            if coordination is not None:priority_ids=tuple(coordination.owned)
             feedback_requests=int(8*60/control_hz)
             feedback_scheduler=BudgetedFeedback(bus,ids,priority_ids=priority_ids,max_feedback_age_s=feedback_age_limit,
                 max_requests_per_step=feedback_requests,confirmation_period_s=(
@@ -499,6 +510,7 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
             print('PLAYBACK SENSOR POLICY: warn on isolated sensor faults; stop on same-axis '
                   f'consecutive samples {fault_monitor.required}; hardware protection preserved',flush=True)
         clock.start();last_control_tick=None;previous_index=-1;skipped=0;started=time.monotonic()
+        finish_started=None
         result['control_watchdog_clock']='cycle_start'
         while True:
             if should_stop():raise RuntimeError('Operator stop')
@@ -517,7 +529,13 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
                     result['preroll_feedback_reads']=result.get('preroll_feedback_reads',0)+sample['reads']
                     result['preroll_feedback_samples']=result.get('preroll_feedback_samples',0)+sample['completed']
                 stop.wait(.001 if t is None else min(.002,-t));continue
-            if run_duration is not None and t>=run_duration:break
+            if run_duration is not None and t>=run_duration:
+                if coordination is None:break
+                t=run_duration  # Audio ends here; later ticks only withdraw the mechanism.
+                if finish_started is None:finish_started=time.monotonic()
+                if coordination.finished(time.monotonic()):break
+                if time.monotonic()-finish_started>coordination.c['finish_timeout_s']:
+                    raise RuntimeError('Mouth coordination finish timeout; holding last coordinated goals')
             now=time.monotonic()
             if frame_source is not None and 'first_control_feedback_ages_s' not in result:
                 result['first_control_feedback_ages_s']={str(sid):now-stamp for sid,stamp in last_good_feedback.items()}
@@ -593,6 +611,8 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
                                for j,sid in enumerate(ids))):
                     raise ValueError('Live gaze target exceeds command limits')
             gaze_done=time.monotonic() if mojia_gaze else None
+            if coordination is not None:
+                target=coordination.apply(target,index,now,finishing=finish_started is not None)
             last=limit_step(last,target,speed_limits,max(dt,1e-6))
             if direct_ids:
                 nominal=np.asarray(target)[direct_columns]
@@ -609,9 +629,11 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
                     raise ValueError('Live gaze speed exceeds owned-axis speed limits')
                 command_speeds={**speeds,**overrides}
             bus.goals(goals,command_speeds);last_sent=goals
+            if coordination is not None:coordination.sent(goals)
             command_done=time.monotonic() if mojia_gaze else None
             if previous_index>=0:skipped+=max(0,index-previous_index-1)
             events.append({('audio_seconds' if clock_factory is None else 'timeline_seconds'):t,'frame':index,'sent_monotonic':now,'goals':goals})
+            if coordination is not None:events[-1]['mouth_coordination']=dict(coordination.diagnostic)
             sent_count+=1
             if overrides:events[-1]['speed_overrides']=dict(overrides)
             if face_hz!=fps:events[-1]['face_frame']=face_index
@@ -651,6 +673,8 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
                 events[-1]['stage_ms']=dict(gaze=1000*(gaze_done-gaze_started),
                     command=1000*(command_done-gaze_done),feedback=1000*(time.monotonic()-command_done))
         result.update(completed=True,skipped_source_frames=skipped,timeline_seconds_at_stop=t)
+        if coordination is not None:
+            result['mouth_coordination_finish_s']=0. if finish_started is None else time.monotonic()-finish_started
         if clock_factory is None:result['audio_seconds_at_stop']=t
     except Exception as exc:
         result['error']=str(exc)
@@ -688,6 +712,7 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
         if gc_suspended:gc.enable()
         for sig,handler in previous_handlers.items():signal.signal(sig,handler)
         result['events']=list(events);result['sent_frames']=sent_count
+        if coordination is not None:result['mouth_coordination']=coordination.report()
         if retain is not None:result.update(retain_event_limit=retain,event_log_truncated=sent_count>len(events))
         if mojia_gaze:
             preview_error=gaze_override.finish(result['completed'],result.get('error'))

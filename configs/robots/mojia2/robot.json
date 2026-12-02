@@ -7,6 +7,7 @@
   "tracking": "tracking.json",
   "homing": "homing.json",
   "telemetry": "telemetry.json",
+  "mouth_coordination": "mouth_coordination.json",
   "works": "../../../assets/works/mojia2/works.json",
   "channels": "../../schemas/blendshape_channels_61.csv",
   "excluded_actuator_ids": [
