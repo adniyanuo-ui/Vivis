@@ -1,46 +1,7 @@
 {
-  "robot": "mojia2",
-  "timestamp": "2026-12-03T11:27:55.316644+08:00",
+  "timestamp": "2026-12-03T18:54:41.479964+08:00",
   "port": "/dev/ttyCH343USB0",
   "baud": 1000000,
-  "source_hardware_sha256": "fd59f83ae2aa10d7ea5509800ea79ac3c80256c3c163598cf6f42f583e471585",
-  "intended_ids": [
-    2,
-    3,
-    4,
-    5,
-    6,
-    7,
-    8,
-    9,
-    10,
-    11,
-    12,
-    13,
-    14,
-    15,
-    16,
-    17,
-    18,
-    19,
-    20,
-    21,
-    22,
-    23,
-    24,
-    25,
-    26,
-    27,
-    28,
-    29,
-    30,
-    31,
-    32,
-    33,
-    34,
-    35,
-    36
-  ],
   "instructions_allowed": [
     2
   ],
@@ -59,17 +20,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2048,
+      "position_raw": 2051,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 60,
-      "temperature_c": 37,
+      "temperature_c": 39,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a000902020000016c07f309505a28e8036c242420200020000000000001c4000014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e8030000000000010008000000003c2500000000080000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a000902020000016c07f309505a28e8036c242420200020000505000001c4000014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000010308000000003c2700000003080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 3,
@@ -82,17 +43,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2047,
+      "position_raw": 2046,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 60,
-      "temperature_c": 38,
+      "temperature_c": 40,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a000902030000017d077708505a28e8036c242420200020000000000001070e0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001ff07000000003c26000000ff070000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a000902030000017d077708505a28e8036c242420200020000505000001070e0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e803000000000001fe07000000003c28000000fe070000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 4,
@@ -105,40 +66,40 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2047,
+      "position_raw": 2049,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 62,
-      "temperature_c": 37,
+      "temperature_c": 39,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a000902040000019b077708505a28e8036c242420200020000000000001910a0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001ff07000000003e25000000ff070000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a000902040000019b077708505a28e8036c242420200020000505000001910a0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000010108000000003e2700000001080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 5,
       "model_raw": 521,
       "mode": 0,
       "configured_min": 1987,
-      "configured_max": 2217,
+      "configured_max": 2277,
       "configured_max_temperature": 80,
       "configured_max_voltage_raw": 90,
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2058,
+      "position_raw": 2086,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 62,
-      "temperature_c": 36,
+      "temperature_c": 39,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a00090205000001c307a908505a28e8036c242420200020000000000001cb040014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e8030000000000010a08000000003e240000000a080000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a00090205000001c307e508505a28e8036c242420200020000505000001af040014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000012608000000003e2700000026080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 6,
@@ -151,40 +112,40 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2057,
+      "position_raw": 2045,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 62,
-      "temperature_c": 37,
+      "temperature_c": 40,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a000902060000019b076308505a28e8036c242420200020000000000001020c0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e8030000000000010908000000003e2500000009080000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a000902060000019b076308505a28e8036c242420200020000505000001020c0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e803000000000001fd07000000003e28000000fd070000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 7,
       "model_raw": 521,
       "mode": 0,
       "configured_min": 1947,
-      "configured_max": 2187,
+      "configured_max": 2167,
       "configured_max_temperature": 80,
       "configured_max_voltage_raw": 90,
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2046,
+      "position_raw": 2114,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 61,
-      "temperature_c": 38,
+      "temperature_c": 41,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a000902070000019b078b08505a28e8036c2424202000200000000000016b0c0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001fe07000000003d26000000fe070000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a000902070000019b077708505a28e8036c2424202000200005050000016a0c0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000014208000000003d2900000042080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 8,
@@ -197,17 +158,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2047,
+      "position_raw": 2061,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 61,
-      "temperature_c": 36,
+      "temperature_c": 39,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a000902080000019b076308505a28e8036c242420200020000000000001ad070014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001ff07000000003d24000000ff070000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a000902080000019b076308505a28e8036c242420200020000505000001ad070014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000010d08000000003d270000000d080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 9,
@@ -220,17 +181,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2055,
+      "position_raw": 2059,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 61,
-      "temperature_c": 37,
+      "temperature_c": 40,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a00090209000001fd070208505a28e8036c242420200020000000000001960e0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e8030000000000010708000000003d2500000007080000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a00090209000001fd070208505a28e8036c242420200020000505000001960e0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000010b08000000003d280000000b080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 10,
@@ -243,17 +204,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2068,
+      "position_raw": 2074,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 58,
-      "temperature_c": 34,
+      "temperature_c": 36,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a0009020a000001d306570a505a28e8036c242420200020000000000001500d0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e8030000000000011408000000003a2200000014080000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a0009020a000001d306570a505a28e8036c242420200020000505000001500d0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000011a08000000003a240000001a080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 11,
@@ -266,17 +227,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2068,
+      "position_raw": 2062,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 60,
-      "temperature_c": 35,
+      "temperature_c": 37,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a0009020b00000187070309505a28e8036c242420200020000000000001bb080014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e8030000000000011408000000003c2300000014080000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a0009020b00000187070309505a28e8036c242420200020000505000001bb080014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000010e08000000003c250000000e080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 12,
@@ -289,17 +250,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2082,
+      "position_raw": 2117,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 63,
-      "temperature_c": 36,
+      "temperature_c": 38,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a0009020c00000117042b09505a28e8036c242420200020000000000001630e0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e8030000000000012208000000003f2400000022080000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a0009020c00000117042b09505a28e8036c242420200020000505000001630e0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000014508000000003f2600000045080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 13,
@@ -312,17 +273,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2048,
+      "position_raw": 2053,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 61,
-      "temperature_c": 34,
+      "temperature_c": 37,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a0009020d0000011f06f309505a28e8036c24242020002000000000000169060014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e8030000000000010008000000003d2200000000080000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a0009020d0000011f06f309505a28e8036c24242020002000050500000169060014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000010508000000003d2500000005080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 14,
@@ -335,17 +296,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2035,
+      "position_raw": 2036,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 61,
-      "temperature_c": 37,
+      "temperature_c": 39,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a0009020e0000016c070208505a28e8036c242420200020000000000001d70d0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001f307000000003d25000000f3070000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a0009020e0000016c070208505a28e8036c242420200020000505000001d70d0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e803000000000001f407000000003d27000000f4070000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 15,
@@ -358,17 +319,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2026,
+      "position_raw": 2025,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 59,
-      "temperature_c": 37,
+      "temperature_c": 40,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a0009020f0000010b06c708505a28e8036c24242020002000000000000100180014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001ea07000000003b25000000ea070000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a0009020f0000010b06c708505a28e8036c24242020002000050500000100180014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e803000000000001e907000000003b28000000e9070000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 16,
@@ -381,17 +342,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2068,
+      "position_raw": 2059,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 60,
-      "temperature_c": 37,
+      "temperature_c": 40,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a00090210000001f807c708505a28e8036c24242020002000000000000133020014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e8030000000000011408000000003c2500000014080000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a00090210000001f807c708505a28e8036c24242020002000050500000133020014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000010b08000000003c280000000b080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 17,
@@ -404,17 +365,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2043,
+      "position_raw": 2035,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 59,
-      "temperature_c": 34,
+      "temperature_c": 36,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a000902110000010b069808505a28e8036c24242020002000000000000199090014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001fb07000000003b22000000fb070000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a000902110000010b069808505a28e8036c24242020002000050500000199090014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e803000000000001f307000000003b24000000f3070000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 18,
@@ -427,17 +388,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2046,
+      "position_raw": 2043,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 61,
-      "temperature_c": 33,
+      "temperature_c": 36,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a0009021200000187078108505a28e8036c242420200020000000000001b8040014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001fe07000000003d21000000fe070000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a0009021200000187078108505a28e8036c242420200020000505000001b8040014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e803000000000001fb07000000003d24000000fb070000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 19,
@@ -450,40 +411,40 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2046,
+      "position_raw": 2042,
       "speed_raw": 0,
       "load_raw": 0,
-      "voltage_raw": 60,
-      "temperature_c": 34,
+      "voltage_raw": 61,
+      "temperature_c": 37,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a0009021300000173076308505a28e8036c242420200020000000000001800c0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001fe07000000003c22000000fe070000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a0009021300000173076308505a28e8036c242420200020000505000001800c0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e803000000000001fa07000000003d25000000fa070000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 20,
       "model_raw": 521,
       "mode": 0,
-      "configured_min": 1884,
-      "configured_max": 2107,
+      "configured_min": 1817,
+      "configured_max": 2127,
       "configured_max_temperature": 80,
       "configured_max_voltage_raw": 90,
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2031,
+      "position_raw": 1990,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 61,
-      "temperature_c": 35,
+      "temperature_c": 38,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a000902140000015c073b08505a28e8036c242420200020000000000001b60c0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001ef07000000003d23000000ef070000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a0009021400000119074f08505a28e8036c242420200020000505000001970c0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e803000000000001c607000000003d26000000c6070000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 21,
@@ -496,40 +457,40 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2048,
+      "position_raw": 2045,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 59,
-      "temperature_c": 35,
+      "temperature_c": 38,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a000902150000019b076308505a28e8036c242420200020000000000001640b0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e8030000000000010008000000003b2300000000080000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a000902150000019b076308505a28e8036c242420200020000505000001640b0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e803000000000001fd07000000003b26000000fd070000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 22,
       "model_raw": 521,
       "mode": 0,
-      "configured_min": 1907,
+      "configured_min": 1927,
       "configured_max": 2147,
       "configured_max_temperature": 80,
       "configured_max_voltage_raw": 90,
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2046,
+      "position_raw": 1945,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 62,
-      "temperature_c": 36,
+      "temperature_c": 39,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a0009021600000173076308505a28e8036c2424202000200000000000012c0d0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001fe07000000003e24000000fe070000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a0009021600000187076308505a28e8036c2424202000200005050000010f0d0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000019907000000003e2700000099070000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 23,
@@ -542,17 +503,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2047,
+      "position_raw": 2059,
       "speed_raw": 0,
       "load_raw": 0,
-      "voltage_raw": 63,
-      "temperature_c": 38,
+      "voltage_raw": 62,
+      "temperature_c": 41,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a000902170000019b076308505a28e8036c242420200020000000000001ab0b0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001ff07000000003f26000000ff070000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a000902170000019b076308505a28e8036c242420200020000505000001b80b0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000010b08000000003e290000000b080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 24,
@@ -565,17 +526,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2043,
+      "position_raw": 2038,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 61,
-      "temperature_c": 35,
+      "temperature_c": 38,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a00090218000001fd070208505a28e8036c242420200020000000000001d40d0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001fb07000000003d23000000fb070000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a00090218000001fd070208505a28e8036c242420200020000505000001d40d0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e803000000000001f607000000003d26000000f6070000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 25,
@@ -588,17 +549,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2050,
+      "position_raw": 2021,
       "speed_raw": 0,
       "load_raw": 0,
-      "voltage_raw": 60,
-      "temperature_c": 37,
+      "voltage_raw": 59,
+      "temperature_c": 40,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a00090219000001a7052b09505a28e8036c24242020002000000000000108080014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e8030000000000010208000000003c2500000002080000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a00090219000001a7052b09505a28e8036c24242020002000050500000108080014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e803000000000001e507000000003b28000000e5070000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 26,
@@ -615,13 +576,13 @@
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 61,
-      "temperature_c": 34,
+      "temperature_c": 37,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "03090009021a000001fb067708465a28e8036c262620200000000000e8030125060014c8500ac8c8",
-      "state_40_70_hex": "0000000000000000e803000000000001db07000000003d22000000db070000",
-      "model_matches_original": true
+      "config_0_39_hex": "03090009021a000001fb067708465a28e8036c262620200000000505e8030125060014c8500ac8c8",
+      "state_40_70_hex": "0000000000000000e803000000000001db07000000003d25000000db070000",
+      "factory_80_86_hex": "010a320196fa05"
     },
     {
       "id": 27,
@@ -634,17 +595,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 1999,
+      "position_raw": 2049,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 60,
-      "temperature_c": 37,
+      "temperature_c": 40,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a0009021b000001d306e70b505a28e8036c2424202000200000000000010c060014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001cf07000000003c25000000cf070000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a0009021b000001d306e70b505a28e8036c2424202000200005050000010c060014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000010108000000003c2800000001080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 28,
@@ -657,17 +618,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2132,
+      "position_raw": 2034,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 62,
-      "temperature_c": 26,
+      "temperature_c": 28,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "03070009021c0000010b06df09465a28e8036c262620200000000000e8030178080014c8500a000a",
-      "state_40_70_hex": "0000000000000000e8030000000000015408000000003e1a00000054080000",
-      "model_matches_original": true
+      "config_0_39_hex": "03070009021c0000010b06df09465a28e8036c262620200000000505e8030178080014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e803000000000001f207000000003e1c000000f2070000",
+      "factory_80_86_hex": "020a320196fa05"
     },
     {
       "id": 29,
@@ -680,17 +641,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2098,
+      "position_raw": 2103,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 61,
-      "temperature_c": 37,
+      "temperature_c": 40,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a0009021d0000017b040208505a28e8036c24242020002000000000000117070014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e8030000000000013208000000003d2500000032080000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a0009021d0000017b040208505a28e8036c24242020002000050500000117070014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000013708000000003d2800000037080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 30,
@@ -703,17 +664,17 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2107,
+      "position_raw": 2115,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 60,
-      "temperature_c": 33,
+      "temperature_c": 36,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a0009021e0000019b07fc08505a28e8036c242420200020000000000001a80e0014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e8030000000000013b08000000003c210000003b080000",
-      "model_matches_original": true
+      "config_0_39_hex": "030a0009021e0000019b07fc08505a28e8036c242420200020000505000001a80e0014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e8030000000000014308000000003c2400000043080000",
+      "factory_80_86_hex": "010a3201a0fafa"
     },
     {
       "id": 31,
@@ -726,17 +687,17 @@
       "configured_min_voltage_raw": 90,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2050,
+      "position_raw": 2045,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 239,
-      "temperature_c": 44,
+      "temperature_c": 47,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "023600082a1f00fa01a7058b0850fe5ae8032c2c2c20200008000000e6000100070014c8500afac8",
-      "state_40_70_hex": "0000000000000000e803000000000001020800000000ef2c00000002080000",
-      "model_matches_original": true
+      "config_0_39_hex": "023600082a1f00fa01a7058b0850fe5ae8032c2c2c20200008000505e6000100070014c8500afac8",
+      "state_40_70_hex": "0000000000000000e803000000000001fd0700000000ef2f000000fd070000",
+      "factory_80_86_hex": "010532016efa14"
     },
     {
       "id": 32,
@@ -749,17 +710,17 @@
       "configured_min_voltage_raw": 90,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2058,
+      "position_raw": 1964,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 239,
-      "temperature_c": 46,
+      "temperature_c": 47,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "023600082a2000fa010b06f30950fe5ae8032c2c2c20200008000000e600015f0e0014c8500afac8",
-      "state_40_70_hex": "0000000000000000e8030000000000010a0800000000ef2e0000000a080000",
-      "model_matches_original": true
+      "config_0_39_hex": "023600082a2000fa010b06f30950fe5ae8032c2c2c20200008000505e600015f0e0014c8500afac8",
+      "state_40_70_hex": "0000000000000000e803000000000001ac0700000000ef2f000000ac070000",
+      "factory_80_86_hex": "010532016efa14"
     },
     {
       "id": 33,
@@ -772,17 +733,17 @@
       "configured_min_voltage_raw": 90,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2202,
+      "position_raw": 2316,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 237,
-      "temperature_c": 41,
+      "temperature_c": 43,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "023600082a2100fa01a7058f0950fe5ae8032c2c2c20200008000000e600010e070014c8500afac8",
-      "state_40_70_hex": "0000000000000000e8030000000000019a0800000000ed290000009a080000",
-      "model_matches_original": true
+      "config_0_39_hex": "023600082a2100fa01a7058f0950fe5ae8032c2c2c20200008000505e600010e070014c8500afac8",
+      "state_40_70_hex": "0000000000000000e8030000000000010c0900000000ed2b0000000c090000",
+      "factory_80_86_hex": "010532016efa14"
     },
     {
       "id": 34,
@@ -795,17 +756,17 @@
       "configured_min_voltage_raw": 90,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2128,
+      "position_raw": 2180,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 239,
-      "temperature_c": 41,
+      "temperature_c": 42,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "023600082a2200fa016f06570a50fe5ae8032c2c2c20200008000000e60001180f0014c8500afac8",
-      "state_40_70_hex": "0000000000000000e803000000000001500800000000ef2900000050080000",
-      "model_matches_original": true
+      "config_0_39_hex": "023600082a2200fa016f06570a50fe5ae8032c2c2c20200008000505e60001180f0014c8500afac8",
+      "state_40_70_hex": "0000000000000000e803000000000001840800000000ef2a00000084080000",
+      "factory_80_86_hex": "010532016efa14"
     },
     {
       "id": 35,
@@ -818,17 +779,17 @@
       "configured_min_voltage_raw": 90,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2156,
+      "position_raw": 2149,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 238,
-      "temperature_c": 44,
+      "temperature_c": 47,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "023600082a2300fa01d007280a50fe5ae8032c2c2c20200008000000e60001d5070014c8500afac8",
-      "state_40_70_hex": "0000000000000000e8030000000000016c0800000000ee2c0000006c080000",
-      "model_matches_original": true
+      "config_0_39_hex": "023600082a2300fa01d007280a50fe5ae8032c2c2c20200008000505e60001d5070014c8500afac8",
+      "state_40_70_hex": "0000000000000000e803000000000001650800000000ee2f00000065080000",
+      "factory_80_86_hex": "010532016efa14"
     },
     {
       "id": 36,
@@ -841,304 +802,22 @@
       "configured_min_voltage_raw": 40,
       "torque_enable": 0,
       "goal_position_raw": 0,
-      "position_raw": 2014,
+      "position_raw": 2023,
       "speed_raw": 0,
       "load_raw": 0,
       "voltage_raw": 59,
-      "temperature_c": 33,
+      "temperature_c": 35,
       "status_register": 0,
       "moving": 0,
       "current_raw": 0,
-      "config_0_39_hex": "030a00090224000001d606db08505a28e8036c24242020002000000000000132050014c8500a00c8",
-      "state_40_70_hex": "0000000000000000e803000000000001de07000000003b21000000de070000",
-      "model_matches_original": true
-    }
-  ],
-  "recheck": [
-    {
-      "id": 2,
-      "limits": [
-        1900,
-        2547
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 3,
-      "limits": [
-        1917,
-        2167
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 4,
-      "limits": [
-        1947,
-        2167
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 5,
-      "limits": [
-        1987,
-        2217
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 6,
-      "limits": [
-        1947,
-        2147
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 7,
-      "limits": [
-        1947,
-        2187
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 8,
-      "limits": [
-        1947,
-        2147
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 9,
-      "limits": [
-        2045,
-        2050
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 10,
-      "limits": [
-        1747,
-        2647
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 11,
-      "limits": [
-        1927,
-        2307
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 12,
-      "limits": [
-        1047,
-        2347
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 13,
-      "limits": [
-        1567,
-        2547
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 14,
-      "limits": [
-        1900,
-        2050
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 15,
-      "limits": [
-        1547,
-        2247
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 16,
-      "limits": [
-        2040,
-        2247
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 17,
-      "limits": [
-        1547,
-        2200
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 18,
-      "limits": [
-        1927,
-        2177
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 19,
-      "limits": [
-        1907,
-        2147
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 20,
-      "limits": [
-        1884,
-        2107
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 21,
-      "limits": [
-        1947,
-        2147
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 22,
-      "limits": [
-        1907,
-        2147
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 23,
-      "limits": [
-        1947,
-        2147
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 24,
-      "limits": [
-        2045,
-        2050
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 25,
-      "limits": [
-        1447,
-        2347
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 26,
-      "limits": [
-        1787,
-        2167
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 27,
-      "limits": [
-        1747,
-        3047
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 28,
-      "limits": [
-        1547,
-        2527
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 29,
-      "limits": [
-        1147,
-        2050
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 30,
-      "limits": [
-        1947,
-        2300
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 31,
-      "limits": [
-        1447,
-        2187
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 32,
-      "limits": [
-        1547,
-        2547
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 33,
-      "limits": [
-        1447,
-        2447
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 34,
-      "limits": [
-        1647,
-        2647
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 35,
-      "limits": [
-        2000,
-        2600
-      ],
-      "unchanged": true
-    },
-    {
-      "id": 36,
-      "limits": [
-        1750,
-        2267
-      ],
-      "unchanged": true
+      "config_0_39_hex": "030a00090224000001d606db08505a28e8036c24242020002000050500000132050014c8500a00c8",
+      "state_40_70_hex": "0000000000000000e803000000000001e707000000003b23000000e7070000",
+      "factory_80_86_hex": "010a3201a0fafa"
     }
   ],
   "read_requests": 350,
   "read_failures": [],
   "corrupt_responses": [],
   "servo_status_notifications": [],
-  "closed_at": "2026-12-03T11:27:55.878405+08:00"
+  "closed_at": "2026-12-03T18:54:42.033815+08:00"
 }

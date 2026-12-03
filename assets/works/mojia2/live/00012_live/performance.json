@@ -7,11 +7,11 @@
   "source_clip": "assets/works/mojia2/live/00012_live/source.json",
   "source_clip_sha256": "6a7316d67bb019c7218dc04abec3a79d5772c3e8656ed8d450e16089c3771f14",
   "targets": "assets/works/mojia2/live/00012_live/face_targets.json",
-  "targets_sha256": "25d528ba920afe5f2d726e486906926f0fded844c9404830f54b8a7c843893ce",
+  "targets_sha256": "0ddc33bbbb89123720e2136a610a87111dfd6ba524bc2491091f26b58cd12985",
   "neck_score": "assets/works/mojia2/live/00012_live/neck_score.json",
   "neck_score_sha256": "7cbafd32687c4c88ced1b55f39cb1fdfca081843fa442240f9e1044340e5186b",
   "neck_status": "deferred_until_ordinary_acceptance",
-  "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+  "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
   "fps": 60,
   "frames": 6774,
   "motor_ids": [
@@ -53,5 +53,6 @@
   "neck_playback_allowed": false,
   "face_preview_work": "00012_live",
   "face_retargeted_date": "2026-12-03",
-  "neck_acceptance_schedule": "User confirms original geometry; enable/test after ordinary work onsite acceptance."
+  "neck_acceptance_schedule": "User confirms original geometry; enable/test after ordinary work onsite acceptance.",
+  "face_calibration_version": "12.3-2"
 }

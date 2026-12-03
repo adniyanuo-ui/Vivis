@@ -2,7 +2,7 @@
   "schema_version": "vivis-robot-1.0",
   "name": "mojia2",
   "calibration": "calibration.json",
-  "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+  "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
   "hardware": "hardware.json",
   "tracking": "tracking.json",
   "homing": "homing.json",
@@ -46,7 +46,7 @@
       "validation_scope": "2026-12-03 user selects left-eye USB camera; physical enumeration and tracking acceptance pending"
     }
   },
-  "calibration_source": "标准头小翌12.3_过滤±5.json",
+  "calibration_source": "标准头小翌12.3-2_过滤±5.json",
   "commissioning_stage": "Ordinary face accepted; reception and face/eye/parallel-neck integration pending onsite acceptance",
   "identity": {
     "display_name": "小帅",

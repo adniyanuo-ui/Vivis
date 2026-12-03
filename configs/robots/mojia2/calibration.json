@@ -83,7 +83,7 @@
             "positions": [
                 {
                     "id": 5,
-                    "position": 2217
+                    "position": 2227
                 },
                 {
                     "id": 6,
@@ -135,7 +135,7 @@
                 },
                 {
                     "id": 7,
-                    "position": 2187
+                    "position": 2167
                 }
             ],
             "shape": "EyeLookUpLeft"
@@ -169,7 +169,7 @@
             "positions": [
                 {
                     "id": 20,
-                    "position": 1884
+                    "position": 1817
                 },
                 {
                     "id": 21,
@@ -217,11 +217,11 @@
             "positions": [
                 {
                     "id": 20,
-                    "position": 2107
+                    "position": 2127
                 },
                 {
                     "id": 22,
-                    "position": 1907
+                    "position": 1927
                 }
             ],
             "shape": "EyeLookUpRight"

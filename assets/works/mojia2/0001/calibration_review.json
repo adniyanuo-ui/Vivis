@@ -2,10 +2,10 @@
   "robot": "mojia2",
   "work": "00012",
   "source_work": "0001",
-  "status": "2026-12-03 calibrated face trajectory; latest readback verified, onsite acceptance pending",
-  "source_calibration_name": "标准头小翌12.3_过滤±5.json",
-  "source_calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
-  "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+  "status": "12.3-2 eye update; two read-only scans; onsite eye acceptance pending",
+  "source_calibration_name": "标准头小翌12.3-2_过滤±5.json",
+  "source_calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
+  "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
   "metadata_corrections": [],
   "position_endpoints_unchanged": true,
   "audio_unchanged": true,
@@ -62,8 +62,8 @@
       2058.039157601399
     ],
     "5": [
-      2046.3569518366455,
-      2217.0
+      2046.4785490342617,
+      2227.0
     ],
     "6": [
       2047.7235168713453,
@@ -71,7 +71,7 @@
     ],
     "7": [
       2007.0,
-      2051.6666666666665
+      2051.0
     ],
     "8": [
       2003.6666666666667,
@@ -118,15 +118,15 @@
       2081.383591497406
     ],
     "20": [
-      1884.0,
-      2047.749286328063
+      1817.0,
+      2046.934017006282
     ],
     "21": [
       1947.0,
       2046.2785265567318
     ],
     "22": [
-      2042.3333333333333,
+      2043.0,
       2087.0
     ],
     "23": [
@@ -185,7 +185,7 @@
     },
     "5": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 183.0
+      "max_abs_delta_counts": 173.0
     },
     "6": {
       "changed_frames": 6774,
@@ -241,7 +241,7 @@
     },
     "20": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 137.0
+      "max_abs_delta_counts": 70.0
     },
     "21": {
       "changed_frames": 6774,
@@ -296,16 +296,53 @@
   "device_limits_verified": true,
   "calibration_audit": {
     "schema_version": "vivis-calibration-audit-1.0",
-    "source_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
-    "eeprom_sha256": "8c8b9b203bf21c5a986afef2e55681535b471a772a85f7093671e9f76188c0fc",
-    "eeprom_timestamp": "2026-12-03T11:27:55.316644+08:00",
+    "source_sha256": "3e723e10cbe11ef24c48eab6d0b6e3f6264d2efabd115c549b82502879201a77",
+    "eeprom_sha256": "503282c849a854a52c790f023fc0e5835b8ab956da2d3cd5224f86c446565560",
+    "eeprom_timestamp": "2026-12-03T18:54:41.479964+08:00",
     "neutral": 2047,
     "tolerance_counts": 5,
     "inclusive": true,
     "shape_count": 52,
-    "source_entries": 132,
+    "source_entries": 138,
     "filtered_entries": 132,
-    "removed": [],
+    "removed": [
+      {
+        "shape": "MouthDimpleLeft",
+        "id": 11,
+        "position": 2045,
+        "delta": -2
+      },
+      {
+        "shape": "MouthStretchLeft",
+        "id": 10,
+        "position": 2048,
+        "delta": 1
+      },
+      {
+        "shape": "MouthStretchRight",
+        "id": 25,
+        "position": 2045,
+        "delta": -2
+      },
+      {
+        "shape": "MouthShrugLower",
+        "id": 31,
+        "position": 2046,
+        "delta": -1
+      },
+      {
+        "shape": "MouthShrugUpper",
+        "id": 11,
+        "position": 2048,
+        "delta": 1
+      },
+      {
+        "shape": "MouthUpperUpRight",
+        "id": 10,
+        "position": 2048,
+        "delta": 1
+      }
+    ],
     "mapped_ids": [
       2,
       3,
@@ -342,12 +379,135 @@
     "newly_empty_shapes": [],
     "endpoint_violations": [],
     "device_limits_verified": true,
-    "physical_motion_validated": false
+    "physical_motion_validated": false,
+    "filtered_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79"
   },
-  "eeprom_sha256": "8c8b9b203bf21c5a986afef2e55681535b471a772a85f7093671e9f76188c0fc",
+  "eeprom_sha256": "503282c849a854a52c790f023fc0e5835b8ab956da2d3cd5224f86c446565560",
   "physical_motion_validated": false,
-  "targets_sha256": "3063311244b5c24e03e3da2e99e111c5aa081053cfb0d726401aa0be8a74a3bf",
+  "targets_sha256": "435c21242e2e88f4b872cfa3081d445b72db4c403b3d0330e43fa4a0b63288d4",
   "pending_review": [
-    "Updated calibration physical articulation and combined-mouth acceptance"
-  ]
+    "12.3-2 updated eye endpoints and combinations onsite acceptance"
+  ],
+  "changes_vs_previous_mojia2": {
+    "2": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "3": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "4": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "5": {
+      "changed_frames": 6774,
+      "max_abs_delta_counts": 10.0
+    },
+    "6": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "7": {
+      "changed_frames": 248,
+      "max_abs_delta_counts": 0.6666666666665151
+    },
+    "8": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "10": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "11": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "12": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "13": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "14": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "15": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "16": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "17": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "18": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "19": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "20": {
+      "changed_frames": 6774,
+      "max_abs_delta_counts": 67.0
+    },
+    "21": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "22": {
+      "changed_frames": 248,
+      "max_abs_delta_counts": 0.6666666666667425
+    },
+    "23": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "25": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "26": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "27": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "28": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "29": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "30": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "31": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "35": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    },
+    "36": {
+      "changed_frames": 0,
+      "max_abs_delta_counts": 0.0
+    }
+  }
 }

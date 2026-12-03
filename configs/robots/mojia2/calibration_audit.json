@@ -1,8 +1,8 @@
 {
   "schema_version": "vivis-calibration-audit-1.0",
-  "source_sha256": "37f88187e2e7a8d15e500c444a879db7acb0e3d817248fb65610dfde45cf6a65",
-  "eeprom_sha256": "8c8b9b203bf21c5a986afef2e55681535b471a772a85f7093671e9f76188c0fc",
-  "eeprom_timestamp": "2026-12-03T11:27:55.316644+08:00",
+  "source_sha256": "3e723e10cbe11ef24c48eab6d0b6e3f6264d2efabd115c549b82502879201a77",
+  "eeprom_sha256": "503282c849a854a52c790f023fc0e5835b8ab956da2d3cd5224f86c446565560",
+  "eeprom_timestamp": "2026-12-03T18:54:41.479964+08:00",
   "neutral": 2047,
   "tolerance_counts": 5,
   "inclusive": true,
@@ -84,5 +84,5 @@
   "endpoint_violations": [],
   "device_limits_verified": true,
   "physical_motion_validated": false,
-  "filtered_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59"
+  "filtered_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79"
 }

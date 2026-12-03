@@ -7,7 +7,7 @@
       "audio_sha256": "cbd18a1080ce5c1830df8c4e1cbc3cacbcbee37f5075e18ab344549e0a36e3a6",
       "source_clip": "assets/works/0001/source.json",
       "source_clip_sha256": "d023e6f09cf0a381dd3b12b713a178b5e40a6cf2b32a3e4033352cac86512b96",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "frames": 6774,
       "motor_ids": [
         2,
@@ -44,19 +44,19 @@
       "name": "00012",
       "title": "白骨夫人（墨甲2号）",
       "targets": "assets/works/mojia2/0001/targets2.json",
-      "targets_sha256": "3063311244b5c24e03e3da2e99e111c5aa081053cfb0d726401aa0be8a74a3bf",
+      "targets_sha256": "435c21242e2e88f4b872cfa3081d445b72db4c403b3d0330e43fa4a0b63288d4",
       "fps": 60
     },
     "pose_check": {
       "name": "pose_check",
       "title": "墨甲2号小幅单动作检查（静音14秒）",
       "targets": "assets/works/mojia2/pose_check/targets.json",
-      "targets_sha256": "e34936fc04fbe0ea8e322675dc12bc0f8689f26c9fa595f63122e4220ec2f4c0",
+      "targets_sha256": "5948c46cd9f99c3320ee2e9d13d03bc28dadfc5084e3ee37639703074f510f01",
       "audio": "assets/works/mojia2/pose_check/audio.wav",
       "audio_sha256": "99eac2cb3afc55a031c1a6814f31f65fa71ad53031440d97152624be7d742784",
       "source_clip": "assets/works/mojia2/pose_check/source.json",
       "source_clip_sha256": "9f7ba03dff4222b768cb1152f0923a90570db1c0d2ebdc511eb367b992e841d7",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 840,
       "motor_ids": [
@@ -96,11 +96,11 @@
       "source_clip": "assets/works/mojia2/live/00012_live/source.json",
       "source_clip_sha256": "6a7316d67bb019c7218dc04abec3a79d5772c3e8656ed8d450e16089c3771f14",
       "targets": "assets/works/mojia2/live/00012_live/face_targets.json",
-      "targets_sha256": "25d528ba920afe5f2d726e486906926f0fded844c9404830f54b8a7c843893ce",
+      "targets_sha256": "0ddc33bbbb89123720e2136a610a87111dfd6ba524bc2491091f26b58cd12985",
       "neck_score": "assets/works/mojia2/live/00012_live/neck_score.json",
       "neck_score_sha256": "7cbafd32687c4c88ced1b55f39cb1fdfca081843fa442240f9e1044340e5186b",
       "neck_status": "deferred_until_ordinary_acceptance",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 6774,
       "motor_ids": [
@@ -144,11 +144,11 @@
       "source_clip": "assets/works/mojia2/live/video_495ce81f/source.json",
       "source_clip_sha256": "6a6d026321ac6bf00ba0d90ca8ae1445e8706a0db56fbc4a128ad36647a92793",
       "targets": "assets/works/mojia2/live/video_495ce81f/face_targets.json",
-      "targets_sha256": "1b5430a48c8224e008d43c5786d08e7638715f4864e69a89ff0742dfe2d60e93",
+      "targets_sha256": "cc810a7b21511cd5b4934c33453b892bbaeb510c9eb93694ed1a64e055ffdaaf",
       "neck_score": "assets/works/mojia2/live/video_495ce81f/neck_score.json",
       "neck_score_sha256": "2145f180f895aad43e5ea102645fd24e58fa7b5c19a0d8850ba02c18e08f5565",
       "neck_status": "deferred_until_ordinary_acceptance",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 1857,
       "motor_ids": [
@@ -185,7 +185,7 @@
       "audio_sha256": "cbd18a1080ce5c1830df8c4e1cbc3cacbcbee37f5075e18ab344549e0a36e3a6",
       "source_clip": "assets/works/0001/source.json",
       "source_clip_sha256": "d023e6f09cf0a381dd3b12b713a178b5e40a6cf2b32a3e4033352cac86512b96",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "frames": 6774,
       "motor_ids": [
         2,
@@ -222,12 +222,12 @@
       "name": "0001",
       "title": "白骨夫人（墨甲2号）",
       "targets": "assets/works/mojia2/0001/targets2.json",
-      "targets_sha256": "3063311244b5c24e03e3da2e99e111c5aa081053cfb0d726401aa0be8a74a3bf",
+      "targets_sha256": "435c21242e2e88f4b872cfa3081d445b72db4c403b3d0330e43fa4a0b63288d4",
       "fps": 60
     },
     "wz2": {
       "name": "wz2",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 1646,
       "motor_ids": [
@@ -263,7 +263,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/wz2/targets.json",
-      "targets_sha256": "ddb3369434cb6284c046edd2196cc589f7353dc09951e058bc6ee711eec3ca24",
+      "targets_sha256": "2c1c1b715147dbcd8755483f28ee268080495649dcaae4f886ec0a3807841cf1",
       "audio": "assets/works/wz2/audio.wav",
       "audio_sha256": "639a020f5742de3bd60e87a1f357d2567dc24e363139e7b22824335c951cc923",
       "source_clip": "assets/works/wz2/source.json",
@@ -271,7 +271,7 @@
     },
     "james_blunt_youre_beautiful": {
       "name": "james_blunt_youre_beautiful",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 12131,
       "motor_ids": [
@@ -307,7 +307,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/james_blunt_youre_beautiful/targets.json",
-      "targets_sha256": "f1d21ab219c072c86ff3f68f6cd5d2f3114dfef79c5aa07e0e3c10a61c2aa1da",
+      "targets_sha256": "c98b991e814ff79eed4cabc1c0029896ecb4e01a100fa8173a0f259b0409a568",
       "audio": "assets/works/songs/james_blunt_youre_beautiful/audio.wav",
       "audio_sha256": "250eacd18c08478f356c473127582ab9817ef86cfcc8c3d2cb39a24c695dff4b",
       "source_clip": "assets/works/songs/james_blunt_youre_beautiful/source.json",
@@ -315,7 +315,7 @@
     },
     "james_blunt_1973": {
       "name": "james_blunt_1973",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 14605,
       "motor_ids": [
@@ -351,7 +351,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/james_blunt_1973/targets.json",
-      "targets_sha256": "3733fd9bac75070a5653d3d3a65028f3b95e5459fa0d74c0e61a4e22a7379882",
+      "targets_sha256": "9a343a7f18ad7c03e2d1926acfee3290cc75ae7bc111f6fa032226a7c07be680",
       "audio": "assets/works/songs/james_blunt_1973/audio.wav",
       "audio_sha256": "5a7a14e607cff27e41ede9535675f770193d35d0a53fb743a25b90f339c50da3",
       "source_clip": "assets/works/songs/james_blunt_1973/source.json",
@@ -359,7 +359,7 @@
     },
     "james_blunt_carry_you_home": {
       "name": "james_blunt_carry_you_home",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 13905,
       "motor_ids": [
@@ -395,7 +395,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/james_blunt_carry_you_home/targets.json",
-      "targets_sha256": "c3ce836efd7b52487014273cfac1cf6555a3c17a9f43cf9e945f35fac79a626c",
+      "targets_sha256": "6ad3d805458d0d017719dda1c8781b2f4e6dacdbf76db0fe2fd09a0827a20100",
       "audio": "assets/works/songs/james_blunt_carry_you_home/audio.wav",
       "audio_sha256": "f569cf78511391b4591b6e9e480de1c76743859526bd362a915743f7eeb88e0c",
       "source_clip": "assets/works/songs/james_blunt_carry_you_home/source.json",
@@ -403,7 +403,7 @@
     },
     "james_blunt_same_mistake": {
       "name": "james_blunt_same_mistake",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 18193,
       "motor_ids": [
@@ -439,7 +439,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/james_blunt_same_mistake/targets.json",
-      "targets_sha256": "0d3b322d42b7710272612493953500c36eb467b7cca87e4789e6d22c441d2ae8",
+      "targets_sha256": "9d5df0cdd7fbcfd46f7d3d9e11c6bd67f03ad256f307385f6aacc1671aafd8fb",
       "audio": "assets/works/songs/james_blunt_same_mistake/audio.wav",
       "audio_sha256": "75ea85df000899188ba03b177a1afe8982ebace9ac5ec1593692454a1e506b05",
       "source_clip": "assets/works/songs/james_blunt_same_mistake/source.json",
@@ -447,7 +447,7 @@
     },
     "james_blunt_bonfire_heart": {
       "name": "james_blunt_bonfire_heart",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 13542,
       "motor_ids": [
@@ -483,7 +483,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/james_blunt_bonfire_heart/targets.json",
-      "targets_sha256": "6fc0eb6372cd0a859146b83dfa87af8cebd709a6f6d14c922eb6deedf14f13c1",
+      "targets_sha256": "6baf4268841fec46030f2ce411f17804adef11f0a0b5313b8bbcc95277515560",
       "audio": "assets/works/songs/james_blunt_bonfire_heart/audio.wav",
       "audio_sha256": "7605b5ff254360598b940940da23434d867789cd6eb17c433afeed1cd4bb581f",
       "source_clip": "assets/works/songs/james_blunt_bonfire_heart/source.json",
@@ -491,7 +491,7 @@
     },
     "li_jian_gei_ni": {
       "name": "li_jian_gei_ni",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 15509,
       "motor_ids": [
@@ -527,7 +527,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/li_jian_gei_ni/targets.json",
-      "targets_sha256": "d26b013946dcabdadd6fb92bf3e4fc7bce5ea5ad19ee8f46bc1b8a71bdc8bcd7",
+      "targets_sha256": "0fc4806febfe7c7c811d0216e8a91284f5bfabd6dc38a33931a87fa311c78f9e",
       "audio": "assets/works/songs/li_jian_gei_ni/audio.wav",
       "audio_sha256": "e62ef88a1d13c1a394447c63714e7d3dd2d3c4c5b8cb26b8d4316a508f010c0c",
       "source_clip": "assets/works/songs/li_jian_gei_ni/source.json",
@@ -535,7 +535,7 @@
     },
     "li_jian_beijiaer_hupan": {
       "name": "li_jian_beijiaer_hupan",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 14843,
       "motor_ids": [
@@ -571,7 +571,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/li_jian_beijiaer_hupan/targets.json",
-      "targets_sha256": "77ba636feeb8f7d98e874b878a66dd7069da250c84600dc9639217b4a3ff2ba0",
+      "targets_sha256": "0263f0267dbbd135961e8da2a29614882d5a05f63f93efc8f829a84c8610e876",
       "audio": "assets/works/songs/li_jian_beijiaer_hupan/audio.wav",
       "audio_sha256": "1c47966f3b8e6bb78c4651ce535cdbe06fe6cfe29664f5e1e29e8be1a9bad2fc",
       "source_clip": "assets/works/songs/li_jian_beijiaer_hupan/source.json",
@@ -579,7 +579,7 @@
     },
     "li_jian_chuan_qi": {
       "name": "li_jian_chuan_qi",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 17576,
       "motor_ids": [
@@ -615,7 +615,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/li_jian_chuan_qi/targets.json",
-      "targets_sha256": "7b96606b87565f251cb04469984efa5acf52b1bffa1b2fc8195d19343b29155f",
+      "targets_sha256": "c4cd05b99984f0f2c636e21f485d5ad15f5c767efbe0fb84b64484de43a982a1",
       "audio": "assets/works/songs/li_jian_chuan_qi/audio.wav",
       "audio_sha256": "71d208af3afb58dd8f0eb3c8024c7e5cf867314a33344e133576693f9d812668",
       "source_clip": "assets/works/songs/li_jian_chuan_qi/source.json",
@@ -623,7 +623,7 @@
     },
     "li_jian_yi_xiang_ren": {
       "name": "li_jian_yi_xiang_ren",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 35137,
       "motor_ids": [
@@ -659,7 +659,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/li_jian_yi_xiang_ren/targets.json",
-      "targets_sha256": "097ccbbe66d617deb02df6ce6510dc9a32be1c91b0cde769b75ef64d190592b2",
+      "targets_sha256": "cc01a7d7d899b8d3618809ef857ed6188d55c017b68e5a63866dbb41f0e7e8ae",
       "audio": "assets/works/songs/li_jian_yi_xiang_ren/audio.wav",
       "audio_sha256": "cbcc220ccdd711109613be5815b8037dd1d988d7dc09f38396b99743b88dde01",
       "source_clip": "assets/works/songs/li_jian_yi_xiang_ren/source.json",
@@ -667,7 +667,7 @@
     },
     "li_jian_si_shui_liu_nian": {
       "name": "li_jian_si_shui_liu_nian",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 13012,
       "motor_ids": [
@@ -703,7 +703,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/li_jian_si_shui_liu_nian/targets.json",
-      "targets_sha256": "23cd7f4f491f5ef9f3c5c04035a5224af453c3b77afd107861e19b654a22b525",
+      "targets_sha256": "e5f67107e345f6516cffadd5ed6a6cbcd39c4d95b4029c41163a94bdf44edc2c",
       "audio": "assets/works/songs/li_jian_si_shui_liu_nian/audio.wav",
       "audio_sha256": "7e299dfdcf57948142ea375753d9a3d6efbd7e3f2e35e443460d9c23c7a31ebb",
       "source_clip": "assets/works/songs/li_jian_si_shui_liu_nian/source.json",
@@ -711,7 +711,7 @@
     },
     "li_jian_jia_ru_ai_you_tian_yi": {
       "name": "li_jian_jia_ru_ai_you_tian_yi",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 18223,
       "motor_ids": [
@@ -747,7 +747,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/li_jian_jia_ru_ai_you_tian_yi/targets.json",
-      "targets_sha256": "2709e08c0447fade439240df3a28bfc9a7a74b456ecb6dd4540f9834524f22b5",
+      "targets_sha256": "b85e8f72f80d051477bd286e7862646ced8df98233bdc2565434055b308ef107",
       "audio": "assets/works/songs/li_jian_jia_ru_ai_you_tian_yi/audio.wav",
       "audio_sha256": "91c8033fe976a697aecd420231fc1cb97508e4ca5e24ebe8d4c628f41f000984",
       "source_clip": "assets/works/songs/li_jian_jia_ru_ai_you_tian_yi/source.json",
@@ -755,7 +755,7 @@
     },
     "jay_chou_dao_xiang": {
       "name": "jay_chou_dao_xiang",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 13351,
       "motor_ids": [
@@ -791,7 +791,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/jay_chou_dao_xiang/targets.json",
-      "targets_sha256": "5e5712fafb97d74441ee465621715fafdff3d51f32492c72b9935201e17b8559",
+      "targets_sha256": "09c1ccd6c7d0ea5505cb31280dae1d24afc38e6214ed07b72850f2d467096a96",
       "audio": "assets/works/songs/jay_chou_dao_xiang/audio.wav",
       "audio_sha256": "6ef2d2954a0b5c26881c1e11b43fd5a8844522f68e447f7afbd664e911f2aa62",
       "source_clip": "assets/works/songs/jay_chou_dao_xiang/source.json",
@@ -799,7 +799,7 @@
     },
     "jvke_golden_hour": {
       "name": "jvke_golden_hour",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 12780,
       "motor_ids": [
@@ -835,7 +835,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/jvke_golden_hour/targets.json",
-      "targets_sha256": "db4241d65edc622ef1f35754264f1847bd0a2d5f57e9182818c1a58b00f0e96c",
+      "targets_sha256": "9b240f1237d5578d1ef86ace94d3b62743c93c973bd49bd6b10070bb3294dced",
       "audio": "assets/works/songs/jvke_golden_hour/audio.wav",
       "audio_sha256": "cef5ceb499f3d842cf77aa8029f4998584d35f851e2b4fec29cf7f146562115a",
       "source_clip": "assets/works/songs/jvke_golden_hour/source.json",
@@ -843,7 +843,7 @@
     },
     "ai_ren_i_live": {
       "name": "ai_ren_i_live",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 15120,
       "motor_ids": [
@@ -879,7 +879,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/ai_ren_i_live/targets.json",
-      "targets_sha256": "9eac6409855a75a8b6fb57bc8eb63042390db1e7dd636fc1500c9fe62e0947d2",
+      "targets_sha256": "3d5dcf12d6e6fcdff394f6dd9f20c4ec79f801e5258caea1531811fe1affbfc1",
       "audio": "assets/works/songs/ai_ren_i_live/audio.wav",
       "audio_sha256": "80a901c08187bed54340cfeb69bb0549c805fdd5bd2c72b271adae18d772feac",
       "source_clip": "assets/works/songs/ai_ren_i_live/source.json",
@@ -893,11 +893,11 @@
       "source_clip": "assets/works/mojia2/live/00012_live/source.json",
       "source_clip_sha256": "6a7316d67bb019c7218dc04abec3a79d5772c3e8656ed8d450e16089c3771f14",
       "targets": "assets/works/mojia2/live/00012_live/face_targets.json",
-      "targets_sha256": "25d528ba920afe5f2d726e486906926f0fded844c9404830f54b8a7c843893ce",
+      "targets_sha256": "0ddc33bbbb89123720e2136a610a87111dfd6ba524bc2491091f26b58cd12985",
       "neck_score": "assets/works/mojia2/live/00012_live/neck_score.json",
       "neck_score_sha256": "7cbafd32687c4c88ced1b55f39cb1fdfca081843fa442240f9e1044340e5186b",
       "neck_status": "ready_for_onsite_acceptance",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 6774,
       "motor_ids": [
@@ -935,7 +935,7 @@
     },
     "video_singing_imitation": {
       "name": "video_singing_imitation",
-      "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+      "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
       "fps": 60,
       "frames": 1857,
       "motor_ids": [
@@ -971,7 +971,7 @@
         36
       ],
       "targets": "assets/works/mojia2/reception/video_singing_imitation/targets.json",
-      "targets_sha256": "2ab9e7520cbb01714b5b5e8390afbf782361156b7782f76ebf21d4b001a03fb9",
+      "targets_sha256": "54f357b707576b70bf40527e4c1aab5d152414eef402e042f3e30a6f898a3b45",
       "audio": "assets/works/mojia2/live/video_495ce81f/audio.wav",
       "audio_sha256": "c5bbe23cc3f4f631d9c32e3ff93631c9d1aafb7ff1cd4a0af301484f8f0e2813",
       "source_clip": "assets/works/mojia2/live/video_495ce81f/source.json",
