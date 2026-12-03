@@ -3,16 +3,16 @@
   "robot": "mojia2",
   "status": "formal",
   "calibration": "calibration.json",
-  "calibration_sha256": "24bb8078d4c752d82abee81e0e7d668d5ef4a7f28b4dde77198674e12b465d06",
-  "raw_source": "标准头小翌12.2.json",
-  "raw_source_sha256": "1614b96e9973019c6e53c27373acaaab72dffb6700e97de4ee58e351b5ce8650",
-  "filtered_source": "标准头小翌12.2_过滤±5.json",
+  "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+  "raw_source": "标准头小翌12.3.json",
+  "raw_source_sha256": "37f88187e2e7a8d15e500c444a879db7acb0e3d817248fb65610dfde45cf6a65",
+  "filtered_source": "标准头小翌12.3_过滤±5.json",
   "filter_audit": "calibration_audit.json",
   "neutral_reference": 2047,
   "filter_tolerance_counts": 5,
   "eeprom_readback": "eeprom_readback.json",
-  "eeprom_sha256": "15c9bab4ec9673cc1f7c409c23d2b33c3f3fb0134f2500d2d717ae638bba22f1",
-  "installed_date": "2026-12-02",
+  "eeprom_sha256": "8c8b9b203bf21c5a986afef2e55681535b471a772a85f7093671e9f76188c0fc",
+  "installed_date": "2026-12-03",
   "physical_motion_validated": false,
-  "note": "Formal expression calibration; physical neutral, clearance and runtime commissioning remain separate."
+  "note": "Original neutral and jaw-before-tongue startup retained. No EEPROM writes or actual motion; updated face acceptance pending."
 }

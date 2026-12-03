@@ -297,7 +297,7 @@
             "positions": [
                 {
                     "id": 31,
-                    "position": 1547
+                    "position": 1447
                 }
             ],
             "shape": "JawOpen"
@@ -308,19 +308,23 @@
             "shape": "MouthClose"
         },
         {
-            "posSize": 8,
+            "posSize": 10,
             "positions": [
                 {
                     "id": 10,
-                    "position": 2148
+                    "position": 2087
+                },
+                {
+                    "id": 11,
+                    "position": 2127
                 },
                 {
                     "id": 12,
-                    "position": 2347
+                    "position": 2329
                 },
                 {
                     "id": 13,
-                    "position": 1748
+                    "position": 2146
                 },
                 {
                     "id": 15,
@@ -328,7 +332,11 @@
                 },
                 {
                     "id": 25,
-                    "position": 1946
+                    "position": 1993
+                },
+                {
+                    "id": 26,
+                    "position": 1998
                 },
                 {
                     "id": 27,
@@ -336,7 +344,7 @@
                 },
                 {
                     "id": 28,
-                    "position": 2347
+                    "position": 1946
                 },
                 {
                     "id": 30,
@@ -358,7 +366,7 @@
                 },
                 {
                     "id": 13,
-                    "position": 2347
+                    "position": 2547
                 },
                 {
                     "id": 15,
@@ -374,7 +382,7 @@
                 },
                 {
                     "id": 28,
-                    "position": 1747
+                    "position": 1547
                 },
                 {
                     "id": 30,
@@ -384,11 +392,15 @@
             "shape": "MouthPucker"
         },
         {
-            "posSize": 2,
+            "posSize": 3,
             "positions": [
                 {
+                    "id": 10,
+                    "position": 2247
+                },
+                {
                     "id": 11,
-                    "position": 2307
+                    "position": 1927
                 },
                 {
                     "id": 12,
@@ -398,8 +410,12 @@
             "shape": "MouthLeft"
         },
         {
-            "posSize": 2,
+            "posSize": 3,
             "positions": [
+                {
+                    "id": 25,
+                    "position": 1845
+                },
                 {
                     "id": 26,
                     "position": 2167
@@ -416,23 +432,23 @@
             "positions": [
                 {
                     "id": 10,
-                    "position": 2246
+                    "position": 2348
                 },
                 {
                     "id": 11,
-                    "position": 1928
+                    "position": 1927
                 },
                 {
                     "id": 12,
-                    "position": 1448
+                    "position": 1347
                 },
                 {
                     "id": 13,
-                    "position": 2147
+                    "position": 2247
                 },
                 {
                     "id": 15,
-                    "position": 1880
+                    "position": 1946
                 }
             ],
             "shape": "MouthSmileLeft"
@@ -446,7 +462,7 @@
                 },
                 {
                     "id": 25,
-                    "position": 1848
+                    "position": 1746
                 },
                 {
                     "id": 26,
@@ -454,7 +470,7 @@
                 },
                 {
                     "id": 27,
-                    "position": 2648
+                    "position": 2744
                 },
                 {
                     "id": 28,
@@ -468,7 +484,7 @@
             "positions": [
                 {
                     "id": 10,
-                    "position": 1848
+                    "position": 1874
                 },
                 {
                     "id": 11,
@@ -476,7 +492,7 @@
                 },
                 {
                     "id": 12,
-                    "position": 2147
+                    "position": 2120
                 },
                 {
                     "id": 13,
@@ -494,7 +510,7 @@
             "positions": [
                 {
                     "id": 15,
-                    "position": 2147
+                    "position": 2187
                 },
                 {
                     "id": 25,
@@ -506,7 +522,7 @@
                 },
                 {
                     "id": 27,
-                    "position": 1946
+                    "position": 1886
                 },
                 {
                     "id": 28,
@@ -516,19 +532,15 @@
             "shape": "MouthFrownRight"
         },
         {
-            "posSize": 5,
+            "posSize": 4,
             "positions": [
                 {
                     "id": 10,
-                    "position": 2147
-                },
-                {
-                    "id": 11,
-                    "position": 2147
+                    "position": 2149
                 },
                 {
                     "id": 12,
-                    "position": 1248
+                    "position": 1245
                 },
                 {
                     "id": 13,
@@ -536,29 +548,25 @@
                 },
                 {
                     "id": 15,
-                    "position": 2084
+                    "position": 1997
                 }
             ],
             "shape": "MouthDimpleLeft"
         },
         {
-            "posSize": 5,
+            "posSize": 4,
             "positions": [
                 {
                     "id": 15,
-                    "position": 2087
+                    "position": 1996
                 },
                 {
                     "id": 25,
-                    "position": 1947
-                },
-                {
-                    "id": 26,
-                    "position": 1947
+                    "position": 1847
                 },
                 {
                     "id": 27,
-                    "position": 2846
+                    "position": 2849
                 },
                 {
                     "id": 28,
@@ -568,19 +576,15 @@
             "shape": "MouthDimpleRight"
         },
         {
-            "posSize": 4,
+            "posSize": 3,
             "positions": [
-                {
-                    "id": 10,
-                    "position": 2001
-                },
                 {
                     "id": 11,
                     "position": 2307
                 },
                 {
                     "id": 12,
-                    "position": 1147
+                    "position": 1047
                 },
                 {
                     "id": 13,
@@ -590,19 +594,15 @@
             "shape": "MouthStretchLeft"
         },
         {
-            "posSize": 4,
+            "posSize": 3,
             "positions": [
-                {
-                    "id": 25,
-                    "position": 2092
-                },
                 {
                     "id": 26,
                     "position": 1787
                 },
                 {
                     "id": 27,
-                    "position": 2948
+                    "position": 3047
                 },
                 {
                     "id": 28,
@@ -616,11 +616,11 @@
             "positions": [
                 {
                     "id": 13,
-                    "position": 2347
+                    "position": 2547
                 },
                 {
                     "id": 28,
-                    "position": 1747
+                    "position": 1547
                 },
                 {
                     "id": 30,
@@ -634,7 +634,7 @@
             "positions": [
                 {
                     "id": 10,
-                    "position": 1948
+                    "position": 1946
                 },
                 {
                     "id": 15,
@@ -678,7 +678,7 @@
                 },
                 {
                     "id": 15,
-                    "position": 1603
+                    "position": 1547
                 },
                 {
                     "id": 25,

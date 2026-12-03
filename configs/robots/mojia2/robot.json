@@ -2,7 +2,7 @@
   "schema_version": "vivis-robot-1.0",
   "name": "mojia2",
   "calibration": "calibration.json",
-  "calibration_sha256": "24bb8078d4c752d82abee81e0e7d668d5ef4a7f28b4dde77198674e12b465d06",
+  "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
   "hardware": "hardware.json",
   "tracking": "tracking.json",
   "homing": "homing.json",
@@ -49,6 +49,6 @@
       "eye_id": 8
     }
   },
-  "calibration_source": "标准头小翌12.2_过滤±5.json",
-  "commissioning_stage": "Face-only onsite test; neutral/recovery order confirmed; actual motion pending"
+  "calibration_source": "标准头小翌12.3_过滤±5.json",
+  "commissioning_stage": "Updated12.3 calibration/readback; face-only reacceptance before Live/video neck testing"
 }

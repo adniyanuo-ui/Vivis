@@ -267,8 +267,11 @@ def run_example(mode, argv=None, default_work='wz2', default_repeat=1):
         managed_resume=os.environ.get('VIVIS_MANAGED_SESSION')=='1' and os.environ.get('VIVIS_MOTION_ACTION')=='resume'
         print(f'模式：{mode}；作品：{args.work}；'+('复用本次启动自检，不重复回中。' if managed_resume else
               f'每遍独立准备、{len(robot.home(mode)["axes"])}轴缓慢回中。'),flush=True)
-        if robot.work(args.work).get('neck_status')=='requires_mojia2_geometry_confirmation':
-            print('作品含颈部编排；本次仅播放面部与音频，2号颈部映射待确认，保持原排除状态。',flush=True)
+        neck_status=robot.work(args.work).get('neck_status')
+        if neck_status in ('requires_mojia2_geometry_confirmation','deferred_until_ordinary_acceptance'):
+            reason=('先验收普通版，颈部留待后续测试' if neck_status=='deferred_until_ordinary_acceptance'
+                    else '2号颈部映射待确认')
+            print(f'作品含颈部编排；本次仅播放面部与音频，{reason}，保持原排除状态。',flush=True)
         if args.mouth_speed is not None:
             print(f'口部速度对照：{args.mouth_speed}计数/秒；通过原启动流程写入并核验SRAM，默认配置不改。',flush=True)
         if args.round_lip_gain!=1.:

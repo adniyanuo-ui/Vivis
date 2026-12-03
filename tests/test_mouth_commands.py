@@ -2,6 +2,7 @@
 import copy,io,json,tempfile,time,unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 import numpy as np
 from vivis.runtime.robot import Robot
@@ -108,8 +109,18 @@ class MouthCommandTests(unittest.TestCase):
         for direct in (False,True):
             profile,bus,clock=self.fixture(direct)
             trajectory=np.full((9,2),2250.);trajectory[0]=2047.
+            # This checks target delivery and speed, not OS scheduling. Advance
+            # this playback's clock with the fake audio so a busy test runner
+            # cannot masquerade as a blocked device. Real watchdog behavior is
+            # covered separately by the injected120ms feedback-rescue test.
+            elapsed=[0.]
+            def audio_time():
+                value=elapsed[0];elapsed[0]+=1/60;return value
+            timer=SimpleNamespace(monotonic=lambda:elapsed[0],sleep=lambda seconds:None)
+            clock.start.side_effect=None;clock.time.side_effect=audio_time
             with tempfile.TemporaryDirectory() as directory,patch('vivis.runtime.playback.Bus',return_value=bus), \
-                 patch('vivis.runtime.playback.AudioClock',return_value=clock):
+                 patch('vivis.runtime.playback.AudioClock',return_value=clock), \
+                 patch('vivis.runtime.playback.time',timer):
                 result=play(profile,[2,12],trajectory,60,'fake',Path(directory)/'log.json',Path(directory)/'STOP')
             self.assertTrue(result['completed'])
             first=next(e for e in result['events'] if e['frame']>0)
@@ -171,7 +182,8 @@ class MouthCommandTests(unittest.TestCase):
         from vivis.motion.mapping import direct_mouth_ids
         robot=Robot(ROOT/'configs/robots/mojia2/robot.json');profile=robot.motion_profile()
         self.assertEqual(profile['jaw_forward_motion_ids'],[31,35])
-        self.assertEqual(direct_mouth_ids(profile),[10,12,13,15,25,27,28,30,31,35])
+        # The12.3 MouthFunnel calibration adds effective travel on11/26.
+        self.assertEqual(direct_mouth_ids(profile),[10,11,12,13,15,25,26,27,28,30,31,35])
         self.assertFalse({29,36}&set(direct_mouth_ids(profile)))
         original=Robot().motion_profile()
         self.assertEqual(original['direct_mouth_scope'],'round-lip-jaw')

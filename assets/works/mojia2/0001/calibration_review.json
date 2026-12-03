@@ -2,10 +2,10 @@
   "robot": "mojia2",
   "work": "00012",
   "source_work": "0001",
-  "status": "formal calibration; EEPROM-verified offline trajectory; onsite motion pending",
-  "source_calibration_name": "标准头小翌12.2_过滤±5.json",
-  "source_calibration_sha256": "24bb8078d4c752d82abee81e0e7d668d5ef4a7f28b4dde77198674e12b465d06",
-  "calibration_sha256": "24bb8078d4c752d82abee81e0e7d668d5ef4a7f28b4dde77198674e12b465d06",
+  "status": "2026-12-03 calibrated face trajectory; latest readback verified, onsite acceptance pending",
+  "source_calibration_name": "标准头小翌12.3_过滤±5.json",
+  "source_calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+  "calibration_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
   "metadata_corrections": [],
   "position_endpoints_unchanged": true,
   "audio_unchanged": true,
@@ -78,28 +78,28 @@
       2097.0
     ],
     "10": [
-      1912.7741721514612,
-      2234.491393291314
+      1920.5284680873156,
+      2259.6010764068924
     ],
     "11": [
-      2020.5645119920373,
-      2137.214630961418
+      2013.6363877803087,
+      2144.462102100253
     ],
     "12": [
-      1646.8902088720351,
-      2285.8292863965034
+      1597.3692814130336,
+      2270.6186950579286
     ],
     "13": [
-      1735.917836825352,
-      2295.696554276863
+      1962.157116674818,
+      2460.558059882796
     ],
     "14": [
       2013.4110332131386,
       2047.0
     ],
     "15": [
-      1598.9253915960783,
-      2133.194698225707
+      1593.9454159420582,
+      2140.3695119228214
     ],
     "16": [
       2047.0,
@@ -134,20 +134,20 @@
       2097.0
     ],
     "25": [
-      1856.921628554336,
-      2183.720072492957
+      1817.1789707977277,
+      2175.6893905997276
     ],
     "26": [
-      1956.4120794115588,
-      2079.1595519464463
+      1956.6213821694255,
+      2084.5496513694525
     ],
     "27": [
-      1821.981352071045,
-      2395.9188624694943
+      1817.771501543466,
+      2435.0202694498003
     ],
     "28": [
-      1797.4732379509408,
-      2345.5096731766876
+      1637.458090038484,
+      2133.6337478989735
     ],
     "29": [
       2047.0,
@@ -158,7 +158,7 @@
       2250.3082820046375
     ],
     "31": [
-      1701.5920503772795,
+      1635.0249393619597,
       2047.0
     ],
     "35": [
@@ -201,19 +201,19 @@
     },
     "10": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 51.15842934534385
+      "max_abs_delta_counts": 61.55252710497007
     },
     "11": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 128.8534470726736
+      "max_abs_delta_counts": 117.41652237670496
     },
     "12": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 109.1719878911972
+      "max_abs_delta_counts": 153.11434316542
     },
     "13": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 657.7805012129247
+      "max_abs_delta_counts": 338.7481770180166
     },
     "14": {
       "changed_frames": 3964,
@@ -221,7 +221,7 @@
     },
     "15": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 207.52830680847705
+      "max_abs_delta_counts": 212.50828246249716
     },
     "16": {
       "changed_frames": 3583,
@@ -257,19 +257,19 @@
     },
     "25": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 39.17037357762456
+      "max_abs_delta_counts": 67.72667023167014
     },
     "26": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 92.73961691558361
+      "max_abs_delta_counts": 79.33845339156687
     },
     "27": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 96.68785466486588
+      "max_abs_delta_counts": 118.03352058678865
     },
     "28": {
       "changed_frames": 6774,
-      "max_abs_delta_counts": 574.3878014196871
+      "max_abs_delta_counts": 269.1862363940718
     },
     "29": {
       "changed_frames": 0,
@@ -280,8 +280,8 @@
       "max_abs_delta_counts": 73.91648736223215
     },
     "31": {
-      "changed_frames": 5394,
-      "max_abs_delta_counts": 14.837144494056702
+      "changed_frames": 6674,
+      "max_abs_delta_counts": 69.65506757050753
     },
     "35": {
       "changed_frames": 5394,
@@ -292,13 +292,13 @@
       "max_abs_delta_counts": 0.0
     }
   },
-  "limitation": "Actual Mojia2 EEPROM bounds checked; no motion, homing, startup parameters or runtime entry commissioned.",
+  "limitation": "No device writes, startup, homing, audio or physical motion performed by this update.",
   "device_limits_verified": true,
   "calibration_audit": {
     "schema_version": "vivis-calibration-audit-1.0",
-    "source_sha256": "24bb8078d4c752d82abee81e0e7d668d5ef4a7f28b4dde77198674e12b465d06",
-    "eeprom_sha256": "15c9bab4ec9673cc1f7c409c23d2b33c3f3fb0134f2500d2d717ae638bba22f1",
-    "eeprom_timestamp": "2026-12-02T17:07:32.348749+08:00",
+    "source_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59",
+    "eeprom_sha256": "8c8b9b203bf21c5a986afef2e55681535b471a772a85f7093671e9f76188c0fc",
+    "eeprom_timestamp": "2026-12-03T11:27:55.316644+08:00",
     "neutral": 2047,
     "tolerance_counts": 5,
     "inclusive": true,
@@ -344,7 +344,10 @@
     "device_limits_verified": true,
     "physical_motion_validated": false
   },
-  "eeprom_sha256": "15c9bab4ec9673cc1f7c409c23d2b33c3f3fb0134f2500d2d717ae638bba22f1",
+  "eeprom_sha256": "8c8b9b203bf21c5a986afef2e55681535b471a772a85f7093671e9f76188c0fc",
   "physical_motion_validated": false,
-  "targets_sha256": "8e5bea56e4c0a37b5fd0e39714bbfe2729f4e8b3d365da2067e2dfbfdab9da53"
+  "targets_sha256": "3063311244b5c24e03e3da2e99e111c5aa081053cfb0d726401aa0be8a74a3bf",
+  "pending_review": [
+    "Updated calibration physical articulation and combined-mouth acceptance"
+  ]
 }

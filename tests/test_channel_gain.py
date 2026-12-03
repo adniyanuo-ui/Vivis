@@ -96,7 +96,7 @@ class RoundLipGainTests(unittest.TestCase):
             column=order.index(name);values[:,column]=np.clip(values[:,column]*gain,0,1)
         expected_ids,expected,_=compile_trajectory(values,order,shapes,robot.motion_profile(),'face_eyes')
         self.assertEqual(expected_ids,ids)
-        self.assertEqual(report['changed_ids'],[10,12,13,15,25,27,28,30,31,35])
+        self.assertEqual(report['changed_ids'],[10,11,12,13,15,25,26,27,28,30,31,35])
         for j,sid in enumerate(ids):
             np.testing.assert_array_equal(b[:,j],expected[:,j] if sid in report['affected_ids'] else a[:,j])
         self.assertAlmostEqual(b[:,ids.index(35)].max()-2047,3*(a[:,ids.index(35)].max()-2047))
@@ -130,7 +130,7 @@ class RoundLipGainTests(unittest.TestCase):
         from vivis.runtime.developer import run_example
         with patch('vivis.hardware.feetech.sdk.OfficialSDKBus',side_effect=AssertionError('serial opened')), \
              patch('vivis.runtime.developer.subprocess.Popen',side_effect=AssertionError('camera opened')):
-            for extra,mode,direct in [([], 'lips-direct',[10,12,13,15,25,27,28,30,31,35]),
+            for extra,mode,direct in [([], 'lips-direct',[10,11,12,13,15,25,26,27,28,30,31,35]),
                                       (['--mouth-command-mode','limited'],'limited',[])]:
                 with redirect_stdout(io.StringIO()) as output:
                     run_example('face',['--robot',str(ROOT/'configs/robots/mojia2/robot.json'),

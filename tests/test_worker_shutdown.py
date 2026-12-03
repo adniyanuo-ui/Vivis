@@ -1,6 +1,8 @@
 """Kernel/device I/O may delay process exit even after SIGKILL. No hardware."""
 import subprocess
+import time
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock,patch
 
 from vivis.interaction.dialogue import Worker
@@ -18,7 +20,12 @@ class WorkerShutdownTests(unittest.TestCase):
 
     def test_final_cleanup_does_not_restart_kill_wait_budget(self):
         worker=self.worker();worker.process.wait.side_effect=subprocess.TimeoutExpired('worker',2)
-        with patch('vivis.interaction.dialogue.time.monotonic',side_effect=[10.,10.,12.1]):
+        # Patching time.monotonic on the shared module also changes background
+        # publishers' clocks; they can consume this finite sequence. Replace
+        # only dialogue's module reference so the worker owns its test clock.
+        real_monotonic=time.monotonic
+        with patch('vivis.interaction.dialogue.time',SimpleNamespace(monotonic=Mock(side_effect=[10.,10.,12.1]))):
+            self.assertIs(time.monotonic,real_monotonic)
             self.assertFalse(worker.force_stop());self.assertFalse(worker.force_stop())
         worker.kill_owned_group.assert_called_once()
         self.assertEqual(worker.process.wait.call_args_list[-1].kwargs['timeout'],0.)

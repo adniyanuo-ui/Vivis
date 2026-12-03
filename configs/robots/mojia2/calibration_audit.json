@@ -1,20 +1,32 @@
 {
   "schema_version": "vivis-calibration-audit-1.0",
-  "source_sha256": "1614b96e9973019c6e53c27373acaaab72dffb6700e97de4ee58e351b5ce8650",
-  "eeprom_sha256": "15c9bab4ec9673cc1f7c409c23d2b33c3f3fb0134f2500d2d717ae638bba22f1",
-  "eeprom_timestamp": "2026-12-02T17:07:32.348749+08:00",
+  "source_sha256": "37f88187e2e7a8d15e500c444a879db7acb0e3d817248fb65610dfde45cf6a65",
+  "eeprom_sha256": "8c8b9b203bf21c5a986afef2e55681535b471a772a85f7093671e9f76188c0fc",
+  "eeprom_timestamp": "2026-12-03T11:27:55.316644+08:00",
   "neutral": 2047,
   "tolerance_counts": 5,
   "inclusive": true,
   "shape_count": 52,
-  "source_entries": 136,
+  "source_entries": 138,
   "filtered_entries": 132,
   "removed": [
     {
-      "shape": "MouthFunnel",
+      "shape": "MouthDimpleLeft",
       "id": 11,
-      "position": 2046,
-      "delta": -1
+      "position": 2045,
+      "delta": -2
+    },
+    {
+      "shape": "MouthStretchLeft",
+      "id": 10,
+      "position": 2048,
+      "delta": 1
+    },
+    {
+      "shape": "MouthStretchRight",
+      "id": 25,
+      "position": 2045,
+      "delta": -2
     },
     {
       "shape": "MouthShrugLower",
@@ -72,5 +84,5 @@
   "endpoint_violations": [],
   "device_limits_verified": true,
   "physical_motion_validated": false,
-  "filtered_sha256": "24bb8078d4c752d82abee81e0e7d668d5ef4a7f28b4dde77198674e12b465d06"
+  "filtered_sha256": "95e14fc43ff10af78ec74576f5000c4336f33b9dc6a80feb7e448d03cc60dd59"
 }
