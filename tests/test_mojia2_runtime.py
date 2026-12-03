@@ -27,28 +27,29 @@ class Mojia2RuntimeTests(unittest.TestCase):
         return prepare(robot.tracking('right','unused'),profile,ids,positions,
                        authorize_tongue=authorize,telemetry_policy=robot.telemetry(),mode='face')
 
-    def test_only_reviewed_face_inventory_can_be_armed(self):
+    def test_face_inventory_stays_separate_from_new_eye_neck_modes(self):
         self.assertEqual(set(self.robot.axes),set(range(2,37)))
-        self.assertEqual(self.robot.excluded_actuator_ids,self.expected_excluded)
+        self.assertEqual(self.robot.excluded_actuator_ids,{9,24})
         profile,ids,_=self.prepared()
         active=set(range(2,37))-self.expected_excluded
         self.assertEqual(set(ids),active)
         self.assertEqual(set(profile['diagnostic_command_ids']),active)
         self.assertEqual({a['id'] for a in self.robot.home('face')['axes']},active)
         self.assertEqual(len(ids),26)
-        with self.assertRaisesRegex(ValueError,'supports only'):self.robot.require_mode('eyes-neck')
+        self.robot.require_mode('eyes-neck')
+        self.assertEqual({a['id'] for a in self.robot.home('eyes-neck')['axes']},set(range(2,37))-{9,24})
 
     def test_startup_only_proposes_bounded_speed_ram_writes(self):
         scan=json.loads(self.robot.directory.joinpath('eeprom_readback.json').read_text())
         active={a['id'] for a in self.robot.home('face')['axes']}
         snapshots=[s for s in scan['axes'] if s['id'] in active]
-        speeds,plan=startup_plan(self.robot.startup(inventory_ids=active),snapshots,60)
+        speeds,plan=startup_plan(self.robot.startup(active_ids=active,inventory_ids=active),snapshots,60)
         mouth={10,11,12,13,15,25,26,27,28,29,30,31,35,36}
         self.assertEqual(speeds,{sid:1200 if sid in mouth else 1000 for sid in active})
         self.assertNotIn(300,speeds.values())
         self.assertTrue(plan)
         self.assertTrue(all(p['address']==46 and p['width']==2 and p['target']==60 for p in plan))
-        self.assertFalse(any('pid_raw' in a or 'deadband_raw' in a for a in self.robot.startup(inventory_ids=active)['axes']))
+        self.assertFalse(any('pid_raw' in a or 'deadband_raw' in a for a in self.robot.startup(active_ids=active,inventory_ids=active)['axes']))
 
     def test_tongue_uses_standard20_count_tolerance_and_strict_sensor_policy(self):
         profile,_,_=self.prepared()
@@ -79,11 +80,13 @@ class Mojia2RuntimeTests(unittest.TestCase):
                 'MouthSmileLeft':.25,'MouthSmileRight':.25}
         for column,name in enumerate(order):
             self.assertLessEqual(values[:,column].max(),limits.get(name,0))
-        _,_,positions=self.prepared('pose_check')
+        profile,ids,positions=self.prepared('pose_check')
         np.testing.assert_array_equal(positions[0],np.full(26,2047))
         np.testing.assert_array_equal(positions[-1],np.full(26,2047))
         self.assertEqual(len(positions),840)
-        for j,m in enumerate(self.robot.motion_profile()['motors']):
+        motors={m['id']:m for m in profile['motors']}
+        for j,sid in enumerate(ids):
+            m=motors[sid]
             self.assertGreaterEqual(positions[:,j].min(),m['safe_min'])
             self.assertLessEqual(positions[:,j].max(),m['safe_max'])
 

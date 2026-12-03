@@ -114,7 +114,7 @@ class OwnershipTests(unittest.TestCase):
     def test_optional_tracking_uses_robot_topology_and_preserves_face_mapping(self):
         config=settings();config['tracking_enabled']=True
         rng=np.random.default_rng(42)
-        for head,count,owned in [('xiaoshuai',30,{7,8,22,23,32,33,34}),('mojia',31,{7,8,22,23,32})]:
+        for head,count,owned in [('xiaoshuai',30,{7,8,22,23,32,33,34}),('mojia',33,{7,8,22,23,32,33,34})]:
             robot=Robot(ROOT/f'configs/robots/{head}/robot.json')
             files={p:p.read_bytes() for p in robot.directory.glob('*.json')}
             face=plan(robot,settings(),1.);combined=plan(robot,config,1.)
@@ -125,7 +125,7 @@ class OwnershipTests(unittest.TestCase):
             self.assertFalse(set(profile['direct_position_ids'])&owned)
             self.assertEqual(profile['developer_mode'],'eyes-neck')
             self.assertEqual(combined['tracking'].get('independent_neck',{}).get('enabled',False),head=='xiaoshuai')
-            self.assertFalse(combined['tracking']['parallel_neck']['enabled'])
+            self.assertEqual(combined['tracking']['parallel_neck']['enabled'],head=='mojia')
             for values in rng.random((12,52)).tolist():
                 a=face['mapper'].map_weights(values);b=combined['mapper'].map_weights(values)
                 for j,sid in enumerate(face['ids']):self.assertEqual(a[j],b[combined['ids'].index(sid)])

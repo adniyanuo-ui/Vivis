@@ -1,0 +1,9 @@
+{
+  "schema_version": "vivis-stage-motion-1.0",
+  "max_speed_counts_s": 100.0,
+  "max_acceleration_counts_s2": 400.0,
+  "max_jerk_counts_s3": 4000.0,
+  "smoothing_sigma_s": 0.15,
+  "edge_seconds": 1.5,
+  "basis": "Initial stage reference envelope; intersect with each body's canonical hardware bounds and speed. These are nominal trajectory limits, not new EEPROM parameters."
+}

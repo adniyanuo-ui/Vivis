@@ -61,7 +61,10 @@ def validate_mojia(config, profile, calibration, neck=False, trial=False):
     if neck and not trial and not config['neck']['direction_confirmed']:
         raise ValueError('Confirm ID32 direction before normal neck following')
     axes = c['axes']
-    calibrated_range=generic and c.get('endpoint_source')=='calibration_device_clipped'
+    # The endpoint proof is independent of parallel versus independent necks.
+    # Legacy configured trials retain their small spans; a named calibration
+    # endpoint is checked against this body's verified device envelope below.
+    calibrated_range=c.get('endpoint_source')=='calibration_device_clipped'
     if calibrated_range:
         shapes={s['shape']:{p['id']:p['position'] for p in s['positions']} for s in read_json(calibration)['blendShapes']}
     expected=[('left_yaw',8,'x'),('right_yaw',23,'x')]

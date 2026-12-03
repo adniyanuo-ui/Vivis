@@ -41,5 +41,22 @@
       "candidate_activated": false
     }
   },
-  "calibration_source": "墨甲10.29.json"
+  "calibration_source": "墨甲10.29.json",
+  "identity": {
+    "display_name": "小帅",
+    "gender": "male",
+    "age_years": 20,
+    "home_city": "北京",
+    "persona": [
+      "城市男青年",
+      "活泼",
+      "开朗",
+      "阳光",
+      "幽默风趣"
+    ]
+  },
+  "knowledge": "../../knowledge/xiaoshuai.json",
+  "reception": {
+    "parallel_neck_enabled": true
+  }
 }

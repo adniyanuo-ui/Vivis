@@ -1,30 +1,94 @@
 {
   "schema_version": "mojia-person-gaze-1.0",
   "camera": {
-    "device": null,
+    "device": "/dev/v4l/by-id/usb-HHWei_Technology_Co.__Ltd._USB_Camera_HHW000-video-index0",
     "width": 640,
     "height": 480,
     "fps": 30,
     "rotation_deg": 0,
     "mirror_x": false
   },
+  "detector": {
+    "model": "assets/models/yunet/face_detection_yunet_2023mar.onnx",
+    "score_threshold": 0.8,
+    "min_face_area_ratio": 0.002,
+    "max_width": 640,
+    "hz": 20
+  },
+  "transport": {
+    "host": "127.0.0.1",
+    "port": 14787,
+    "max_age_s": 0.3
+  },
   "control": {
     "camera_mount": "eye",
-    "axes": [],
-    "held_eye_ids": [],
-    "vertical_enabled": false
+    "camera_eye": "right",
+    "mount_confirmed": true,
+    "calibration_confirmed": true,
+    "direction_confirmation_source": "User confirmed original Mojia and Mojia2 identical topology and eye-mounted camera; integrated tracking awaiting acceptance",
+    "deadband": 0.035,
+    "filter_tau_s": 0.06,
+    "fixed_gain": 1.0,
+    "eye_velocity_gain": 3.2,
+    "max_axis_speed": 5.0,
+    "acquire_s": 0.12,
+    "lost_hold_s": 0.4,
+    "release_s": 0.8,
+    "axes": [
+      {
+        "name": "left_yaw",
+        "coordinate": "x",
+        "id": 8,
+        "negative_shape": "EyeLookOutLeft",
+        "positive_shape": "EyeLookInLeft"
+      },
+      {
+        "name": "right_yaw",
+        "coordinate": "x",
+        "id": 23,
+        "negative_shape": "EyeLookInRight",
+        "positive_shape": "EyeLookOutRight"
+      },
+      {
+        "name": "left_pitch",
+        "coordinate": "y",
+        "id": 7,
+        "negative_shape": "EyeLookUpLeft",
+        "positive_shape": "EyeLookDownLeft"
+      },
+      {
+        "name": "right_pitch",
+        "coordinate": "y",
+        "id": 22,
+        "negative_shape": "EyeLookUpRight",
+        "positive_shape": "EyeLookDownRight"
+      }
+    ],
+    "mount_confirmation_source": "2026-10-24 user switched back to the right-eye camera; moving camera reference is right yaw ID23",
+    "vertical_enabled": true,
+    "vertical_direction_confirmed": true,
+    "validated_source": "2026-10-23 user accepted horizontal and vertical eye parameters; freeze these values during neck tuning",
+    "endpoint_source": "calibration_device_clipped"
   },
   "neck": {
     "id": 32,
+    "sign": 1,
+    "range_mode": "device",
+    "direction_confirmed": true,
+    "gain_counts_s": 120,
+    "eye_assist_ratio": 0.25,
+    "deadband": 0.14,
+    "stop_deadband": 0.07,
+    "filter_tau_s": 0.12,
+    "target_filter_tau_s": 0.15,
     "upstream_trajectory": {
-      "enabled": false
-    }
+      "enabled": true,
+      "max_acceleration_counts_s2": 800.0,
+      "max_jerk_counts_s3": 8000.0
+    },
+    "return_duration_s": 3.0,
+    "adaptive_speed": false,
+    "coordination_mode": "visual_error_assist"
   },
-  "parallel_neck": {
-    "enabled": false
-  },
-  "independent_neck": {
-    "enabled": false
-  },
-  "note": "Inactive placeholder for face-only test. No camera or eye/neck tracking is commissioned."
+  "parameter_revision_source": "Reuse original eye-mounted pursuit and parallel-neck kinematics with Mojia2 own calibration/EEPROM limits and hardware speeds"
 }

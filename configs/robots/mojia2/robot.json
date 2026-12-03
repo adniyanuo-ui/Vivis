@@ -10,18 +10,13 @@
   "works": "../../../assets/works/mojia2/works.json",
   "channels": "../../schemas/blendshape_channels_61.csv",
   "excluded_actuator_ids": [
-    7,
-    8,
     9,
-    22,
-    23,
-    24,
-    32,
-    33,
-    34
+    24
   ],
   "supported_modes": [
-    "face"
+    "face",
+    "eyes",
+    "eyes-neck"
   ],
   "defaults": {
     "control_hz": 60,
@@ -36,10 +31,11 @@
   },
   "cameras": {
     "right": {
-      "device": null,
+      "device": "/dev/v4l/by-id/usb-HHWei_Technology_Co.__Ltd._USB_Camera_HHW000-video-index0",
       "mount": "eye",
-      "validated": false,
-      "eye_id": 23
+      "eye_id": 23,
+      "validated": true,
+      "validation_scope": "Mount confirmed by user; eye directions inherit identical topology, pending integrated acceptance"
     },
     "left": {
       "device": null,
@@ -49,5 +45,28 @@
     }
   },
   "calibration_source": "标准头小翌12.3_过滤±5.json",
-  "commissioning_stage": "Updated12.3 calibration/readback; face-only reacceptance before Live/video neck testing"
+  "commissioning_stage": "Ordinary face accepted; reception and face/eye/parallel-neck integration pending onsite acceptance",
+  "identity": {
+    "display_name": "小帅",
+    "gender": "male",
+    "age_years": 20,
+    "home_city": "北京",
+    "persona": [
+      "城市男青年",
+      "活泼",
+      "开朗",
+      "阳光",
+      "幽默风趣"
+    ]
+  },
+  "knowledge": "../../knowledge/xiaoshuai.json",
+  "parallel_neck": "../mojia/parallel_neck.json",
+  "speech_articulation": {
+    "round_lip_gain": 1.6,
+    "jaw_forward_gain": 2.0
+  },
+  "reception": {
+    "parallel_neck_enabled": true,
+    "use_canonical_home_speed": true
+  }
 }

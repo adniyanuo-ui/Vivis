@@ -26,6 +26,17 @@ def main():
     robot=args.robot.resolve()
     if not robot.is_file() or not (ROOT/'.venv/bin/python').is_file():p.error('Robot config or project venv missing')
     user=pwd.getpwuid(os.getuid());text=render(ROOT,Path(user.pw_dir),user.pw_name,robot)
+    # Canonical bodies share the selectable unit. Keep render()/custom files as
+    # compatibility for existing deployments that explicitly supply a private rig.
+    for body in ('xiaoshuai','mojia','mojia2'):
+        if robot==ROOT/'configs/robots'/body/'robot.json':
+            from manage_p1_service import main as manage,unit_text
+            if args.print_only:
+                print(unit_text(ROOT,user.pw_name,Path(user.pw_dir)));print('# /etc/vivis/p1.env: VIVIS_ROBOT='+body);return
+            status=manage(['--'+body,'--install-only'])
+            if status:raise SystemExit(status)
+            subprocess.run(['sudo','systemctl','enable','vivis-p1.service'],check=True)
+            return
     if args.print_only:print(text);return
     with tempfile.TemporaryDirectory(prefix='vivis-service-') as directory:
         path=Path(directory)/'vivis-p1.service';path.write_text(text)

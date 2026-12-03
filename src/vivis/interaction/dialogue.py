@@ -65,7 +65,10 @@ def program_command(program,robot,folder,speech,settings):
     stop=folder.with_suffix('.cancel');base=[sys.executable,'-m']
     common=['--robot',str(robot.path),'--output',str(folder),'--session-stop-file',str(stop)]
     if settings.get('_home_speed_counts_s') is not None and (program is None or program['kind']!='runtime_a2f'):
-        common+=['--home-speed',str(settings['_home_speed_counts_s'])]
+        speed=settings['_home_speed_counts_s']
+        if robot.definition.get('reception',{}).get('use_canonical_home_speed',False):
+            speed=min(speed,read_json(robot.resolve('homing'))['home_speed_counts_s'])
+        common+=['--home-speed',str(speed)]
     if program is None or program['kind']=='interaction':
         mode=INTERACTION if program else STANDBY
         idle_config=ROOT/settings[mode]
@@ -89,7 +92,13 @@ def program_command(program,robot,folder,speech,settings):
         common+=['--board-reference-device',board]
     if program['kind']=='prerecorded':
         if program.get('realtime_response',False):raise ValueError('Prepared programs cannot enable a social expression overlay')
+        articulation=robot.definition.get('speech_articulation',{})
+        parallel=robot.definition.get('reception',{}).get('parallel_neck_enabled',False)
         return base+['vivis.interaction.prerecorded',*common,'--work',program['work'],'--repeat','1',
+            *(['--stage-neck'] if program.get('stage_neck',False) else []),
+            *(['--parallel-neck','on'] if parallel and not program.get('stage_neck',False) else []),
+            *(['--round-lip-gain',str(articulation['round_lip_gain'])] if 'round_lip_gain' in articulation else []),
+            *(['--jaw-forward-gain',str(articulation['jaw_forward_gain'])] if 'jaw_forward_gain' in articulation else []),
             '--audio-reference-port',str(speech['aec']['reference_port']),'--session-id',folder.name,
             '--soft-audio-cancel-ms',str(settings['soft_audio_cancel_ms'])]
     if program['kind']=='runtime_a2f':
@@ -368,6 +377,7 @@ def main(argv=None):
         if not force and now-last_published<.2:return
         last_published=now
         state=dict(schema_version='vivis-program-state-1.0',updated_monotonic=time.monotonic(),
+            robot=robot.definition['name'],robot_config=str(robot.path),calibration_sha256=robot.calibration_sha256,
             voice_available=voice_available,phase=phase,mode=session.mode_of(active_target) if active_target is not None else session.mode,
             desired_mode=session.mode,active_program=active_program,desired_program=session.desired if session.mode=='task' else None,
             microphone_active=ready and asr is not None and asr.poll() is None,

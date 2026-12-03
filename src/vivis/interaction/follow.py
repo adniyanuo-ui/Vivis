@@ -54,7 +54,7 @@ def plan(robot,settings,seconds):
     shapes={s['shape']:{p['id']:p['position'] for p in s['positions']}
             for s in read_json(robot.calibration)['blendShapes']}
     face_ids,zero,_=compile_trajectory(np.zeros((1,61)),order,shapes,profile,scope='face')
-    config=robot.tracking()
+    config=robot.tracking(reception=True)
     if robot.definition['defaults'].get('hold_vertical_eyes'):
         held={a['id'] for a in config['control']['axes'] if a['coordinate']=='y'}
         config['control']['vertical_enabled']=False

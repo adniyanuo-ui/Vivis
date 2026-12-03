@@ -4,6 +4,9 @@
   "speech": "configs/perception/speech.json",
   "standby": "configs/interaction/standby.json",
   "robot": "configs/robots/xiaoshuai/robot.json",
+  "peripherals": {
+    "speaker": "USB2.0 Device"
+  },
   "max_event_age_s": 2.0,
   "cancel_timeout_s": 8.0,
   "expression_seconds": 600,

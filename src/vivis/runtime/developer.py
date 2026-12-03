@@ -179,6 +179,7 @@ def run_example(mode, argv=None, default_work='wz2', default_repeat=1):
     parser.add_argument('--upstream-trajectory', choices=('on','off'),
                         help='Optional ID32 jerk-limited upstream trajectory planning')
     parser.add_argument('--parallel-neck',choices=('on','off'),help='ID33/34 coupled pitch and light roll')
+    parser.add_argument('--stage-neck',action='store_true',help='Use this work’s authored neck score; no camera tracking')
     parser.add_argument('--session-stop-file',type=Path,help=argparse.SUPPRESS)
     parser.add_argument('--audio-reference-port',type=int,help=argparse.SUPPRESS)
     parser.add_argument('--board-reference-device',help=argparse.SUPPRESS)
@@ -214,7 +215,7 @@ def run_example(mode, argv=None, default_work='wz2', default_repeat=1):
     if defaults.get('hold_vertical_eyes',True):command+=['--hold-vertical-eyes']
     if defaults['authorized_tongue_observation']:
         command += ['--authorized-tongue-observation']
-    if defaults['usb_volume_times_three']:
+    if defaults['usb_volume_times_three'] and not os.environ.get('VIVIS_P1_AUDIO_DEVICE'):
         command += ['--usb-volume-times-three']
     if args.camera_device:
         command += ['--camera-device', args.camera_device]
@@ -225,6 +226,7 @@ def run_example(mode, argv=None, default_work='wz2', default_repeat=1):
     if args.upstream_trajectory is not None:
         command += ['--upstream-trajectory',args.upstream_trajectory]
     if args.parallel_neck is not None:command+=['--parallel-neck',args.parallel_neck]
+    if args.stage_neck:command+=['--stage-neck']
     if args.home_only:
         command += ['--home-only']
     for key in ('session_stop_file','audio_reference_port','board_reference_device','session_id','soft_audio_cancel_ms'):

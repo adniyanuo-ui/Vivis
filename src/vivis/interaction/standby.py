@@ -143,7 +143,9 @@ class IdleFrames:
         speech=self.mouth.sample(now) if self.mouth else None
         if speech is not None:
             for i,name in enumerate(self.mapper.order[:52]):
-                if name.startswith(('Mouth','Jaw','Tongue')):weights[i]=speech[i]
+                if name.startswith(('Mouth','Jaw','Tongue')):
+                    gain=self.mapper.profile.get('speech_channel_gains',{}).get(name,1.)
+                    weights[i]=min(1.,speech[i]*gain)
         self.mapper.speech_owned_ids=self.speech_owned_ids if speech is not None else []
         target=self.mapper.map_weights(weights,self.smile)
         if speech is not None and self.mapper.profile.get('mouth_motion_gain',1.)!=1.:
@@ -343,7 +345,7 @@ def plan(robot,settings,seconds):
     presence_only=settings.get('presence_only',False)
     if type(presence_only) is not bool:raise ValueError('Invalid presence-only setting')
     needs_camera=tracking_enabled or response.get('enabled',False) or presence_only
-    config=robot.tracking(device=None if needs_camera else 'unused') if needs_camera else None
+    config=robot.tracking(device=None if needs_camera else 'unused',reception=True) if needs_camera else None
     perception=None
     if config is not None:
         if robot.definition['defaults'].get('hold_vertical_eyes'):
@@ -382,6 +384,12 @@ def plan(robot,settings,seconds):
     if set(ids)!={a['id'] for a in home['axes']}:raise ValueError('Standby home ownership mismatch')
     live_preflight(profile,ids,audio_required=False)
     profile['mouth_motion_gain']=robot.definition.get('defaults',{}).get('mouth_gain',1.)
+    articulation=robot.definition.get('speech_articulation',{})
+    gains={name:articulation.get(key,1.) for name,key in (
+        ('MouthFunnel','round_lip_gain'),('MouthPucker','round_lip_gain'),('JawForward','jaw_forward_gain'))}
+    if any(type(v) not in (int,float) or not math.isfinite(v) or v<=0 for v in gains.values()):
+        raise ValueError('Invalid per-body speech articulation gain')
+    profile['speech_channel_gains']=gains
     mapper=FrameMapper(order,shapes,profile,ids,smile_strength=response.get('strength',0.) if response.get('enabled') else 0.,
         social_channels=response.get('channels'),scope='face',reserve_speech_resources=False)
     # Validate before opening hardware; gain affects speech, never startup or idle poses.
@@ -426,7 +434,8 @@ def main(argv=None,default_config=None):
         if behavior!='interaction':parser.error('Speech animation is only owned by interaction')
         from vivis.speech.mouth import MouthReceiver
         source.mouth=MouthReceiver(args.speech_animation,mapper.order)
-        if robot.definition['name']=='xiaoshuai':source.acoustic_path=args.speech_animation.with_name('sound_attention.json')
+        if 'eyes-neck' in robot.definition.get('supported_modes',['face','eyes','eyes-neck']):
+            source.acoustic_path=args.speech_animation.with_name('sound_attention.json')
     if args.expression_intent is not None:
         if behavior!='interaction':parser.error('Expression intents are only owned by interaction')
         from vivis.interaction.expression_intent import IntentEnvelope,configuration

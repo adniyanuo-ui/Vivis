@@ -40,10 +40,11 @@ class SoundAttentionVoice:
         c=configuration()
         self.sound_config=c
         definition=json.loads(self.robot_path.read_text())
-        self.sound_capabilities=dict(head_yaw_supported='eyes-neck' in definition.get('supported_modes',[]),
-            side_attention_configured=c['enabled'] and definition.get('name')=='xiaoshuai',
+        supported='eyes-neck' in definition.get('supported_modes',['face','eyes','eyes-neck'])
+        self.sound_capabilities=dict(head_yaw_supported=supported,
+            side_attention_configured=c['enabled'] and supported,
             manual_turn_tool_available=False,direction_reference_calibrated=c['mount']['calibrated'])
-        if not c['enabled'] or definition.get('name')!='xiaoshuai':return
+        if not c['enabled'] or not supported:return
         try:
             import webrtcvad
             vad=webrtcvad.Vad(2)

@@ -6,6 +6,7 @@ No serial, audio or camera device is opened here.
 """
 import copy
 import hashlib
+import os
 from pathlib import Path
 
 from vivis.paths import ROOT
@@ -85,6 +86,10 @@ class Robot:
 
     def motion_profile(self):
         p = copy.deepcopy(self.hardware['runtime'])
+        # Set only by the P1 service launcher. Standalone examples retain the
+        # body's original peripheral settings and volume commissioning.
+        if os.environ.get('VIVIS_P1_AUDIO_DEVICE'):
+            p['audio_device']=os.environ['VIVIS_P1_AUDIO_DEVICE']
         defaults=self.definition.get('defaults',{})
         p['default_mouth_command_mode']=defaults.get('mouth_command_mode','limited')
         p['direct_mouth_scope']=defaults.get('direct_mouth_scope','round-lip-jaw')
@@ -131,11 +136,18 @@ class Robot:
         p = self.motion_profile()
         p.update(
                  targets_sha256=w['targets_sha256'], audio_sha256=w['audio_sha256'])
+        if 'motor_ids' in w:
+            p['diagnostic_command_ids']=[sid for sid in w['motor_ids'] if sid not in self.excluded_actuator_ids]
         return p
 
-    def tracking(self, camera='right', device=None):
+    def tracking(self, camera='right', device=None, *, reception=False):
         c = read_json(self.resolve('tracking'))
         if 'parallel_neck' in self.definition:c['parallel_neck']=read_json(self.resolve('parallel_neck'))
+        if reception and 'parallel_neck_enabled' in self.definition.get('reception',{}):
+            enabled=self.definition['reception']['parallel_neck_enabled']
+            if type(enabled) is not bool or 'geometry' not in c.get('parallel_neck',{}):
+                raise ValueError('Invalid per-body parallel neck selection')
+            c['parallel_neck']['enabled']=enabled
         if camera not in self.definition['cameras']:
             raise ValueError('Unknown camera side')
         mount = self.definition['cameras'][camera]

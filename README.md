@@ -2,6 +2,8 @@
 
 当前P1交互研发成果位于`feat/multimodal-p1`分支；双RTX4090服务器复现见[服务器迁移说明](docs/developer/RTX4090_REPRODUCTION.md)。下文保留墨甲随箱安装与播放流程，当前P1功能和声源验收以该迁移说明及[现场验收记录](docs/developer/ACCEPTANCE.md)为准。
 
+2026-12-03新增三本体前台交互入口：`./tools/restart_p1.sh --mojia`、`--mojia2`或`--xiaoshuai`。选择会保存，仍使用同一个`vivis-p1.service`和原日志命令；详见[本体切换及验收](docs/developer/P1_AUTOSTART.md#0-三种本体共用前台交互2026-12-03)。墨甲2号普通《白骨夫人》已由用户实机验收；实时说话、眼颈跟随、Live和视频模仿分别按[第47节](docs/developer/ACCEPTANCE.md#47-三本体前台交互与live节目2026-12-03)继续现场验收。
+
 拿到小盒子（NVIDIA Jetson AGX Orin）后，首次建议接上显示器、键盘和鼠标，便于查看本机IP和摄像头人脸跟踪画面。将仿生灵巧脸自带的USB串口、标记为“Type-B／右”的眼内摄像头接到小盒子，再连接一个USB音箱。确认头颈可靠支撑，给小盒子、机器头上电。
 
 **随仿生头寄出的小盒子已完成第1～3步初始化，用户可以直接跳到第4步播放。** 自备或重新安装的Orin按第1～3步准备。播放已有作品只需阅读本页；播放自己的JSON与音频，继续阅读[新作品快速上手](docs/developer/QUICKSTART.md)。

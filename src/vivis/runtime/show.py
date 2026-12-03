@@ -3,6 +3,7 @@
 import argparse
 import copy
 import json
+import os
 import signal
 import time
 import subprocess
@@ -411,6 +412,7 @@ def main(argv=None,vision_readiness=None):
                         help='Host baud; all servos must already be verified at this baud')
     parser.add_argument('--upstream-trajectory',choices=('on','off'),help='Optional ID32 upstream trajectory planning')
     parser.add_argument('--parallel-neck',choices=('on','off'),help='ID33/34 coupled pitch and light roll')
+    parser.add_argument('--stage-neck',action='store_true',help='Play the verified authored neck score, with one actuator owner')
     parser.add_argument('--authorized-tongue-observation',action='store_true')
     parser.add_argument('--usb-volume-times-three',action='store_true',help='Use the saved original USB volume reference, never cumulative gain')
     parser.add_argument('--hold-vertical-eyes',action='store_true',help='Hold ID7/22: neither song nor tracking may send them position commands')
@@ -422,6 +424,8 @@ def main(argv=None,vision_readiness=None):
     parser.add_argument('--soft-audio-cancel-ms',type=int,default=0,help=argparse.SUPPRESS)
     parser.add_argument('--compact-logs',action='store_true',help=argparse.SUPPRESS)
     args=parser.parse_args(argv)
+    if args.stage_neck and (args.mode!='face' or args.home_only):
+        parser.error('Authored stage neck requires face mode and a complete work')
     if not 1<=args.repeat<=20:parser.error('Repeat must be 1..20')
     if not 1<=args.home_speed<=32767:parser.error('Home speed must be within 1..32767')
     from vivis.runtime.robot import Robot
@@ -433,6 +437,13 @@ def main(argv=None,vision_readiness=None):
     work=robot.work(args.work)
     args.targets,args.audio=work['targets'],work['audio']
     original=robot.profile(args.work)
+    managed=os.environ.get('VIVIS_MANAGED_SESSION')=='1'
+    if managed:original['exclude_held_axes_from_session']=True
+    if args.stage_neck:
+        # The same position loop owns face + neck. Gaze never owns these axes.
+        original['additional_monitor_ids']=[32,33,34]
+        original['held_neck_ids']=[]
+        original['exclude_held_axes_from_session']=True
     config=robot.tracking(args.camera,args.camera_device or ('unused' if args.mode=='face' else None))
     from vivis.motion.upstream import configure
     trajectory_settings=configure(config,args.mode,args.upstream_trajectory,args.home_only)
@@ -452,6 +463,17 @@ def main(argv=None,vision_readiness=None):
                                                            args.round_lip_gain,args.jaw_forward_gain)
     original['round_lip_gain_report']=channel_gain_report
     profile,ids,trajectory=prepare(config,original,ids,positions,args.authorized_tongue_observation,args.mouth_gain,telemetry_policy,args.mode,args.mouth_command_mode)
+    stage_report=None
+    if args.stage_neck:
+        from vivis.motion.stage import compile_stage_neck
+        neck_positions,stage_report=compile_stage_neck(robot,work,len(trajectory),fps)
+        if set((32,33,34))&set(profile['gaze_owner_ids']):raise ValueError('Stage neck conflicts with gaze owner')
+        for column,sid in enumerate((32,33,34)):
+            trajectory[:,ids.index(sid)]=neck_positions[:,column]
+        profile['diagnostic_command_ids']=list(ids)
+        profile['stage_neck_report']=stage_report
+        if stage_report['topology']=='rotary_parallel':profile['coordinated_goal_ids']=[33,34]
+        live_preflight(profile,ids)
     if fps!=60:parser.error('The reviewed combined controller requires the 60 FPS source')
     profile['face_update_hz']=min(args.face_fps,args.control_fps)
     profile['control_hz']=args.control_fps
@@ -466,6 +488,11 @@ def main(argv=None,vision_readiness=None):
     if args.board_reference_device is not None:profile['board_reference_device']=args.board_reference_device
     if args.baud is not None:profile['baud']=args.baud
     home_inventory=robot.home(args.mode)
+    if args.stage_neck:
+        existing={a['id'] for a in home_inventory['axes']}
+        home_inventory['axes'] += [a for a in robot.home('eyes-neck')['axes'] if a['id'] in (32,33,34) and a['id'] not in existing]
+    if args.stage_neck or managed:
+        home_inventory['axes']=[a for a in home_inventory['axes'] if a['id'] in ids]
     if profile.get('exclude_held_axes_from_session') and not args.home_only:
         held=set(profile.get('held_eye_ids',[]))|set(profile.get('held_neck_ids',[]))
         home_inventory['axes']=[a for a in home_inventory['axes'] if a['id'] not in held]
@@ -505,7 +532,7 @@ def main(argv=None,vision_readiness=None):
                              round_lip_gain_report=profile['round_lip_gain_report'],
                              mouth_speed_override=profile.get('mouth_speed_override'),
                              mouth_command_mode=profile['mouth_command_mode'],direct_position_ids=profile['direct_position_ids'],
-                             work_neck_status=work.get('neck_status'),neck_score_applied=False,
+                             work_neck_status=work.get('neck_status'),neck_score_applied=args.stage_neck,stage_neck=stage_report,
                              acceleration_control='servo_register_41',
                              upstream_trajectory=trajectory_settings,
                              parallel_neck=parallel_settings['enabled'],
@@ -534,6 +561,7 @@ def main(argv=None,vision_readiness=None):
     summary['parallel_neck_enabled']=parallel_settings['enabled']
     summary['mouth_command_mode']=profile['mouth_command_mode']
     summary['work_neck_status']=work.get('neck_status')
+    summary['stage_neck']=stage_report
     summary['round_lip_gain_report']=profile['round_lip_gain_report']
     summary['mouth_speed_override']=profile.get('mouth_speed_override')
     summary['homing']={}

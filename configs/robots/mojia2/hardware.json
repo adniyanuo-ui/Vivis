@@ -43,6 +43,8 @@
       4,
       5,
       6,
+      7,
+      8,
       10,
       11,
       12,
@@ -55,6 +57,8 @@
       19,
       20,
       21,
+      22,
+      23,
       25,
       26,
       27,
@@ -67,9 +71,22 @@
     ],
     "stop_method": "Stop sending; preserve last bounded goals and holding torque; established tongue cleanup retained",
     "hardware_stop_description": "Onsite operator can cut servo power",
-    "held_eye_ids": [],
-    "held_neck_ids": [],
-    "additional_monitor_ids": [],
+    "held_eye_ids": [
+      7,
+      8,
+      22,
+      23
+    ],
+    "held_neck_ids": [
+      32,
+      33,
+      34
+    ],
+    "additional_monitor_ids": [
+      32,
+      33,
+      34
+    ],
     "exclude_held_axes_from_session": true,
     "mouth_gain_ids": [
       12,
@@ -230,7 +247,7 @@
       "register_layout_confirmed": true,
       "position_feedback_tolerance_counts": 5,
       "initial_settle_tolerance_counts": 20,
-      "playback_enabled": false
+      "playback_enabled": true
     },
     {
       "id": 8,
@@ -255,7 +272,7 @@
       "register_layout_confirmed": true,
       "position_feedback_tolerance_counts": 5,
       "initial_settle_tolerance_counts": 20,
-      "playback_enabled": false
+      "playback_enabled": true
     },
     {
       "id": 9,
@@ -605,7 +622,7 @@
       "register_layout_confirmed": true,
       "position_feedback_tolerance_counts": 5,
       "initial_settle_tolerance_counts": 20,
-      "playback_enabled": false
+      "playback_enabled": true
     },
     {
       "id": 23,
@@ -630,7 +647,7 @@
       "register_layout_confirmed": true,
       "position_feedback_tolerance_counts": 5,
       "initial_settle_tolerance_counts": 20,
-      "playback_enabled": false
+      "playback_enabled": true
     },
     {
       "id": 24,
@@ -855,7 +872,7 @@
       "register_layout_confirmed": true,
       "position_feedback_tolerance_counts": 5,
       "initial_settle_tolerance_counts": 20,
-      "playback_enabled": false
+      "playback_enabled": true
     },
     {
       "id": 33,
@@ -880,7 +897,7 @@
       "register_layout_confirmed": true,
       "position_feedback_tolerance_counts": 5,
       "initial_settle_tolerance_counts": 20,
-      "playback_enabled": false
+      "playback_enabled": true
     },
     {
       "id": 34,
@@ -905,7 +922,7 @@
       "register_layout_confirmed": true,
       "position_feedback_tolerance_counts": 5,
       "initial_settle_tolerance_counts": 20,
-      "playback_enabled": false
+      "playback_enabled": true
     },
     {
       "id": 35,

@@ -98,7 +98,13 @@ class IntentRouter:
         if category:
             choices=[p for p in self.programs if p.get('category', 'song' if p.get('work')=='0001' else None)==category]
             return dict(kind='select',program=choices[0]['id']) if len(choices)==1 else dict(kind='prompt',name='clarify')
-        matches=[p['id'] for p in self.programs if any(normalize(a) in value for a in p['aliases'])]
+        occurrences={(p['id'],m.start(),m.end()) for p in self.programs for alias in p['aliases']
+            for m in re.finditer(re.escape(normalize(alias)),value)}
+        # "白骨夫人Live" contains the ordinary title. Only the containing
+        # occurrence wins; two independently mentioned works remain ambiguous.
+        selected_ids={sid for sid,start,end in occurrences if not any(
+            left<=start and end<=right and right-left>end-start for _,left,right in occurrences)}
+        matches=[p['id'] for p in self.programs if p['id'] in selected_ids]
         if len(matches)>1:return dict(kind='prompt',name='clarify')
         if not matches:
             return dict(kind='prompt',name='clarify') if value.startswith(('播放','开始','唱','切换','换成','表演')) else dict(kind='ignore')

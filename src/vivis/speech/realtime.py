@@ -59,7 +59,7 @@ def configuration(args):
     robot_path=args.robot or ROOT/config['robot'];robot=json.loads(robot_path.read_text())
     identity=robot.get('identity',dict(display_name=robot['name']))
     hardware=json.loads((robot_path.parent/robot['hardware']).read_text())
-    speaker=args.speaker or hardware['runtime']['audio_device']
+    speaker=args.speaker or (os.environ.get('VIVIS_P1_AUDIO_DEVICE') if getattr(args,'managed',False) else None) or hardware['runtime']['audio_device']
     speech=json.loads((ROOT/config['speech']).read_text())
     input_gain_parameters(speech['capture'])
     if args.mic:speech['capture']['device']=args.mic
