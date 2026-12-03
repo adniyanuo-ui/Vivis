@@ -975,7 +975,7 @@
       "playback_enabled": true
     }
   ],
-  "commissioning_note": "User removed uniform300-count/s first-test cap on2026-12-02. Active brow/lid/nose axes use1000 and mouth axes1200 counts/s; home remains60. Excluded eye/neck/cheek axes remain untouched. RAM acceleration preserved; no PID/deadband/protection restoration requested. 2026-12-03: six-axis envelopes synchronized to fresh two-pass readback; speed/acceleration/PID/torque/protection unchanged. User confirms neck matches original; face-only acceptance precedes neck commissioning.",
-  "readback_source": "eeprom_readback.json",
-  "readback_sha256": "8c8b9b203bf21c5a986afef2e55681535b471a772a85f7093671e9f76188c0fc"
+  "commissioning_note": "User removed uniform300-count/s first-test cap on2026-12-02. Active brow/lid/nose axes use1000 and mouth axes1200 counts/s; home remains60. Excluded eye/neck/cheek axes remain untouched. RAM acceleration preserved; no PID/deadband/protection restoration requested. 2026-12-03: six-axis envelopes synchronized to fresh two-pass readback; speed/acceleration/PID/torque/protection unchanged. User confirms neck matches original; face-only acceptance precedes neck commissioning. 2026-12-03 18:09 explicit user tuning: ID28 speed-loop I39=200; all35 axes deadbands26/27=5/5, persisted to EEPROM and locks restored. Two complete readbacks and a post-home scan confirm only requested bytes changed; position P/I/D remains32/0/32, limits/speeds/acceleration/torque/protection unchanged. Runtime has no Mojia2 PID/deadband overrides and does not overwrite these EEPROM values. Historical eeprom_readback.json remains the calibration-limits provenance; latest hardware readback is separate.",
+  "readback_source": "eeprom_tuning_readback_20261203.json",
+  "readback_sha256": "0b1374bc70d4367a2f1932fcb7b0a9694205a3df1ee13b4f33ba296fcb3dffb8"
 }
