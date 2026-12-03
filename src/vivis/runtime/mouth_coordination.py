@@ -140,9 +140,12 @@ class MouthCoordination:
             raise RuntimeError('Mouth coordination requires dependent axes retracted after startup recovery; '+'; '.join(invalid))
 
     def fresh(self,now):
-        stale=[sid for sid in self.owned if sid not in self.samples or
-               not 0<=now-self.samples[sid][1]<=self.c['feedback_max_age_s']]
-        if stale:raise RuntimeError('Mouth coordination: missing/stale encoder feedback for '+str(stale))
+        ages={sid:None if sid not in self.samples else now-self.samples[sid][1] for sid in self.owned}
+        stale=[sid for sid,age in ages.items() if age is None or not 0<=age<=self.c['feedback_max_age_s']]
+        if stale:
+            self.stats['feedback_expiry']=dict(checked_monotonic=now,maximum_age_s=self.c['feedback_max_age_s'],
+                                              ages_s={str(sid):age for sid,age in ages.items()})
+            raise RuntimeError('Mouth coordination: missing/stale encoder feedback for '+str(stale))
 
     def apply(self,target,index,now,finishing=False):
         self.fresh(now);out=np.array(target,float,copy=True)
@@ -206,5 +209,6 @@ class MouthCoordination:
     def report(self):
         return dict(self.stats,transitions=list(self.transitions),last_state=self.diagnostic,
                     actual_motion_validated=False,feedback_tolerance_counts=self.tol,
+                    feedback_max_age_s=self.c['feedback_max_age_s'],
                     jaw_clearance_tolerance_counts=self.tol,
                     neutral_arrival_tolerance_counts={str(sid):value for sid,value in self.neutral_tolerances.items()})

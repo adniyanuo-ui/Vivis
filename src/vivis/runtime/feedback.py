@@ -12,7 +12,7 @@ class BudgetedFeedback:
     fields=((56,2),(60,2),(62,2),(65,1))
 
     def __init__(self,bus,ids,timeout_ms=3,priority_ids=(23,32),priority_period_s=.08,max_feedback_age_s=1.,max_requests_per_step=8,
-                 confirmation_period_s=.02):
+                 confirmation_period_s=.02,axis_feedback_max_age_s=None):
         if not ids or len(set(ids))!=len(ids) or not set(priority_ids)<=set(ids):
             raise ValueError('Invalid feedback axes')
         if not 2<=timeout_ms<=5 or not .05<=priority_period_s<=.2:
@@ -23,6 +23,12 @@ class BudgetedFeedback:
             raise ValueError('Invalid feedback request budget')
         if type(confirmation_period_s) not in (int,float) or not .01<=confirmation_period_s<=.1:
             raise ValueError('Invalid sensor confirmation period')
+        individual={} if axis_feedback_max_age_s is None else axis_feedback_max_age_s
+        if (not isinstance(individual,dict) or not set(individual)<=set(ids)
+                or any(type(sid) is not int or type(age) not in (int,float)
+                       or not 0<age<=max_feedback_age_s for sid,age in individual.items())):
+            raise ValueError('Invalid per-axis feedback age deadline')
+        self.axis_feedback_max_age_s=dict(individual)
         self.confirmation_period=confirmation_period_s
         self.max_requests_per_step=max_requests_per_step
         self.bus=bus;self.ids=list(ids);self.timeout_s=timeout_ms/1000
@@ -36,12 +42,19 @@ class BudgetedFeedback:
         self.urgent_age_s=.75*max_feedback_age_s
         self.max_feedback_age_s=max_feedback_age_s
 
+    def age_limit(self,sid):
+        return self.axis_feedback_max_age_s.get(sid,self.max_feedback_age_s)
+
+    def urgent_age(self,sid):
+        return .75*self.age_limit(sid)
+
     def command_hold_ids(self,clocks,now,control_period_s):
         # Allow a complete four-field sample, the existing failure backoff and
         # two control ticks before the UNCHANGED valid-feedback deadline.
-        reserve=min(.5*self.max_feedback_age_s,
-            len(self.fields)*self.timeout_s+self.failure_backoff_s+2*control_period_s+.00025)
-        return [sid for sid in self.ids if now-clocks[sid]>=self.max_feedback_age_s-reserve]
+        def reserve(sid):
+            return min(.5*self.age_limit(sid),
+                len(self.fields)*self.timeout_s+self.failure_backoff_s+2*control_period_s+.00025)
+        return [sid for sid in self.ids if now-clocks[sid]>=self.age_limit(sid)-reserve(sid)]
 
     def step(self,deadline,clocks,on_sample,on_error,should_stop=lambda:False,confirmation_ids=(),critical_ids=()):
         if not set(confirmation_ids)<=set(self.ids):raise ValueError('Unknown sensor confirmation axis')
@@ -58,8 +71,9 @@ class BudgetedFeedback:
                 def serviced(sid):return max(clocks[sid],self.last_attempt.get(sid,clocks[sid]))
                 available=[sid for sid in self.ids if sid not in failed]
                 if not available:break
-                critical=[sid for sid in available if sid in critical_ids and now-clocks[sid]>=self.urgent_age_s]
-                urgent=[sid for sid in available if now-clocks[sid]>=self.urgent_age_s]
+                critical=[sid for sid in available if sid in critical_ids and (
+                    sid in self.axis_feedback_max_age_s or now-clocks[sid]>=self.urgent_age_s)]
+                urgent=[sid for sid in available if now-clocks[sid]>=self.urgent_age(sid)]
                 if critical:
                     # Position broadcasts are held by the caller. Do not let a
                     # 50ms retry cooldown consume the last fresh-feedback slot.

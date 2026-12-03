@@ -67,6 +67,23 @@ class FeedbackRescueTests(unittest.TestCase):
             reader.step(.955,clocks,sample,lambda *e:errors.append(e),critical_ids=[21])
         self.assertEqual(clocks[21],0.);self.assertFalse(samples)
 
+    def test_short_axis_deadline_reserves_real_reads_before_other_axes_global_deadline(self):
+        now,bus,_,clocks,sample,samples,errors,clock=self.fixture()
+        now[0]=.13;clocks.update({21:0.,22:-.7})
+        reader=BudgetedFeedback(bus,[21,22],priority_ids=(),axis_feedback_max_age_s={21:.2})
+        self.assertEqual(reader.command_hold_ids(clocks,now[0],1/60),[21])
+        self.assertEqual(reader.age_limit(21),.2);self.assertEqual(reader.age_limit(22),1.)
+        with patch('vivis.runtime.feedback.time',clock):
+            result=reader.step(.14,clocks,sample,lambda *e:errors.append(e),critical_ids=[21])
+        self.assertEqual(result['selected_ids'][0],21)
+        self.assertGreaterEqual(clocks[21],.13)
+        self.assertFalse(errors)
+
+    def test_axis_deadlines_may_only_tighten_known_axes_and_never_accept_invalid_values(self):
+        for values in ({23:.2},{21:0},{21:1.1},{21:float('nan')},{21:True}):
+            with self.subTest(values=values),self.assertRaises(ValueError):
+                BudgetedFeedback(Mock(),[21,22],priority_ids=(),axis_feedback_max_age_s=values)
+
     def test_playback_holds_one_command_tick_and_keeps_feedback_in_separate_log(self):
         from test_runtime import PlaybackTests
         from vivis.runtime.playback import play
