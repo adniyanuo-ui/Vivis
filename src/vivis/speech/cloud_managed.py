@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from vivis.paths import ROOT
 from vivis.speech.runtime_policy import policy,VoiceTransportError,bounded_send
-from vivis.interaction.cloud_control import SpeechPresence,controller_intent,normalize_program,ReceptionGate,preparation_reply
+from vivis.interaction.cloud_control import SpeechPresence,controller_intent,normalize_program,ReceptionGate,preparation_reply,respect_task_exit
 from vivis.interaction.expression_intent import IntentWriter,configuration as expression_configuration
 from vivis.interaction.speech_dialect import SpeechDialect
 from vivis.speech.managed import ManagedVoice,session_with_program_context
@@ -2009,6 +2009,10 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
                     await bounded_send(ws,json.dumps(dict(type='conversation.item.create',item=dict(type='function_call_output',
                         call_id=call,output=json.dumps(output,ensure_ascii=False))),ensure_ascii=False))
                     return
+                corrected=respect_task_exit(args,self.context['mode'],(self.question_onset or {}).get('final_text'))
+                if corrected!=args:
+                    self.log.write('program_action_corrected',requested=args['action'],applied=corrected['action'],reason='explicit_task_exit')
+                    args=corrected
                 intent=controller_intent(args,self.program_ids,self.context['mode'])
                 greeting=args.get('wake_reason')=='greeting'
                 if greeting and (not self.greeting_wake_allowed() or self.in_speech

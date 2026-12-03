@@ -28,6 +28,24 @@ class ProgramSourceTests(unittest.IsolatedAsyncioTestCase):
     setUp=fixtures.ProgramFollowupTests.setUp
     turn=fixtures.ProgramFollowupTests.turn
     response=fixtures.ProgramFollowupTests.response
+    async def test_recorded_task_exit_cannot_be_misrouted_to_standby(self):
+        s=self.service;self.turn('exit','reply')
+        event=dict(name='robot_program',call_id='exit-call',response_id='reply',arguments='{"action":"standby"}')
+        await s.tool(self.ws,event);self.assertFalse(self.events)
+        s.question_onset['final_text']='啊，退出吧。'
+        await s.resume_program_calls(self.ws);await s.resume_program_calls(self.ws)
+        self.assertEqual(len(self.events),1)
+        self.assertEqual(self.events[0]['arguments']['action'],'stop')
+        self.assertEqual(s.farewell['target'],'interaction')
+
+    async def test_explicit_sleep_and_negated_exit_keep_original_semantics(self):
+        for i,text in enumerate(('啊，你休息吧。','退出节目，我走了，你休息吧。','啊，不要退出。','歌词里说退出吧。')):
+            self.turn('turn'+str(i),'reply'+str(i));s=self.service;s.control_pending=False;s.farewell=None
+            s.question_onset['final_text']=text;self.events.clear()
+            await s.tool(self.ws,dict(name='robot_program',call_id='call'+str(i),response_id='reply'+str(i),arguments='{"action":"standby"}'))
+            if i<2:self.assertEqual(self.events[0]['arguments']['action'],'standby')
+            else:self.assertFalse(self.events)
+
     async def test_stop_before_final_waits_then_negative_produces_no_action_or_audio(self):
         s=self.service;self.turn('negative','wrong-stop')
         await s.tool(self.ws,dict(name='robot_program',call_id='bad',response_id='wrong-stop',arguments='{"action":"stop"}'))

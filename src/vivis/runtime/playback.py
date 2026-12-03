@@ -500,7 +500,7 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
                 priority_ids=list(priority_ids),priority_period_s=.08,inline_retry=False,
                 fair_attempt_scheduling=True,urgent_age_s=feedback_scheduler.urgent_age_s,
                 urgent_order='oldest_valid_feedback',failure_backoff_s=feedback_scheduler.failure_backoff_s,
-                continue_other_axes_after_read_error=True)
+                continue_other_axes_after_read_error=True,batch_deadline_reservation=True)
         next_command_at=None
         result['phase']='playing'
         if fault_monitor is not None and profile.get('serial_backend')=='feetech_python':
@@ -558,6 +558,8 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
                         valid_feedback_age_s=now-last_good_feedback[sid],
                         last_attempt_age_s=(now-feedback_scheduler.last_attempt[sid]
                             if feedback_scheduler is not None and sid in feedback_scheduler.last_attempt else None),
+                        partial_fields=(len(feedback_scheduler.parts)
+                            if feedback_scheduler is not None and feedback_scheduler.sid==sid else 0),
                         last_valid_state=result.get('last_feedback_by_id',{}).get(str(sid))) for sid in stale}
                     raise RuntimeError(f'Feedback watchdog: no recent valid feedback for IDs {stale}')
             if feedback_scheduler is not None:

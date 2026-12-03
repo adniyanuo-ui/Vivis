@@ -10,7 +10,7 @@ def normalize(text):
 def command_text(text):
     value=normalize(text)
     value=re.sub(r'^(?:好呀|好的|好啊|行啊)[,，]?', '',value)
-    for _ in range(4):value=re.sub(r'^(?:嗯|呃|小帅|机器人|请你|请|麻烦你|麻烦|帮我|你们|你)', '',value)
+    for _ in range(4):value=re.sub(r'^(?:嗯|呃|啊|小帅|机器人|请你|请|麻烦你|麻烦|帮我|你们|你)', '',value)
     return re.sub(r'(?:好吗|好不好|可以吗|吧|呀|啊|哈|哟|哦|噢|啦|喽|咯|呗|呢|了)+$','',value)
 
 

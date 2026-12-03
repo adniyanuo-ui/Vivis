@@ -4,6 +4,7 @@ One thread owns the half-duplex bus. A partial sample never updates freshness;
 an invalid field discards that sample. The caller validates each complete sample.
 """
 import time
+import math
 
 from vivis.hardware.feetech.protocol import CorruptResponse, ReadTimeout
 
@@ -54,7 +55,24 @@ class BudgetedFeedback:
         def reserve(sid):
             return min(.5*self.age_limit(sid),
                 len(self.fields)*self.timeout_s+self.failure_backoff_s+2*control_period_s+.00025)
-        return [sid for sid in self.ids if now-clocks[sid]>=self.age_limit(sid)-reserve(sid)]
+        held={sid for sid in self.ids if now-clocks[sid]>=self.age_limit(sid)-reserve(sid)}
+        # A cluster of old samples needs a cluster of read slots. Reserving
+        # time for just ONE four-field sample leaves the tail of a33-axis sweep
+        # past its deadline even though each servo is answering correctly.
+        # Budget whole read-only ticks using the existing UART timeout and
+        # per-tick cap; do not extend any valid-feedback deadline.
+        capacity=min(self.max_requests_per_step,max(1,int(
+            (control_period_s-.001-.00025)/self.timeout_s)))
+        ordered=sorted(self.ids,key=lambda sid:clocks[sid]+self.age_limit(sid))
+        prefix=[];requests=0
+        for sid in ordered:
+            prefix.append(sid)
+            requests+=len(self.fields)-(len(self.parts) if sid==self.sid else 0)
+            carry=(len(self.fields)-len(self.parts) if self.sid is not None and self.sid not in prefix else 0)
+            ticks=math.ceil((requests+carry)/capacity)
+            batch_reserve=ticks*control_period_s+self.failure_backoff_s+2*control_period_s+.00025
+            if now+batch_reserve>=clocks[sid]+self.age_limit(sid):held.update(prefix)
+        return [sid for sid in self.ids if sid in held]
 
     def step(self,deadline,clocks,on_sample,on_error,should_stop=lambda:False,confirmation_ids=(),critical_ids=()):
         if not set(confirmation_ids)<=set(self.ids):raise ValueError('Unknown sensor confirmation axis')
@@ -71,14 +89,13 @@ class BudgetedFeedback:
                 def serviced(sid):return max(clocks[sid],self.last_attempt.get(sid,clocks[sid]))
                 available=[sid for sid in self.ids if sid not in failed]
                 if not available:break
-                critical=[sid for sid in available if sid in critical_ids and (
-                    sid in self.axis_feedback_max_age_s or now-clocks[sid]>=self.urgent_age_s)]
+                critical=[sid for sid in available if sid in critical_ids]
                 urgent=[sid for sid in available if now-clocks[sid]>=self.urgent_age(sid)]
                 if critical:
                     # Position broadcasts are held by the caller. Do not let a
                     # 50ms retry cooldown consume the last fresh-feedback slot.
                     # The failed set still forbids retrying this axis in this step.
-                    self.sid=min(critical,key=lambda sid:clocks[sid]);urgent_selected.append(self.sid)
+                    self.sid=min(critical,key=lambda sid:clocks[sid]+self.age_limit(sid));urgent_selected.append(self.sid)
                 elif urgent:
                     # Deadlines depend on VALID samples, not attempted reads.
                     # An isolated bad packet must not move the oldest deadline

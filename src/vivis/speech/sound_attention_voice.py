@@ -13,7 +13,7 @@ GATE_REASONS=dict(direction_unavailable='没有可用的方向状态，或声源
     gaze_not_settled='眼颈跟随尚未稳定',mount_unconfirmed='方位安装朝向尚未确认',
     same_direction='声源与主人方向差未达到设定门槛',robot_playback_overlap='声音与音箱回采重叠',
     main_busy='主聊天人的话轮或业务尚未结束',cooldown='距离上次转向过近',
-    inactive_mode='当前未进入就绪交互态，待机仍需先唤醒',
+    inactive_mode='当前不是就绪交互态；待机、节目执行和切换准备期间不循声转向',
     face_available='画面已有人脸，继续原视觉跟随',already_used_direction='本段说话已处理，等待下一句或方向变化',
     direction_held_unattributed='正在保持上次方向，但不能仅凭旧方向把本句判为侧方插话',
     direction_source_changed='声源串口已重连，旧插话方向已清除',

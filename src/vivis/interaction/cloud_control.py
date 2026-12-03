@@ -2,6 +2,7 @@
 from collections import deque
 import json
 import os
+import re
 from pathlib import Path
 import time
 import uuid
@@ -77,6 +78,19 @@ def next_song(programs,current):
     if current not in songs:return songs[0] if songs else None
     if len(songs)<2:return None
     return songs[(songs.index(current)+1)%len(songs)]
+
+
+def respect_task_exit(arguments,mode,source_text):
+    """An existing cloud proposal to exit a task must not become a sleep request.
+
+    Called only after the original complete utterance passes source/negation
+    guards. Match a whole unambiguous exit, never a word inside conversation.
+    """
+    from vivis.interaction.intents import command_text
+    if (mode=='task' and arguments.get('action')=='standby' and isinstance(source_text,str)
+            and re.fullmatch(r'(?:停止|结束|退出)(?:一下)?',command_text(source_text))):
+        return {**arguments,'action':'stop'}
+    return arguments
 
 
 def controller_intent(arguments,program_ids,mode):

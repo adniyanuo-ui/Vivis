@@ -13,6 +13,69 @@ from vivis.hardware.feetech.protocol import CorruptResponse,ReadTimeout,ServoSta
 
 
 class FeedbackRescueTests(unittest.TestCase):
+    def replay33(self,legacy=False,case=0,missing=None):
+        """Captured33-axis first-sweep budgets, with virtual UART and clocks."""
+        slots=(
+            [0,3,3,3,3,4,4,6,1,2,2,0,1,3,2,1,5,2,6,4,2,2,2,1,2,0,3,1,2,3,3,1,3,1,2,1,3,1,2,1,1,0,2,6,4,4,8,5,6],
+            [0,4,3,3,3,3,5,6,4,3,4,2,4,4,3,1,3,2,2,2,0,4,3,2,2,2,2,0,4,2,0,2,1,4,1,1,5,1,1,2,1,3,2,5,6,5,4,2,3])[case]
+        ages=(
+            [.126030,.124153,.122444,.120834,.108578,.106931,.105315,.103692,.101973,.100081,.098450,.096805,.094907,.093191,.091412,.089435,.087578,.085811,.084118,.082358,.080777,.078181,.076470,.074540,.072450,.070634,.068876,.065504,.061790,.059948,.055653,.052270,.049021],
+            [.119963,.118132,.115202,.113448,.109986,.108162,.106104,.103986,.101424,.099519,.097511,.095658,.093291,.091437,.089260,.087595,.085028,.083443,.081774,.079880,.078020,.076273,.074646,.072869,.071250,.069665,.067998,.064576,.061145,.059528,.056283,.053055,.049793])[case]
+        ids=[sid for sid in range(2,37) if sid not in (9,24,32,33,34)]+[32,33,34]
+        now=[0.];clocks={sid:-age for sid,age in zip(ids,ages)};completed=[];held=[];faults=[]
+        bus=Mock();reader=BudgetedFeedback(bus,ids,priority_ids=(8,32,33,34))
+        fields={56:b'\xff\x07',60:b'\x20\x00',62:b'\x3d\x1c',65:b'\x00'}
+        bad=[False]
+        def read(sid,address,count):
+            if sid==missing or sid==12 and not bad[0]:
+                bad[0]=True;now[0]+=.003
+                raise ReadTimeout('missing axis') if sid==missing else CorruptResponse('captured bad packet')
+            now[0]+=.0006
+            return fields[address]
+        bus.read.side_effect=read
+        def sample(sid,state,started):clocks[sid]=started;completed.append((sid,started))
+        def old_hold(stamp):
+            reserve=min(.5,4*.003+.05+2/60+.00025)
+            return [sid for sid in ids if stamp-clocks[sid]>=1-reserve]
+        stale=[]
+        with patch('vivis.runtime.feedback.time',SimpleNamespace(monotonic=lambda:now[0])):
+            for tick in range(300):
+                now[0]=tick/60
+                stale=[sid for sid in ids if now[0]-clocks[sid]>1.]
+                if stale:break
+                critical=old_hold(now[0]) if legacy else reader.command_hold_ids(clocks,now[0],1/60)
+                deadline=(tick+1)/60-.001
+                if critical:held.append(tick)
+                else:
+                    count=slots[tick%len(slots)]
+                    budget=.00325+(count-.5)*.0006 if count else .003
+                    now[0]=deadline-budget
+                reader.step(deadline,clocks,sample,lambda *e:faults.append(e),critical_ids=critical)
+        return dict(stale=stale,completed=completed,held=held,faults=faults,clocks=clocks,ended=now[0])
+
+    def test_both_captured33_axis_backlogs_refresh_before_unchanged_one_second_deadline(self):
+        for case in (0,1):
+            with self.subTest(case=case):
+                before=self.replay33(legacy=True,case=case)
+                self.assertTrue(before['stale'])
+                after=self.replay33(case=case)
+                self.assertFalse(after['stale'])
+                self.assertEqual({sid for sid,_ in after['completed']},set(range(2,37))-{9,24})
+                self.assertTrue(after['held']);self.assertTrue(after['faults'])
+
+    def test_33_axis_rescue_still_expires_an_actually_missing_motor(self):
+        result=self.replay33(missing=36)
+        self.assertIn(36,result['stale'])
+        self.assertLess(result['ended'],1.05)
+        self.assertFalse(any(sid==36 for sid,_ in result['completed']))
+
+    def test_batch_pressure_can_reserve_reads_before_single_axis_urgency(self):
+        ids=list(range(2,35));reader=BudgetedFeedback(Mock(),ids,priority_ids=(8,32,33,34))
+        clocks={sid:0. for sid in ids};before=dict(clocks)
+        critical=reader.command_hold_ids(clocks,.6,1/60)
+        self.assertTrue(critical);self.assertEqual(clocks,before)
+        self.assertLess(.6,reader.urgent_age_s)
+
     def fixture(self):
         now=[.94];bus=Mock();samples=[];errors=[];clocks={21:0.,22:.01}
         fields={56:b'\xff\x07',60:b'\x20\x00',62:b'\x3d\x1c',65:b'\x00'}
