@@ -88,6 +88,16 @@ class AudioClock:
             while self.stream.active and time.monotonic()<deadline:time.sleep(.005)
         finally:self.close()
 
+def position_feedback_tolerance(motor):
+    """Use the configured encoder margin only on the full device envelope.
+
+    An explicitly narrower task feedback range keeps its strict bounds. This
+    margin applies to measured positions, never to transmitted targets.
+    """
+    device_envelope=(motor.get('feedback_min'),motor.get('feedback_max'))==(motor.get('device_min'),motor.get('device_max'))
+    return motor.get('position_feedback_tolerance_counts',0) if 'feedback_min' not in motor or device_envelope else 0
+
+
 def check_feedback(sid,state,motor,defer_sensor_faults=False):
     position_error=None
     if not 0<=state['position']<=4095:raise RuntimeError(f'{sid}: invalid single-turn encoder position ({state["position"]})')
@@ -97,8 +107,7 @@ def check_feedback(sid,state,motor,defer_sensor_faults=False):
         delta=max(low-state['position'],state['position']-high)
         # Tracking changes the feedback envelope to the EEPROM range; it must
         # not silently erase the robot's explicit encoder tolerance.
-        device_envelope=(motor.get('feedback_min'),motor.get('feedback_max'))==(motor.get('device_min'),motor.get('device_max'))
-        tolerance=motor.get('position_feedback_tolerance_counts',0) if 'feedback_min' not in motor or device_envelope else 0
+        tolerance=position_feedback_tolerance(motor)
         # An opt-in one-count edge sample may trigger hold-and-recheck, never
         # count as healthy feedback or enlarge the allowed command range.
         margin=motor.get('confirm_position_edge_counts',0)

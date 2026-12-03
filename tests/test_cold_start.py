@@ -238,7 +238,10 @@ class ColdStartTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'ID29 did not reach its authorized startup corridor'):
             self.full_preparation(set(),tongue_enabled=True,tongue_jammed=True)
 
-    def full_preparation(self,auto_enable_ids,tongue_enabled=False,tongue_jammed=False,tongue_position=None):
+    def test_complete_startup_accepts2052_feedback_with2047_bounded_goals(self):
+        self.full_preparation(set(),tongue_position=2055,tongue_residual=5)
+
+    def full_preparation(self,auto_enable_ids,tongue_enabled=False,tongue_jammed=False,tongue_position=None,tongue_residual=None):
         import numpy as np
         from vivis.runtime import show
         from vivis.hardware.feetech.protocol import Bus
@@ -272,7 +275,9 @@ class ColdStartTests(unittest.TestCase):
             events.append(('write',sid,address,value));c,r=memory[sid]
             block,offset=(c,address) if address<40 else (r,address-40)
             block[offset:offset+width]=value.to_bytes(width,'little')
-            if address==40 and value==1:positions[sid]=int.from_bytes(r[2:4],'little')
+            if address==40 and value==1:
+                positions[sid]=int.from_bytes(r[2:4],'little')
+                if sid==29 and tongue_residual is not None:positions[sid]+=tongue_residual
             return 0,0
         def goals(targets,speeds):
             for sid,target in targets.items():
@@ -285,7 +290,8 @@ class ColdStartTests(unittest.TestCase):
                 events.append(('goal',sid,target,speeds[sid]))
                 r[2:4]=target.to_bytes(2,'little');r[6:8]=speeds[sid].to_bytes(2,'little')
                 if sid in auto_enable_ids:r[0]=1
-                if r[0] and not (sid==29 and tongue_jammed):positions[sid]=target
+                if r[0] and not (sid==29 and tongue_jammed):
+                    positions[sid]=target+(tongue_residual if sid==29 and tongue_residual is not None else 0)
         bus=SimpleNamespace(read=read,goals=goals,close=Mock())
         bus.snapshot=lambda sid:Bus.snapshot(bus,sid)
         bus.feedback=lambda sid:dict(position=positions[sid],load_raw=0,temperature_c=35,
@@ -309,7 +315,8 @@ class ColdStartTests(unittest.TestCase):
         if tongue_position is not None and not motors[29]['device_min']<=tongue_position<=motors[29]['device_max']:expected.add(29)
         self.assertEqual({r['id'] for r in report['disabled_position_recoveries']},expected)
         self.assertTrue(report['recovery_clearance']['required'])
-        self.assertTrue(all(p==2047 for p in positions.values()))
+        self.assertTrue(all(p==2047+(tongue_residual if sid==29 and tongue_residual is not None else 0)
+                            for sid,p in positions.items()))
         # The simulated mechanism rejects tongue recovery before jaw clearance,
         # and jaw closure before the tongue has returned. Check the actual goals.
         opened=next(i for i,e in enumerate(events) if e[:3]==('goal',31,1900))

@@ -13,7 +13,7 @@ import numpy as np
 
 from vivis.runtime.trajectory import load_targets, startup_target, feedback
 from vivis.motion.mapping import ROOT, read_json, live_preflight,direct_mouth_ids
-from vivis.runtime.playback import play, check_feedback,startup_feedback
+from vivis.runtime.playback import play, check_feedback,startup_feedback,position_feedback_tolerance
 from vivis.vision.policy import TargetReceiver
 from vivis.motion.ownership import tracking_profile, MojiaPlaybackGaze
 from vivis.runtime.homing import (home_all,validate_home_axes,home_check,homing_feedback_motor,
@@ -139,11 +139,17 @@ def prepare(config,profile,ids,positions,authorize_tongue=False,mouth_gain=1.,te
     return p,monitored,trajectory
 
 
-def tongue_at_startup_goal(position,motor):
-    """Arrival tolerance never substitutes for the actual feedback corridor."""
+def tongue_at_startup_goal(position,motor,*,allow_feedback_tolerance=True):
+    """Apply the same encoder margin as playback, independently of settling.
+
+    Mechanical clearance and the enabled-axis fast path can request strict
+    device bounds; a margin-only arrival still needs two fresh checked reads.
+    """
     low=max(motor.get('feedback_min',motor['safe_min']),motor.get('device_min',motor['safe_min']))
     high=min(motor.get('feedback_max',motor['safe_max']),motor.get('device_max',motor['safe_max']))
-    return low<=position<=high and abs(position-motor['neutral'])<=motor.get('initial_settle_tolerance_counts',20)
+    margin=position_feedback_tolerance(motor) if allow_feedback_tolerance else 0
+    return (max(0,low-margin)<=position<=min(4095,high+margin)
+            and abs(position-motor['neutral'])<=motor.get('initial_settle_tolerance_counts',20))
 
 
 def recover_tongue(bus,motor,guard,events,speed=1000):
@@ -152,8 +158,9 @@ def recover_tongue(bus,motor,guard,events,speed=1000):
         raise RuntimeError('ID29 startup hardware mismatch')
     if (s['configured_min'],s['configured_max'])!=(motor['device_min'],motor['device_max']):
         raise RuntimeError('ID29 device limits changed')
-    envelope={**motor,'feedback_min':min(s['position_raw'],motor['device_min']),
-              'feedback_max':max(s['position_raw'],motor['device_max'])}
+    margin=position_feedback_tolerance(motor)
+    envelope={**motor,'feedback_min':max(0,min(s['position_raw'],motor['device_min']-margin)),
+              'feedback_max':min(4095,max(s['position_raw'],motor['device_max']+margin))}
     warnings=WarningRecorder(events)
     def checked(state):
         fresh,alerts=verify_sample(bus.feedback,29,state,lambda sample:check_feedback(29,sample,envelope),
@@ -161,7 +168,7 @@ def recover_tongue(bus,motor,guard,events,speed=1000):
         warnings.observe(29,fresh,alerts)
         return fresh
     checked(feedback(s))
-    if s['torque_enable']==1 and tongue_at_startup_goal(s['position_raw'],motor):return
+    if s['torque_enable']==1 and tongue_at_startup_goal(s['position_raw'],motor,allow_feedback_tolerance=False):return
     guard();bus.goals({29:2047},{29:speed})
     if bus.read(29,40,1)==b'\x00':
         events.append(dict(kind='enable',**write_ram_verified(bus,29,40,1)))
@@ -172,11 +179,17 @@ def recover_tongue(bus,motor,guard,events,speed=1000):
         healthy=healthy+1 if ready else 0
         if healthy>=2:
             check_feedback(29,f,motor)
+            if not motor['device_min']<=f['position']<=motor['device_max']:
+                margin=position_feedback_tolerance(motor)
+                events.append(dict(kind='tongue_feedback_tolerance',target=2047,position=f['position'],
+                    feedback_tolerance_counts=margin,device_limits=[motor['device_min'],motor['device_max']]))
+                print(f'ID29 回中确认：目标2047，反馈{f["position"]}；已核验{margin}计数反馈容差',flush=True)
             return
         time.sleep(.1)
     raise RuntimeError(f'ID29 did not reach its authorized startup corridor: '
         f'target=2047 position={f["position"]} tolerance={motor["initial_settle_tolerance_counts"]} '
         f'device_limits=[{motor["device_min"]},{motor["device_max"]}] '
+        f'feedback_tolerance={position_feedback_tolerance(motor)} '
         f'load={f["load_raw"]&1023} temperature={f["temperature_c"]} status={f["status_register"]}')
 
 
@@ -201,7 +214,7 @@ def prepare_recovery_clearance(bus,plan,snapshots,motors,guard,report,home_speed
     if plan is None:return
     c,axis,motor=plan;states={s['id']:s for s in snapshots}
     recovering=states[c['recovering_id']];m=motors[c['recovering_id']]
-    if tongue_at_startup_goal(recovering['position_raw'],m):
+    if tongue_at_startup_goal(recovering['position_raw'],m,allow_feedback_tolerance=False):
         report.update(required=False)
         return
     report.update(required=True,reason='Off-center recovery axis requires the configured mechanical clearance')
