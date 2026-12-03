@@ -392,7 +392,7 @@ def main(argv=None,vision_readiness=None):
     parser.add_argument('--robot',type=Path,help='Developer robot definition; resolves canonical hardware and work assets')
     parser.add_argument('--work',default='wz2')
     parser.add_argument('--mode',choices=('face','eyes','eyes-neck'),default='eyes-neck')
-    parser.add_argument('--camera',choices=('left','right'),default='right')
+    parser.add_argument('--camera',choices=('left','right'),help='Default from the selected robot')
     parser.add_argument('--camera-device',help='Explicit video capture node, required for an unconfigured camera')
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--repeat',type=int,default=3)

@@ -24,6 +24,8 @@ class Robot:
         if (defaults.get('mouth_command_mode','limited') not in ('limited','lips-direct')
                 or defaults.get('direct_mouth_scope','round-lip-jaw') not in ('round-lip-jaw','round-lip-jaw-forward','all')):
             raise ValueError('Invalid robot mouth delivery configuration')
+        if defaults.get('camera','right') not in ('left','right'):
+            raise ValueError('Invalid robot default camera')
         self.directory = self.path.parent
         self.calibration = self.resolve('calibration')
         self.calibration_sha256 = hashlib.sha256(self.calibration.read_bytes()).hexdigest()
@@ -140,8 +142,9 @@ class Robot:
             p['diagnostic_command_ids']=[sid for sid in w['motor_ids'] if sid not in self.excluded_actuator_ids]
         return p
 
-    def tracking(self, camera='right', device=None, *, reception=False):
+    def tracking(self, camera=None, device=None, *, reception=False):
         c = read_json(self.resolve('tracking'))
+        if camera is None:camera=self.definition.get('defaults',{}).get('camera','right')
         if 'parallel_neck' in self.definition:c['parallel_neck']=read_json(self.resolve('parallel_neck'))
         if reception and 'parallel_neck_enabled' in self.definition.get('reception',{}):
             enabled=self.definition['reception']['parallel_neck_enabled']

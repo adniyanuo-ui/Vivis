@@ -22,7 +22,7 @@
   },
   "control": {
     "camera_mount": "eye",
-    "camera_eye": "right",
+    "camera_eye": "left",
     "mount_confirmed": true,
     "calibration_confirmed": true,
     "direction_confirmation_source": "User confirmed original Mojia and Mojia2 identical topology and eye-mounted camera; integrated tracking awaiting acceptance",
@@ -64,7 +64,7 @@
         "positive_shape": "EyeLookDownRight"
       }
     ],
-    "mount_confirmation_source": "2026-10-24 user switched back to the right-eye camera; moving camera reference is right yaw ID23",
+    "mount_confirmation_source": "2026-12-03 user selects left-eye camera; moving camera references are left yaw ID8 and pitch ID7; physical acceptance pending",
     "vertical_enabled": true,
     "vertical_direction_confirmed": true,
     "validated_source": "2026-10-23 user accepted horizontal and vertical eye parameters; freeze these values during neck tuning",

@@ -28,6 +28,33 @@ def tool(name):
 
 
 class MultiBodyReceptionTests(unittest.TestCase):
+    def test_mojia2_default_camera_is_left_for_every_implicit_caller(self):
+        from vivis.vision.pursuit import camera_axes
+        from vivis.motion.ownership import MojiaPlaybackGaze
+        robot=Robot(robot_path('mojia2'))
+        tracking=robot.tracking(reception=True)
+        self.assertEqual(tracking['control']['camera_eye'],'left')
+        self.assertEqual(tuple(a['id'] for a in camera_axes(tracking)),(8,7))
+        self.assertEqual(tracking['camera']['device'],robot.definition['cameras']['left']['device'])
+        profile,ids,_,_,source,_=plan(robot,json.loads((ROOT/'configs/interaction/interaction.json').read_text()),1.)
+        gaze=MojiaPlaybackGaze(source.tracking,profile,ids,SimpleNamespace(poll=lambda now:None))
+        self.assertEqual(gaze.camera_eye_id,8)
+        self.assertEqual(gaze.feedback_priority_ids[0],8)
+        # An explicit commissioning override still selects the requested eye.
+        right=robot.tracking('right',device='/dev/explicit-right')
+        self.assertEqual(tuple(a['id'] for a in camera_axes(right)),(23,22))
+        self.assertEqual(Robot(robot_path('mojia')).tracking()['control']['camera_eye'],'right')
+        self.assertIsNone(Robot(robot_path('xiaoshuai')).tracking()['control']['camera_eye'])
+
+    def test_prerecorded_launcher_inherits_left_camera_but_keeps_explicit_override(self):
+        from vivis.runtime.developer import run_example
+        base=['--robot',str(robot_path('mojia2')),'--work','00012','--check']
+        for extra,side in (([],'left'),(['--camera','right','--camera-device','/dev/explicit-right'],'right')):
+            with patch('vivis.runtime.show.main') as show:
+                run_example('eyes-neck',base+extra)
+            args=show.call_args.args[0]
+            self.assertEqual(args[args.index('--camera')+1],side)
+
     def test_service_wait_and_run_always_resolve_the_same_body(self):
         for body in ROBOTS:
             wait=command('wait',body);run=command('run',body)

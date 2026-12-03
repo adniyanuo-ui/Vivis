@@ -161,7 +161,7 @@ def run_example(mode, argv=None, default_work='wz2', default_repeat=1):
     parser.add_argument('--robot', type=Path, default=ROOT / 'configs/robots/mojia/robot.json')
     parser.add_argument('--work', default=default_work)
     parser.add_argument('--repeat', type=int, default=default_repeat)
-    parser.add_argument('--camera', choices=('left', 'right'), default='right')
+    parser.add_argument('--camera', choices=('left', 'right'), help='Default from the selected robot')
     parser.add_argument('--camera-device')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--check', action='store_true')
@@ -199,6 +199,7 @@ def run_example(mode, argv=None, default_work='wz2', default_repeat=1):
         from vivis.runtime.assets import verify_model
         verify_model()
     defaults = robot.definition['defaults']
+    if args.camera is None:args.camera=defaults.get('camera','right')
     if args.mouth_command_mode is None:args.mouth_command_mode=defaults.get('mouth_command_mode','limited')
     output = args.output or ROOT / 'outputs/developer' / (datetime.now().strftime('%Y%m%d_%H%M%S_%f') + '_' + mode)
     command = ['--robot', str(robot.path), '--work', args.work, '--mode', mode,

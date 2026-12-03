@@ -1,5 +1,13 @@
 # Repository Guidelines
 
+## Mojia2 now defaults to the left-eye camera (2026-12-03, latest)
+
+User asks to switch current Mojia2 camera from right to LEFT and says it is connected/powered. defaults.camera=left is the single default selector; Robot.tracking() and developer/show CLI defaults inherit it, so persistent vision, standby, interaction, expression-follow, ordinary programs and examples agree. Moving encoder references are left yaw8/pitch7. Explicit camera/device overrides remain available; original Mojia right-eye and Xiaoshuai head-fixed settings are unchanged. Right Mojia2 device entry is inactive/null; left retains the previously registered HHWei HHW000 expected node, with physical verification pending. Do not claim a newly enumerated left USB ID: none was available. Image rotation0/mirrorfalse, calibration, gains1.6/2, all motor parameters and media are unchanged.
+
+USB blocker predates this edit: kernel Dec03 17:04:20 says xHCI host controller not responding/HC died and disconnects the entire USB tree; current lsusb lists only2root hubs, camera and both serial nodes absent. P1MainPID0/failed after microphone stall/worker-stop timeout. User reconnect/power did not restore enumeration. No host reboot, driver reset, hardware opening, motion or service restart by this change. Operator must rebootOrin, then verify actual LEFT camera node/preview/orientation (update cameras.left.device only if its real serial differs). Do not attribute this whole-bus failure to choosing an eye or claim a specific Hub/cable root cause.
+
+Offline1595tests completed:1592passed/3optional skips. 14multi-body +56gaze +15developer focused tests pass, including left8/7controller feedback priority and implicit/explicit camera propagation. P1check, assets and3original example checks pass without devices. Evidence outputs/diagnostics/mojia2_left_camera_20261203 includes camera selection (device_present=false), kernelUSB log and validation logs. Saved locally, no push; physical left-view/tracking acceptance remains pending USB recovery.
+
 ## Three-body P1 reception and staged performances (2026-12-03, latest)
 
 User confirms the history is continuous: develop on latest HEAD, no rollback to Nov27/Dec2. Ordinary Mojia2 Baigufuren with lips-direct/round1.6/forward2 has been physically accepted; the removed mouth-coordination experiment stays removed. Scope now includes original Mojia, Mojia2 and Xiaoshuai. User confirms both Mojia cameras are inside an eye and move with it; Xiaoshuai camera is fixed to the forehead/head (the code's `fixed` means head-fixed, not room-fixed). Mojia/Mojia2 use the confirmed original rotary-parallel33/34 geometry; Xiaoshuai retains independent33/34. Never copy Xiaoshuai independent geometry to Mojia2.
