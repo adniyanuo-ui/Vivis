@@ -50,18 +50,18 @@
   "commissioning_stage": "Ordinary face accepted; reception and face/eye/parallel-neck integration pending onsite acceptance",
   "identity": {
     "display_name": "小帅",
-    "gender": "male",
+    "gender": "female",
     "age_years": 20,
     "home_city": "北京",
     "persona": [
-      "城市男青年",
+      "城市女青年",
       "活泼",
       "开朗",
       "阳光",
       "幽默风趣"
     ]
   },
-  "knowledge": "../../knowledge/xiaoshuai.json",
+  "knowledge": "../../knowledge/mojia2.json",
   "parallel_neck": "../mojia/parallel_neck.json",
   "speech_articulation": {
     "round_lip_gain": 1.6,
@@ -70,5 +70,10 @@
   "reception": {
     "parallel_neck_enabled": true,
     "use_canonical_home_speed": true
+  },
+  "realtime_voice": {
+    "voice": "longanlingxin_v3.1",
+    "dialect_voice": "longanlingxin_v3.1",
+    "fixed_replies": "assets/speech/fixed_replies_mojia2"
   }
 }

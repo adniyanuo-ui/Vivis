@@ -34,6 +34,8 @@ def voice_configuration(speech,robot):
         aec_backend='aec3',aec_profile=options.get('profile','voice-preserve'),managed=True,
         include_people=options.get('control_backend')!='qwen_realtime')
     config,_,speaker,url,session=configuration(args)
+    body=json.loads(Path(robot).read_text())
+    config['fixed_replies']=body.get('realtime_voice',{}).get('fixed_replies',options.get('fixed_replies'))
     catalog=json.loads(Path(speech.get('programs',ROOT/'configs/interaction/programs.json')).read_text())
     titles='、'.join(p['title'] for p in catalog['programs'])
     abilities='、'.join(catalog.get('capabilities',['唱歌','演剧本','学表情']))

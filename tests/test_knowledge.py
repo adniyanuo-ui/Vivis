@@ -149,10 +149,14 @@ class KnowledgeTests(unittest.TestCase):
         self.assertEqual(session['voice'],c['voice']);self.assertEqual(session['speech_rate'],c['speech_rate'])
         self.assertEqual({t['name'] for t in session['tools']},{'robot_program','program_followup','defer_reception','get_robot_status','search_person_memory','set_expression','set_speech_dialect','search_robot_memory','courier_pickup'})
         common=Knowledge(ROOT/'configs/robots/xiaoshuai/robot.json')
-        for body in ('mojia','mojia2'):
-            k=Knowledge(ROOT/f'configs/robots/{body}/robot.json')
-            self.assertEqual(k.config,common.config)
-            self.assertEqual(k.base_instructions(include_people=False),common.base_instructions(include_people=False))
+        k=Knowledge(ROOT/'configs/robots/mojia/robot.json')
+        self.assertEqual(k.config,common.config)
+        self.assertEqual(k.base_instructions(include_people=False),common.base_instructions(include_people=False))
+        female=Knowledge(ROOT/'configs/robots/mojia2/robot.json')
+        self.assertEqual(female.business,common.business)
+        self.assertEqual(female.config['people_directory'],common.config['people_directory'])
+        self.assertIn('北京女生',female.persona)
+        self.assertNotIn('地道的北京大男孩',female.persona)
 
     def test_text_chat_also_uses_same_knowledge(self):
         from vivis.interaction.conversation import ConversationRouter

@@ -114,7 +114,8 @@ class MultiBodyReceptionTests(unittest.TestCase):
                     work=robot.work(program['work'])
                     self.assertEqual(work['calibration_sha256'],robot.calibration_sha256)
             self.assertEqual(robot.definition['identity']['display_name'],'小帅')
-            self.assertEqual(robot.definition['knowledge'],'../../knowledge/xiaoshuai.json')
+            expected='mojia2' if body=='mojia2' else 'xiaoshuai'
+            self.assertEqual(robot.definition['knowledge'],'../../knowledge/'+expected+'.json')
 
     def test_reception_plans_use_own_topology_and_only_owned_home_axes(self):
         settings=json.loads((ROOT/'configs/interaction/interaction.json').read_text())

@@ -179,7 +179,7 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
         self.explicit_wake_pending=None;self.explicit_wake_seen=deque(maxlen=128)
         self.farewell=None;self.farewell_task=None;self.controller_reply_id=None
         from vivis.speech.fixed_replies import FixedReplyCache
-        directory=self.speech['managed_voice'].get('fixed_replies')
+        directory=self.config.get('fixed_replies')
         self.fixed_replies=FixedReplyCache(ROOT/directory) if directory else None
         self.cloud_audio_enabled=False
         self.identity_reset_pending=False;self.finish_responses=set();self.speech_responses=deque(maxlen=128)
@@ -196,7 +196,7 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
         from vivis.speech.conversation_animation import ConversationAnimation
         self.conversation_animation=ConversationAnimation(self.folder/'conversation_expression.json',
             conversation_configuration(),self.expression.c)
-        self.dialect=SpeechDialect()
+        self.dialect=SpeechDialect(dialect_voice=robot_definition.get('realtime_voice',{}).get('dialect_voice'))
         self.active_voice=self.session['voice'];self.pending_voice_switch=None
         self.service_recovery=ServiceRecovery(self.config['service_recovery'])
         self.awaiting_recovery_user=False

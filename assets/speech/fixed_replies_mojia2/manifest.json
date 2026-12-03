@@ -1,0 +1,207 @@
+{
+  "schema_version": "vivis-fixed-replies-1.0",
+  "generation": {
+    "model": "qwen-audio-3.1-realtime-plus",
+    "voice": "longanlingxin_v3.1",
+    "speech_rate": 1.0,
+    "enable_speech_emotion": true,
+    "reader_version": "trusted-reading-v1",
+    "animation_version": "speech-mouth-live-v1"
+  },
+  "order": [
+    "EyeBlinkLeft",
+    "EyeLookDownLeft",
+    "EyeLookInLeft",
+    "EyeLookOutLeft",
+    "EyeLookUpLeft",
+    "EyeSquintLeft",
+    "EyeWideLeft",
+    "EyeBlinkRight",
+    "EyeLookDownRight",
+    "EyeLookInRight",
+    "EyeLookOutRight",
+    "EyeLookUpRight",
+    "EyeSquintRight",
+    "EyeWideRight",
+    "JawForward",
+    "JawRight",
+    "JawLeft",
+    "JawOpen",
+    "MouthClose",
+    "MouthFunnel",
+    "MouthPucker",
+    "MouthRight",
+    "MouthLeft",
+    "MouthSmileLeft",
+    "MouthSmileRight",
+    "MouthFrownLeft",
+    "MouthFrownRight",
+    "MouthDimpleLeft",
+    "MouthDimpleRight",
+    "MouthStretchLeft",
+    "MouthStretchRight",
+    "MouthRollLower",
+    "MouthRollUpper",
+    "MouthShrugLower",
+    "MouthShrugUpper",
+    "MouthPressLeft",
+    "MouthPressRight",
+    "MouthLowerDownLeft",
+    "MouthLowerDownRight",
+    "MouthUpperUpLeft",
+    "MouthUpperUpRight",
+    "BrowDownLeft",
+    "BrowDownRight",
+    "BrowInnerUp",
+    "BrowOuterUpLeft",
+    "BrowOuterUpRight",
+    "CheekPuff",
+    "CheekSquintLeft",
+    "CheekSquintRight",
+    "NoseSneerLeft",
+    "NoseSneerRight",
+    "TongueOut"
+  ],
+  "replies": {
+    "song_preparation": {
+      "text": "好的，歌曲准备中。",
+      "audio": "song_preparation-bfa892fbac90.wav",
+      "audio_sha256": "bfa892fbac90865a4cd8145d5423d1a5dbb4d2d0692624fa0606e03a9fd3d957",
+      "animation": "song_preparation-b12678ff2e6f.npz",
+      "animation_sha256": "b12678ff2e6f44cdd3411116d5295f7e197964826ffd2585cbfa2c25b4251193",
+      "frames": 106,
+      "duration_s": 1.76
+    },
+    "script_preparation": {
+      "text": "好的，剧本准备中。",
+      "audio": "script_preparation-67bb8ffd813b.wav",
+      "audio_sha256": "67bb8ffd813b8b5c35467fbccf845be37baf13cfb1cdc04ffca480f53427348e",
+      "animation": "script_preparation-196b370653d5.npz",
+      "animation_sha256": "196b370653d5d022167c68353fb042897fd8d15a4335934cbf1c518d2da78966",
+      "frames": 96,
+      "duration_s": 1.6
+    },
+    "expression_preparation": {
+      "text": "好的，表情跟随准备中。",
+      "audio": "expression_preparation-1b9fd615340d.wav",
+      "audio_sha256": "1b9fd615340d61b08eaf3646daa8c4b586a2bcbbd68884d4b1b3e44e7c259c79",
+      "animation": "expression_preparation-054f0a752c28.npz",
+      "animation_sha256": "054f0a752c28862596e078bcc713e2fb638b4aedf672e84b22b40bbfb4b5071a",
+      "frames": 159,
+      "duration_s": 2.64
+    },
+    "program_preparation": {
+      "text": "好的，节目准备中。",
+      "audio": "program_preparation-7701deef4e6e.wav",
+      "audio_sha256": "7701deef4e6e38751c8dd29507baa209f3fb39bc34a316f62864f7e0e5308110",
+      "animation": "program_preparation-d5713279b309.npz",
+      "animation_sha256": "d5713279b309cf8e81a9ec1ce63f3bdb719cd7a6fa61b088fdc388abc3687e63",
+      "frames": 92,
+      "duration_s": 1.52
+    },
+    "stop": {
+      "text": "好的，先停下。",
+      "audio": "stop-46a2b9fdd8f1.wav",
+      "audio_sha256": "46a2b9fdd8f1b1efcbba8228af13be2ccdaad614aa63fa74bd0d1f4b43ebf6e7",
+      "animation": "stop-49f527b5d036.npz",
+      "animation_sha256": "49f527b5d036a790d5b08aa51dc4f4ee4645c59aa1c074dcbf6d78e1ee39714f",
+      "frames": 68,
+      "duration_s": 1.12
+    },
+    "program_interrupt": {
+      "text": "稍等，我先停一下。",
+      "audio": "program_interrupt-84c944c9ee7c.wav",
+      "audio_sha256": "84c944c9ee7c913c8075ae144c3211bbe26e3959f7911fb48ac443025a27aec6",
+      "animation": "program_interrupt-6cdd94d0e44d.npz",
+      "animation_sha256": "6cdd94d0e44d6c8818667aa7bd513cef769fea1397252f1a049445d975ce2f33",
+      "frames": 106,
+      "duration_s": 1.76
+    },
+    "program_interrupt_wait": {
+      "text": "稍等。",
+      "audio": "program_interrupt_wait-a4d9e94bfb98.wav",
+      "audio_sha256": "a4d9e94bfb98e4831ad28f2aa7fca87c165a7926f13ddd9f6ea55291ce6a4138",
+      "animation": "program_interrupt_wait-5d12f1844208.npz",
+      "animation_sha256": "5d12f18442085bc5571d86114cf00ee402daa60b3d1b88c8f9bbc15885bd4e17",
+      "frames": 48,
+      "duration_s": 0.8
+    },
+    "program_interrupt_moment": {
+      "text": "稍候。",
+      "audio": "program_interrupt_moment-b93014d1c63a.wav",
+      "audio_sha256": "b93014d1c63ab5f9c36a34f2ec1d5a2c1c5bf6a0dc953b28305c33d0230f1907",
+      "animation": "program_interrupt_moment-b475aaf03355.npz",
+      "animation_sha256": "b475aaf033557bbe709e26a7a64f5684640e6c4c16b1bd45f5141baa8190805e",
+      "frames": 63,
+      "duration_s": 1.04
+    },
+    "program_interrupt_short": {
+      "text": "稍等下。",
+      "audio": "program_interrupt_short-21029d1b1d5b.wav",
+      "audio_sha256": "21029d1b1d5bb11df510e2498ef4391539b02d6ad38a2a56beb4380b017ce6f5",
+      "animation": "program_interrupt_short-71242ecbfa3a.npz",
+      "animation_sha256": "71242ecbfa3ab80d80530b41a2371eee24e491dc61587d950ac0686609d71a76",
+      "frames": 58,
+      "duration_s": 0.96
+    },
+    "standby": {
+      "text": "好，您忙，我这就休息。需要时再叫我。",
+      "audio": "standby-3d2154977405.wav",
+      "audio_sha256": "3d215497740589eec072103e590436b54633bf003102a08b7c4a23474779dae3",
+      "animation": "standby-9ec543675e4d.npz",
+      "animation_sha256": "9ec543675e4db1028d5b79fdf767f19d6ed36a438914f7a061247c872014606b",
+      "frames": 221,
+      "duration_s": 3.68
+    },
+    "standby_fault": {
+      "text": "机器头待机出现故障，暂时不能运动，请检查设备。系统会定期复查。",
+      "audio": "standby_fault-2141e9d170df.wav",
+      "audio_sha256": "2141e9d170df59df987b0d1e5a24d66da43ffce0d1e233a89479e3018ac19a51",
+      "animation": "standby_fault-f92cf1129a89.npz",
+      "animation_sha256": "f92cf1129a8981af9bd66de75e5b478708cfeb0ec4fc4861453317604a9c9513",
+      "frames": 389,
+      "duration_s": 6.48
+    },
+    "public_welcome": {
+      "text": "您好！您想聊聊天，还是看看我会做什么？",
+      "audio": "public_welcome-30dcbdd043d2.wav",
+      "audio_sha256": "30dcbdd043d2298cd1b7a74c474f0cc9e9922c03992a24bb141c76a49dbb9cd8",
+      "animation": "public_welcome-19d27d733dd4.npz",
+      "animation_sha256": "19d27d733dd47a7badd2897718886795d6049ad354e372bf17e21f720c36d00a",
+      "frames": 212,
+      "duration_s": 3.52
+    },
+    "idle_first": {
+      "text": "您想聊聊天，还是看看我会做什么？",
+      "audio": "idle_first-273cac8192da.wav",
+      "audio_sha256": "273cac8192dae9a375dcfd90b8f58cb9a4c0c07f3477c1aa8cd47f247d316bcc",
+      "animation": "idle_first-473903952f03.npz",
+      "animation_sha256": "473903952f0383b5ef9d91aa6e2f7a4ab83c15c64b9a253401776893d6fb0847",
+      "frames": 188,
+      "duration_s": 3.12
+    },
+    "idle_second": {
+      "text": "需要我帮您介绍一下吗？",
+      "audio": "idle_second-6fc3f1a0cd3a.wav",
+      "audio_sha256": "6fc3f1a0cd3adccbf323bcd58c2fdf8e7c8a8a1e1ad8f5c1e56067f1164ec72a",
+      "animation": "idle_second-79a30f8ad996.npz",
+      "animation_sha256": "79a30f8ad996feab05a0bbe89be53e03bc65be92478d2fd80a6d8296f62daace",
+      "frames": 106,
+      "duration_s": 1.76
+    },
+    "idle_third": {
+      "text": "想听听我有哪些节目吗？",
+      "audio": "idle_third-6a2cf47b24b7.wav",
+      "audio_sha256": "6a2cf47b24b7087624bfe2835b3b954d328c30e8c74311f983de28a1b9008e18",
+      "animation": "idle_third-3908808083c2.npz",
+      "animation_sha256": "3908808083c2a8ab0fb84a305ec3bae9a53df71206d9327a65581f3cf8396f61",
+      "frames": 111,
+      "duration_s": 1.84
+    }
+  },
+  "animation_source": {
+    "binary_sha256": "77f8c73cc7bdb2173e75b1ab5b3749527567a63e2936618f446e50ea2a0867fd",
+    "model_config_sha256": "1c09d1a8fb606fa765caeb9c60cb75c72081a34c7562f5ded5afbf3579864994"
+  },
+  "note": "Original verified Qwen PCM; canonical52 from the existing SpeechMouth live resampler/A2F. No actuator positions or personal context."
+}

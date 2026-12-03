@@ -22,6 +22,7 @@ def context(config,robot_path):
     speech=json.loads((ROOT/settings['speech']).read_text())
     speech['managed_voice']=settings['realtime_voice'];speech['programs']=str(ROOT/settings['programs'])
     voice,_,url,session=voice_configuration(speech,robot_path)
+    settings['realtime_voice']['fixed_replies']=voice['fixed_replies']
     session=dict(session,model=voice['model'])
     robot=Robot(robot_path)
     with robot.resolve('channels').open(encoding='utf-8-sig',newline='') as f:order=next(csv.reader(f))[2:54]

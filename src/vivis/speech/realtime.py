@@ -29,6 +29,12 @@ def configuration(args):
     policy()  # Validate live deadlines during offline configuration checks too.
     config=json.loads(args.config.read_text())
     if config.get('schema_version')!='vivis-realtime-voice-test-1.0':raise ValueError('Unsupported voice test config')
+    robot_path=args.robot or ROOT/config['robot'];robot=json.loads(robot_path.read_text())
+    body_voice=robot.get('realtime_voice',{}).get('voice')
+    if body_voice is not None:
+        if not isinstance(body_voice,str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,128}',body_voice):
+            raise ValueError('Invalid per-body realtime voice')
+        config['voice']=body_voice
     config['frontend']=select_frontend(config.get('frontend',{'backend':'speex'}),
         getattr(args,'aec_backend',None),getattr(args,'aec_profile',None))
     for name in ('voice','model','seconds','output_gain'):
@@ -56,7 +62,6 @@ def configuration(args):
             or host not in ('dashscope.aliyuncs.com','dashscope-intl.aliyuncs.com') and not host.endswith('.maas.aliyuncs.com')):
         raise ValueError('Use the official regional Qwen WSS endpoint')
     url=urlunsplit((parts.scheme,parts.netloc,parts.path,urlencode(dict(model=config['model'])),''))
-    robot_path=args.robot or ROOT/config['robot'];robot=json.loads(robot_path.read_text())
     identity=robot.get('identity',dict(display_name=robot['name']))
     hardware=json.loads((robot_path.parent/robot['hardware']).read_text())
     speaker=args.speaker or (os.environ.get('VIVIS_P1_AUDIO_DEVICE') if getattr(args,'managed',False) else None) or hardware['runtime']['audio_device']

@@ -2,7 +2,7 @@
 
 ## 0. 三种本体共用前台交互（2026-12-03）
 
-在最新`feat/multimodal-p1`代码上适配，不回退11月27日或12月2日的提交。接待人物仍是“小帅”，本体型号决定标定、限位、舵机拓扑和相机配置。已验收的唤醒／停止、对话衔接、表情与语气、记忆、图声采样与身份融合、声源插话和熟人引介继续共用实现。
+在最新`feat/multimodal-p1`代码上适配，不回退11月27日或12月2日的提交。称呼和唤醒词仍是“小帅”，本体型号决定人设、音色、标定、限位、舵机拓扑和相机配置；墨甲2号为女性，原墨甲与小帅保留原男性人设。已验收的唤醒／停止、对话衔接、表情与语气、记忆、图声采样与身份融合、声源插话和熟人引介继续共用实现。
 
 | 选择 | 机械和相机 | 普通节目 | Live／视频演唱模仿 |
 | --- | --- | --- | --- |
@@ -25,6 +25,10 @@ journalctl -u vivis-p1.service --since '10 minutes ago' -f
 `systemctl restart`本身不能附加`--mojia2`等应用参数。选择保存在`/etc/vivis/p1.env`，之后直接执行`sudo systemctl restart vivis-p1.service`或重启Orin，都会沿用该选择。服务启动先等待所选本体的串口、相机、输入与输出音频设备，再按原规则自检、回中；日志先显示本体名和标定摘要。选错本体应停止服务并重新选择，不要靠修改限位继续运行。
 
 本体切换不更换Orin的USB音箱和DOV阵列麦。前台服务的音箱统一由`configs/interaction/p1.json`的`peripherals.speaker`指定，目前为`USB2.0 Device`；输入设备与+9dB仍取原语音配置。原墨甲独立示例的旧音箱与音量配置不修改，前台服务也不会把旧音箱的三倍音量设置套到当前音箱上。
+
+墨甲2号实时对话仍用`qwen-audio-3.1-realtime-plus`，音色由该本体`robot.json`的`realtime_voice.voice`指定为龙安灵心_v3.1（`longanlingxin_v3.1`）。[官方Realtime音色说明](https://help.aliyun.com/zh/model-studio/qwen-audio-realtime-user-guides)确认3.1 Realtime支持3.1 TTS Plus／Flash列表中的全部音色；[音色列表](https://help.aliyun.com/zh/model-studio/qwen-audio-tts-voice-list#qwen-audio-3-1-tts-plus)列出该女声音色。`qwen-audio-3.1-tts-plus`是语音合成模型，当前没有用它替换实时对话和工具调用链路。
+
+女性人设来自`configs/knowledge/mojia2.json`和`docs/knowledge/characters/mojia2.md`；企业知识、熟人目录及原有记忆仍共用。普通话与方言都保持该女声，方言是否地道仍按原规则现场试听。15条固定短句已单独合成并配套A2F口型，目录为`assets/speech/fixed_replies_mojia2`；缓存按模型、音色、语速等核验，不能混用旧男声。其他本体继续使用原人设、音色与缓存；预录歌曲和剧本保留原音轨。修改后重启服务生效。
 
 墨甲2号的相机默认侧由`robot.json`的`defaults.camera=left`统一指定，待机、交互、表情跟随、普通节目和独立示例都会继承；显式`--camera`仍可覆盖。切换后需重启整个P1服务，让常驻相机和各节目使用相同参考眼。当前左眼预期设备名沿用HHWei／HHW000，右眼入口停用；若更换后的左眼设备序列号不同，先核对`/dev/v4l/by-id/`再更新`cameras.left.device`，不把另一个相机误作左眼。左右方向、画面朝向和实际跟随仍需现场确认。
 
