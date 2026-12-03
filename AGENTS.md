@@ -1,5 +1,11 @@
 # Repository Guidelines
 
+## 节目期口部联动已按用户要求移除（2026-12-03，最新）
+
+用户反馈开启后观感不好、播放几秒发生故障，明确要求删除以简化复杂度。本次在实际播放项目Vivis-delivery移除`--mouth-coordination`的on/off入口、专用配置、控制器、对照脚本、预开颌／反馈放行／曲终机械等待及相应专用测试。旧参数均在打开设备之前报不认识参数；后续命令直接删掉该参数。下文关于开启实验、200毫秒四轴门槛及继续ON验收的记录均属历史，不再执行或恢复。
+
+保留原启动31→1900、29收舌及回中、普通限速／lips-direct发送、圆唇／前突增益和既有停止保持策略。标定、音频、源权重、节目轨迹、硬件限位／速度／PID／扭矩、回中配置和通用反馈调度／100毫秒看门狗未改；删除的是节目期实验逻辑。42份相关文件哈希核对一致，默认／1.6圆唇+2前突的离线检查除删除联动报告字段外与此前OFF完全相同。新增四项离线回归验证旧开关拒绝、普通目标不被额外预开颌改写、没有曲终等待、停止后不自动收回。完整1581项中1578通过、3可选跳过；素材核对和三个原示例检查通过。首轮遇到未改动的照片批量采集管理员修订测试偶发失败，该组17项独立复检及同代码完整重跑通过，照片实现未改。本次未打开真实设备、未操作服务或自动播放，真实整曲稳定性仍需用户现场测试；未推送。证据在`outputs/diagnostics/remove_mouth_coordination_20261203/`。
+
 ## Mojia2 12.3 calibration and staged acceptance (2026-12-03, latest)
 
 Latest14:09onsite coordinationON failed before first song goal (sent_frames0), all four coordination encoders stale; serial diagnostics have no failed/corrupt reads. Default .2s audio latency plus prep/GC consumed feedback validity; prerecorded coordination omitted the live-source DAC-preroll refresh. OFF14:11 was explicitlyCtrl+C during preflight, not a playback failure/success measurement. Fixed playback refreshes real SHORT motion feedback after blocking prep (no repeat EEPROM self-check/home), reads owned4 last, optionally refreshes before first motion if audio start blocked, polls throughout preroll, and logs startup/audio-start duration/first feedback ages. BudgetedFeedback optional per-axis deadlines only TIGHTEN global limits; coordinated4use existing.2s, others original1s. Conservative sample-start clocks drive coordination scheduling; early read-only command holds use those deadlines, and true expired data still stops before further goals. Partial/bad data never refreshes clocks; limits/10/20arrival/3msread budgets/100mswatchdog/gains1.6/2/defaultOFF unchanged. New six virtual integration cases cover slowprep+.24sDAC,zero preroll,blockingAudio.start,slow split fields,missing jaw expiry andcancel; two scheduler boundary tests. Old source reproduced identical stale4error. Final1599tests/3optional skips and134focused pass; assets/three examples/exact command checks pass. Evidence outputs/diagnostics/mojia2_coordination_feedback_20261203. NO real device operations for this repair; user must retest ON entire song/finish separately fromCtrl+C. Existing neck hold/exclusion remains unchanged.

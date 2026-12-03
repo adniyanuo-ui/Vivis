@@ -111,7 +111,7 @@ PYTHONPATH=src .venv/bin/python tools/prepare_song_library.py \
 
 ### 5.3 明天先验证什么
 
-先按[墨甲2号说明4.6](MOJIA2_CALIBRATION.md#46-可开关的节目口部联动实验)完成原曲口部联动开／关对照。新作品先听看浏览器预览，再进行面部试播：
+先按[墨甲2号说明4.3](MOJIA2_CALIBRATION.md#43-第三步整曲试播)完成普通版验收；节目期口部联动实验已移除。新作品先听看浏览器预览，再进行面部试播：
 
 ```bash
 cd /home/james/project/Vivis-delivery
@@ -120,16 +120,14 @@ sudo systemctl stop vivis-p1.service
 # 白骨夫人Live的面部试听：与当前增强设置一致，颈部不参与。
 ./examples/01_face_control/run.sh \
   --robot configs/robots/mojia2/robot.json --work 00012_live --repeat 1 \
-  --mouth-command-mode lips-direct --round-lip-gain 1.6 --jaw-forward-gain 3 \
-  --mouth-coordination off
+  --mouth-command-mode lips-direct --round-lip-gain 1.6 --jaw-forward-gain 3
 
-# 视频模仿面部试播：不额外放大原视频提取系数；这里显式开启口部联动。
+# 视频模仿面部试播：不额外放大原视频提取系数；使用普通发送流程。
 ./examples/01_face_control/run.sh \
-  --robot configs/robots/mojia2/robot.json --work video_495ce81f --repeat 1 \
-  --mouth-coordination on
+  --robot configs/robots/mojia2/robot.json --work video_495ce81f --repeat 1
 ```
 
-上述命令会真正运动和出声，仅适用于2号面部入口；默认自检、口舌恢复、回中和设备保护保留。终端明确提示“本次仅播放面部与音频，2号颈部映射待确认”。视频中的下颌横向通道有小幅动作，开启保守联动后可能比视频更张嘴，需要现场分别评价机械顺序与表情自然度。按`Ctrl+C`沿用停止发送与保持策略。
+上述命令会真正运动和出声，仅适用于2号面部入口；默认自检、口舌恢复、回中和设备保护保留。终端明确提示“本次仅播放面部与音频，2号颈部映射待确认”。视频中的下颌横向通道有小幅动作，按正式标定与普通发送流程播放，需现场评价胶皮效果。按`Ctrl+C`沿用停止发送与保持策略。
 
 ### 5.4 为什么还不能直接播2号颈部
 

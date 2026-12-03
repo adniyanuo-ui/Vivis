@@ -43,11 +43,10 @@ sudo systemctl stop vivis-p1.service
 ./examples/01_face_control/run.sh \
   --robot configs/robots/mojia2/robot.json --work 00012 --repeat 1 \
   --mouth-command-mode lips-direct \
-  --round-lip-gain 1 --jaw-forward-gain 1 \
-  --mouth-coordination off
+  --round-lip-gain 1 --jaw-forward-gain 1
 ```
 
-首条命令应完成`HOME COMPLETE`及准备完成；再运行第二条。重点观察张口、圆嘴、前突及左右嘴角配合。若要与口部联动开启对比，其他参数不变，只把最后的`off`改成`on`。`Ctrl+C`沿用原停止和保持策略。本轮只完成只读状态核验和离线制作，尚未验证新标定的实际胶皮观感。
+首条命令应完成`HOME COMPLETE`及准备完成；再运行第二条。重点观察张口、圆嘴、前突及左右嘴角配合。节目期联动实验已移除，不再进行on/off对比。`Ctrl+C`沿用原停止和保持策略。本轮只完成只读状态核验和离线制作，尚未验证新标定的实际胶皮观感。
 
 用户确认2号颈部32/33/34机构与原版一致。按用户安排，本轮不提前启用它们；普通版验收之后再完成Live和视频演唱模仿的颈部执行映射与现场测试。
 

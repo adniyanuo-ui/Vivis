@@ -265,16 +265,7 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
     for j,sid in enumerate(ids):
         if np.any(trajectory[:,j]<motors[sid]['safe_min']) or np.any(trajectory[:,j]>motors[sid]['safe_max']):
             raise ValueError('Prerecorded targets exceed command limits')
-    coordination=None
-    if profile.get('mouth_coordination',{}).get('enabled'):
-        if (not reviewed_face or not scheduled_feedback or record_only or frame_source is not None
-                or clock_factory is not None or max_seconds is not None):
-            raise ValueError('Mouth coordination currently requires full prerecorded face playback with scheduled feedback')
-        from vivis.runtime.mouth_coordination import MouthCoordination
-        coordination=MouthCoordination(profile,ids,trajectory,fps)
     last_good_feedback={}
-    feedback_sampled_at={}
-    schedule_clocks=feedback_sampled_at if coordination is not None else last_good_feedback
     last_feedback_attempt={}
     speeds={sid:int(motors[sid]['max_speed_counts_s']) for sid in ids if sid in command_ids}
     retain=profile.get('retain_event_limit')
@@ -334,10 +325,6 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
         # alarms remain in the raw state and have independent stop counters.
         received_at=time.monotonic()
         last_good_feedback[sid]=received_at
-        sampled_at=received_at if observed_at is None else observed_at
-        feedback_sampled_at[sid]=sampled_at
-        if coordination is not None:
-            coordination.observe(sid,state['position'],sampled_at)
         if not motors[sid]['safe_min']<=state['position']<=motors[sid]['safe_max']:
             if profile.get('tracking_feedback_range')=='device' and sid in profile.get('gaze_owner_ids',[]):
                 result.setdefault('feedback_outside_command_range_samples',[]).append(dict(
@@ -443,7 +430,6 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
         last=np.clip(np.array(positions,dtype=float),
                      np.array([motors[sid]['safe_min'] for sid in ids]),
                      np.array([motors[sid]['safe_max'] for sid in ids]))
-        if coordination is not None:coordination.validate_start()
         if mojia_gaze:
             trajectory=gaze_override.prepare(trajectory,last,result['preflight_snapshots'],time.monotonic())
         last_sent=None;poll=0
@@ -496,37 +482,16 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
             bus.set_read_policy(3,retry=False)
             priority_ids=tuple(sid for sid in gaze_override.feedback_priority_ids
                                if sid in command_ids) if mojia_gaze else ()
-            if coordination is not None:priority_ids=tuple(coordination.owned)
             feedback_requests=int(8*60/control_hz)
-            axis_ages=({sid:min(feedback_age_limit,coordination.c['feedback_max_age_s']) for sid in coordination.owned}
-                       if coordination is not None else {})
             feedback_scheduler=BudgetedFeedback(bus,ids,priority_ids=priority_ids,max_feedback_age_s=feedback_age_limit,
                 max_requests_per_step=feedback_requests,confirmation_period_s=(
-                    profile['telemetry_policy']['sensor_fault_confirmation_period_s'] if fault_monitor else .02),
-                axis_feedback_max_age_s=axis_ages)
+                    profile['telemetry_policy']['sensor_fault_confirmation_period_s'] if fault_monitor else .02))
             result['runtime_feedback_schedule']=dict(timeout_ms=3,budget_ms=1000/control_hz,
                 budget_mode='remaining_control_period',command_guard_ms=1,max_requests_per_tick=feedback_requests,
                 priority_ids=list(priority_ids),priority_period_s=.08,inline_retry=False,
                 fair_attempt_scheduling=True,urgent_age_s=feedback_scheduler.urgent_age_s,
                 urgent_order='oldest_valid_feedback',failure_backoff_s=feedback_scheduler.failure_backoff_s,
                 continue_other_axes_after_read_error=True)
-            if axis_ages:
-                result['runtime_feedback_schedule']['axis_feedback_max_age_s']={str(sid):age for sid,age in axis_ages.items()}
-        if coordination is not None:
-            # GC and audio setup can consume the old samples' validity window.
-            # Refresh short motion feedback after those blocking preparations;
-            # do not repeat EEPROM self-checks or restart homing. Read the four
-            # coordinated axes last, then keep polling through DAC preroll.
-            def refresh_coordination_feedback(label,selected):
-                result['phase']=label
-                refreshed=result[label]=dict(completed_samples=0)
-                refresh_started=time.monotonic();deadline=refresh_started+10
-                for sid in selected:
-                    startup_feedback_checked(sid,deadline);refreshed['completed_samples']+=1
-                coordination.validate_start();coordination.fresh(time.monotonic())
-                refreshed['duration_s']=time.monotonic()-refresh_started
-            refresh_coordination_feedback('coordination_startup_feedback',
-                [s for s in ids if s not in coordination.owned]+coordination.owned)
         next_command_at=None
         result['phase']='playing'
         if fault_monitor is not None and profile.get('serial_backend')=='feetech_python':
@@ -534,21 +499,8 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
         if fault_monitor is not None:
             print('PLAYBACK SENSOR POLICY: warn on isolated sensor faults; stop on same-axis '
                   f'consecutive samples {fault_monitor.required}; hardware protection preserved',flush=True)
-        if coordination is not None:audio_start_requested=time.monotonic()
         clock.start()
-        if coordination is not None:
-            now=time.monotonic();result['audio_start_duration_s']=now-audio_start_requested
-            # Some output backends block inside start(). No song goals have
-            # been issued yet: acquire real feedback again before activating
-            # motion if that wait consumed its validity. During motion, the
-            # ordinary expiry guard below still stops at the unchanged limit.
-            expired=[sid for sid in ids if now-schedule_clocks[sid]>feedback_scheduler.age_limit(sid)]
-            if expired:
-                refresh_coordination_feedback('coordination_audio_start_feedback',
-                    [s for s in expired if s not in coordination.owned]+coordination.owned)
-            result['phase']='playing'
         last_control_tick=None;previous_index=-1;skipped=0;started=time.monotonic()
-        finish_started=None
         result['control_watchdog_clock']='cycle_start'
         while True:
             if should_stop():raise RuntimeError('Operator stop')
@@ -556,31 +508,22 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
             t=clock.time()
             if t is None or t<0:
                 if t is None and time.monotonic()-started>2:raise RuntimeError('Audio clock did not start')
-                if (frame_source is not None or coordination is not None) and feedback_scheduler is not None:
+                if frame_source is not None and feedback_scheduler is not None:
                     # The DAC's existing pre-roll is idle bus time. Refresh
                     # REAL complete samples here so startup work and the audio
                     # buffer do not consume most of the first watchdog window.
                     budget=max(0.,(.01 if t is None else min(.01,-t))-.001)
-                    sample=feedback_scheduler.step(time.monotonic()+budget,schedule_clocks,
+                    sample=feedback_scheduler.step(time.monotonic()+budget,last_good_feedback,
                         scheduled_sample,feedback_error,should_stop,
                         confirmation_ids=fault_monitor.pending_ids() if fault_monitor else ())
                     result['preroll_feedback_reads']=result.get('preroll_feedback_reads',0)+sample['reads']
                     result['preroll_feedback_samples']=result.get('preroll_feedback_samples',0)+sample['completed']
                 stop.wait(.001 if t is None else min(.002,-t));continue
-            if run_duration is not None and t>=run_duration:
-                if coordination is None:break
-                t=run_duration  # Audio ends here; later ticks only withdraw the mechanism.
-                if finish_started is None:finish_started=time.monotonic()
-                if coordination.finished(time.monotonic()):break
-                if time.monotonic()-finish_started>coordination.c['finish_timeout_s']:
-                    raise RuntimeError('Mouth coordination finish timeout; holding last coordinated goals')
+            if run_duration is not None and t>=run_duration:break
             now=time.monotonic()
-            if (frame_source is not None or coordination is not None) and 'first_control_feedback_ages_s' not in result:
+            if frame_source is not None and 'first_control_feedback_ages_s' not in result:
                 result['first_control_feedback_ages_s']={str(sid):now-stamp for sid,stamp in last_good_feedback.items()}
                 if clock_factory is None:result['first_audio_feedback_ages_s']=result['first_control_feedback_ages_s']
-                if coordination is not None:
-                    result['first_coordination_feedback_ages_s']={str(sid):now-coordination.samples[sid][1]
-                                                                for sid in coordination.owned}
             if scheduled_feedback and next_command_at is not None and now<next_command_at:
                 stop.wait(min(.001,next_command_at-now));continue
             index=min(len(trajectory)-1,max(0,int((t+profile['actuator_latency_ms']/1000)*fps)))
@@ -608,22 +551,21 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
                             if feedback_scheduler is not None and sid in feedback_scheduler.last_attempt else None),
                         last_valid_state=result.get('last_feedback_by_id',{}).get(str(sid))) for sid in stale}
                     raise RuntimeError(f'Feedback watchdog: no recent valid feedback for IDs {stale}')
-            if coordination is not None:coordination.fresh(now)
             if feedback_scheduler is not None:
-                critical=feedback_scheduler.command_hold_ids(schedule_clocks,now,1/control_hz)
+                critical=feedback_scheduler.command_hold_ids(last_good_feedback,now,1/control_hz)
                 if critical:
                     # Spend this tick on verified reads instead of another goal
                     # broadcast. No goals/enable/EEPROM writes and no fake clock
                     # refresh; a truly missing axis still hits the original limit.
                     report=dict(started_monotonic=now,critical_ids=critical,command_sent=False,
-                        feedback_ages_s={str(sid):now-schedule_clocks[sid] for sid in critical})
+                        feedback_ages_s={str(sid):now-last_good_feedback[sid] for sid in critical})
                     result['feedback_command_holds']=result.get('feedback_command_holds',0)+1
                     history=result.setdefault('feedback_rescue_events',[]);history.append(report)
                     if len(history)>100:history.pop(0)
                     active_feedback_record=report
                     try:
-                        deadline=min(next_command_at-.001,min(schedule_clocks[sid]+feedback_scheduler.age_limit(sid) for sid in critical))
-                        report['feedback_schedule']=feedback_scheduler.step(deadline,schedule_clocks,
+                        deadline=min(next_command_at-.001,min(last_good_feedback[sid]+feedback_scheduler.age_limit(sid) for sid in critical))
+                        report['feedback_schedule']=feedback_scheduler.step(deadline,last_good_feedback,
                             scheduled_sample,feedback_error,should_stop,
                             confirmation_ids=fault_monitor.pending_ids() if fault_monitor else (),critical_ids=critical)
                     finally:active_feedback_record=None
@@ -653,8 +595,6 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
                                for j,sid in enumerate(ids))):
                     raise ValueError('Live gaze target exceeds command limits')
             gaze_done=time.monotonic() if mojia_gaze else None
-            if coordination is not None:
-                target=coordination.apply(target,index,now,finishing=finish_started is not None)
             last=limit_step(last,target,speed_limits,max(dt,1e-6))
             if direct_ids:
                 nominal=np.asarray(target)[direct_columns]
@@ -671,11 +611,9 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
                     raise ValueError('Live gaze speed exceeds owned-axis speed limits')
                 command_speeds={**speeds,**overrides}
             bus.goals(goals,command_speeds);last_sent=goals
-            if coordination is not None:coordination.sent(goals)
             command_done=time.monotonic() if mojia_gaze else None
             if previous_index>=0:skipped+=max(0,index-previous_index-1)
             events.append({('audio_seconds' if clock_factory is None else 'timeline_seconds'):t,'frame':index,'sent_monotonic':now,'goals':goals})
-            if coordination is not None:events[-1]['mouth_coordination']=dict(coordination.diagnostic)
             sent_count+=1
             if overrides:events[-1]['speed_overrides']=dict(overrides)
             if face_hz!=fps:events[-1]['face_frame']=face_index
@@ -691,7 +629,7 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
                 # A fixed7/14ms cap wasted usable time at lower baud, while
                 # dense goal packets left too little time to recover bad reads.
                 deadline=next_command_at-.001
-                events[-1]['feedback_schedule']=feedback_scheduler.step(deadline,schedule_clocks,
+                events[-1]['feedback_schedule']=feedback_scheduler.step(deadline,last_good_feedback,
                     scheduled_sample,feedback_error,should_stop,
                     confirmation_ids=fault_monitor.pending_ids() if fault_monitor else ())
             for _ in range(0 if feedback_scheduler is not None else polls_per_frame):
@@ -715,8 +653,6 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
                 events[-1]['stage_ms']=dict(gaze=1000*(gaze_done-gaze_started),
                     command=1000*(command_done-gaze_done),feedback=1000*(time.monotonic()-command_done))
         result.update(completed=True,skipped_source_frames=skipped,timeline_seconds_at_stop=t)
-        if coordination is not None:
-            result['mouth_coordination_finish_s']=0. if finish_started is None else time.monotonic()-finish_started
         if clock_factory is None:result['audio_seconds_at_stop']=t
     except Exception as exc:
         result['error']=str(exc)
@@ -754,7 +690,6 @@ def play(profile,ids,trajectory,fps,audio_path,log_path,stop_file,max_seconds=No
         if gc_suspended:gc.enable()
         for sig,handler in previous_handlers.items():signal.signal(sig,handler)
         result['events']=list(events);result['sent_frames']=sent_count
-        if coordination is not None:result['mouth_coordination']=coordination.report()
         if retain is not None:result.update(retain_event_limit=retain,event_log_truncated=sent_count>len(events))
         if mojia_gaze:
             preview_error=gaze_override.finish(result['completed'],result.get('error'))

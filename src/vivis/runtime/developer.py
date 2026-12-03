@@ -169,7 +169,6 @@ def run_example(mode, argv=None, default_work='wz2', default_repeat=1):
     parser.add_argument('--mouth-gain', type=float)
     parser.add_argument('--round-lip-gain',type=float,default=1.,help='Runtime MouthFunnel/MouthPucker channel multiplier')
     parser.add_argument('--jaw-forward-gain',type=float,default=1.,help='Runtime JawForward channel multiplier')
-    parser.add_argument('--mouth-coordination',choices=('on','off'),help='Optional prerecorded mouth coordination; robot default is off')
     parser.add_argument('--mouth-speed',type=int,help='Task RAM speed for calibrated mouth axes; default saved hardware speed')
     parser.add_argument('--mouth-command-mode',choices=('limited','lips-direct'),
                         help='Default from robot; direct mouth group is configured per robot')
@@ -226,7 +225,6 @@ def run_example(mode, argv=None, default_work='wz2', default_repeat=1):
     if args.upstream_trajectory is not None:
         command += ['--upstream-trajectory',args.upstream_trajectory]
     if args.parallel_neck is not None:command+=['--parallel-neck',args.parallel_neck]
-    if args.mouth_coordination is not None:command+=['--mouth-coordination',args.mouth_coordination]
     if args.home_only:
         command += ['--home-only']
     for key in ('session_stop_file','audio_reference_port','board_reference_device','session_id','soft_audio_cancel_ms'):
@@ -278,10 +276,6 @@ def run_example(mode, argv=None, default_work='wz2', default_repeat=1):
             print(f'圆唇通道增益：MouthFunnel/MouthPucker ×{args.round_lip_gain}；按原标定组合换算。',flush=True)
         if args.jaw_forward_gain!=1.:
             print(f'前突通道增益：JawForward ×{args.jaw_forward_gain}；包含标定中关联的下颌动作，原素材及限位保持。',flush=True)
-        from vivis.runtime.mouth_coordination import configure as configure_mouth
-        mouth_profile=robot.motion_profile();configure_mouth(robot,mouth_profile,args.mouth_coordination)
-        print('节目口部联动：'+('开启（预开颌、反馈放行、先收回再闭合）' if mouth_profile['mouth_coordination']['enabled'] else
-                              '关闭；原启动开颌收舌保护仍保留。'),flush=True)
         if args.mouth_command_mode=='lips-direct' and not args.home_only:
             direct=direct_mouth_ids(robot.motion_profile())
             print(f'口型对照：歌曲阶段直接发送{len(direct)}个口型轴的映射目标；启动避让、回中和硬件限速保留。',flush=True)

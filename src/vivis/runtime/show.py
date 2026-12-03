@@ -398,7 +398,6 @@ def main(argv=None,vision_readiness=None):
     parser.add_argument('--mouth-gain',type=float,default=1.,help='Mouth displacement multiplier, clipped to existing command limits')
     parser.add_argument('--round-lip-gain',type=float,default=1.,help='Runtime MouthFunnel/MouthPucker channel multiplier')
     parser.add_argument('--jaw-forward-gain',type=float,default=1.,help='Runtime JawForward channel multiplier')
-    parser.add_argument('--mouth-coordination',choices=('on','off'),help='Opt-in prerecorded face mouth coordination')
     parser.add_argument('--mouth-speed',type=int,help='Task RAM speed preset for calibrated mouth axes')
     parser.add_argument('--mouth-command-mode',choices=('limited','lips-direct'),
                         help='Default from robot; lips-direct uses its calibrated direct group, keeping hardware speed and homing')
@@ -453,11 +452,6 @@ def main(argv=None,vision_readiness=None):
                                                            args.round_lip_gain,args.jaw_forward_gain)
     original['round_lip_gain_report']=channel_gain_report
     profile,ids,trajectory=prepare(config,original,ids,positions,args.authorized_tongue_observation,args.mouth_gain,telemetry_policy,args.mode,args.mouth_command_mode)
-    from vivis.runtime.mouth_coordination import configure as configure_mouth,MouthCoordination
-    configure_mouth(robot,profile,args.mouth_coordination)
-    if profile['mouth_coordination']['enabled']:
-        if args.mode!='face' or args.home_only:parser.error('节目口部联动目前只用于面部歌曲播放；启动收舌保护独立保留')
-        MouthCoordination(profile,ids,trajectory,fps)  # Validate before opening any device.
     if fps!=60:parser.error('The reviewed combined controller requires the 60 FPS source')
     profile['face_update_hz']=min(args.face_fps,args.control_fps)
     profile['control_hz']=args.control_fps
@@ -511,7 +505,6 @@ def main(argv=None,vision_readiness=None):
                              round_lip_gain_report=profile['round_lip_gain_report'],
                              mouth_speed_override=profile.get('mouth_speed_override'),
                              mouth_command_mode=profile['mouth_command_mode'],direct_position_ids=profile['direct_position_ids'],
-                             mouth_coordination=profile['mouth_coordination'],
                              work_neck_status=work.get('neck_status'),neck_score_applied=False,
                              acceleration_control='servo_register_41',
                              upstream_trajectory=trajectory_settings,
@@ -540,7 +533,6 @@ def main(argv=None,vision_readiness=None):
                    upstream_trajectory=trajectory_settings)
     summary['parallel_neck_enabled']=parallel_settings['enabled']
     summary['mouth_command_mode']=profile['mouth_command_mode']
-    summary['mouth_coordination']=profile['mouth_coordination']
     summary['work_neck_status']=work.get('neck_status')
     summary['round_lip_gain_report']=profile['round_lip_gain_report']
     summary['mouth_speed_override']=profile.get('mouth_speed_override')
