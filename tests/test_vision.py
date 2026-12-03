@@ -7,7 +7,7 @@ import numpy as np
 from vivis.paths import ROOT
 from vivis.runtime.robot import Robot
 from vivis.vision.policy import VERSION,TargetReceiver,validate_packet,GazePolicy
-from vivis.vision.detection import select_largest,LatestCamera
+from vivis.vision.detection import select_largest,LatestCamera,orient_frame
 
 def configuration():
     c=Robot().tracking()
@@ -107,6 +107,31 @@ class SelectionTests(unittest.TestCase):
 
 
 class CameraOpenTests(unittest.TestCase):
+    def test_small_mount_roll_is_corrected_before_consumers_with_same_optical_centre(self):
+        import cv2
+        frame=np.zeros((240,320,3),np.uint8)
+        cv2.line(frame,(80,120),(240,120),(255,255,255),3)
+        tilted=orient_frame(frame,24.)
+        config={**Robot(ROOT/'configs/robots/mojia2/robot.json').tracking()['camera'],'device':0}
+        self.assertEqual(config['rotation_deg'],-24)
+        capture=Mock();capture.isOpened.return_value=True;capture.get.return_value=30.
+        with patch('cv2.VideoCapture',return_value=capture),patch('vivis.vision.detection.threading.Thread') as thread:
+            thread.return_value.is_alive.return_value=False
+            camera=LatestCamera(config)
+            def once():camera.stop.set();return True,tilted.copy()
+            capture.read.side_effect=once;camera._capture();corrected=camera.get()[2];camera.close()
+        self.assertEqual(corrected.shape,frame.shape)
+        y,x=np.where(corrected[:,:,0]>100)
+        self.assertLess(abs(np.polyfit(x,y,1)[0]),.005)
+        self.assertLess(abs(y.mean()-120),.5)
+        self.assertLess(abs(x.mean()-160),.5)
+        # Mirror is still applied after the common correction, exactly once.
+        np.testing.assert_array_equal(orient_frame(tilted,-24,True),corrected[:,::-1])
+
+    def test_arbitrary_rotation_rejects_nonfinite_or_invalid_values(self):
+        for angle in (True,None,float('nan'),float('inf'),361):
+            with self.assertRaisesRegex(ValueError,'rotation'):orient_frame(np.zeros((10,10,3),np.uint8),angle)
+
     def test_xiaoshuai_rotates_capture_before_detection_and_preview(self):
         import cv2
         config=Robot(ROOT/'configs/robots/xiaoshuai/robot.json').tracking()

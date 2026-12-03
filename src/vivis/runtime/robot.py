@@ -158,6 +158,8 @@ class Robot:
         if not selected:
             raise ValueError('Camera device is not configured; supply --camera-device')
         c['camera']['device'] = selected
+        # Mount roll belongs to the selected camera, not the other eye/body.
+        if 'rotation_deg' in mount:c['camera']['rotation_deg']=mount['rotation_deg']
         c['control']['camera_eye'] = None if mount.get('mount')=='fixed' else camera
         c['control']['speed_counts_s'] = self.axes[8]['max_speed_counts_s']
         endpoint_source=c['control'].get('endpoint_source','configured')

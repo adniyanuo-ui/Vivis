@@ -4,7 +4,7 @@ from collections import deque
 import json
 import time
 
-from vivis.interaction.sound_attention import Mailbox,SideSpeechGate,NoFaceSpeechGate,configuration,recent,direction_available
+from vivis.interaction.sound_attention import Mailbox,SideSpeechGate,NoFaceSpeechGate,PlaybackDirectionGuard,configuration,recent,direction_available
 from vivis.speech.runtime_policy import bounded_send
 
 
@@ -17,6 +17,7 @@ GATE_REASONS=dict(direction_unavailable='没有可用的方向状态，或声源
     face_available='画面已有人脸，继续原视觉跟随',already_used_direction='本段说话已处理，等待下一句或方向变化',
     direction_held_unattributed='正在保持上次方向，但不能仅凭旧方向把本句判为侧方插话',
     direction_source_changed='声源串口已重连，旧插话方向已清除',
+    robot_playback_direction='最近方位来自音箱播放，等待人声产生新的方位信息',
     search_busy='寻人或语音状态正在交接',
     quiet='声音过小',not_speech='尚未确认连续人声')
 
@@ -39,6 +40,7 @@ class SoundAttentionVoice:
         self.side_tasks=set()
         c=configuration()
         self.sound_config=c
+        self.direction_origin=PlaybackDirectionGuard(c['maximum_reference_rms'])
         definition=json.loads(self.robot_path.read_text())
         supported='eyes-neck' in definition.get('supported_modes',['face','eyes','eyes-neck'])
         self.sound_capabilities=dict(head_yaw_supported=supported,
@@ -87,6 +89,7 @@ class SoundAttentionVoice:
         observer=getattr(self,'direction_observer',None)
         status=observer.status(now) if observer is not None and callable(getattr(observer,'status',None)) else dict(status='disabled')
         result=dict(getattr(self,'sound_capabilities',{}),observer_status=status['status'],
+            last_direction_from_robot_playback=getattr(getattr(self,'direction_origin',None),'last_blocked',False),
             side_attention_runtime_available=getattr(self,'sound_gate',None) is not None,
             side_glance_active=self.sound_frozen() and not self.sound_attention.get('motion_returned'),
             side_dialogue_active=self.sound_frozen(),current_speaker_location_confirmed=False,
@@ -143,6 +146,9 @@ class SoundAttentionVoice:
             self.log.write('sound_attention_started',budget_s=self.sound_config['budget_s'],
                 mount_calibrated=self.sound_config['mount']['calibrated'],checksum_verified=False)
         state=self.cloud_state;now=time.monotonic()
+        raw_direction=self.current_sound_direction(now)
+        origin=getattr(self,'direction_origin',None)
+        clean_direction=origin.filter(raw_direction,metrics,now) if origin is not None else raw_direction
         if (self.context['mode']!='interaction' or not self.context['ready']
                 or not self.health_available or not self.enabled):
             gate.reset(keep_history=True,now=now);self.side_suppressed=False
@@ -153,7 +159,9 @@ class SoundAttentionVoice:
             self.poll_sound_diagnostics(now,metrics)
             return False  # Standby wake and task stop retain their original input path.
         feedback=self.sound_mailbox.latest
-        direction=self.current_sound_direction(now)
+        # An already admitted side dialogue keeps its original ownership and
+        # audio route. Only NEW motion requests reject self-playback bearings.
+        direction=raw_direction if self.sound_frozen() else clean_direction
         if self.sound_search is not None:
             self.sound_active_gate=self.search_gate
             # Observe speech/silence while moving too, so a later new utterance
@@ -169,6 +177,8 @@ class SoundAttentionVoice:
             available=(state is not None and not self.control_pending and self.farewell is None)
             request=self.search_gate.observe(stamp,pcm,metrics,direction,feedback,
                 available=available,now=now)
+            if direction is None and origin is not None and origin.last_blocked:
+                self.search_gate.diagnostic=dict(reason='robot_playback_direction')
             if request:
                 request.update(connection=self.message_connection,revision=self.context['revision'])
                 self.sound_search=request
@@ -199,6 +209,7 @@ class SoundAttentionVoice:
         suppressed,request=gate.observe(stamp,pcm,metrics,direction,
             feedback,available=available,now=now,
             allow_held_followup=self.held_introduction_followup(direction,feedback,now))
+        if direction is None and origin is not None and origin.last_blocked:gate.note('robot_playback_direction')
         self.side_suppressed=suppressed
         self.poll_sound_diagnostics(now,metrics)
         if request:

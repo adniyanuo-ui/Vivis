@@ -28,28 +28,30 @@ def tool(name):
 
 
 class MultiBodyReceptionTests(unittest.TestCase):
-    def test_mojia2_default_camera_is_left_for_every_implicit_caller(self):
+    def test_mojia2_default_camera_is_right_for_every_implicit_caller(self):
         from vivis.vision.pursuit import camera_axes
         from vivis.motion.ownership import MojiaPlaybackGaze
         robot=Robot(robot_path('mojia2'))
         tracking=robot.tracking(reception=True)
-        self.assertEqual(tracking['control']['camera_eye'],'left')
-        self.assertEqual(tuple(a['id'] for a in camera_axes(tracking)),(8,7))
-        self.assertEqual(tracking['camera']['device'],robot.definition['cameras']['left']['device'])
+        self.assertEqual(tracking['control']['camera_eye'],'right')
+        self.assertEqual(tracking['camera']['rotation_deg'],-24)
+        self.assertEqual(tuple(a['id'] for a in camera_axes(tracking)),(23,22))
+        self.assertEqual(tracking['camera']['device'],robot.definition['cameras']['right']['device'])
         profile,ids,_,_,source,_=plan(robot,json.loads((ROOT/'configs/interaction/interaction.json').read_text()),1.)
         gaze=MojiaPlaybackGaze(source.tracking,profile,ids,SimpleNamespace(poll=lambda now:None))
-        self.assertEqual(gaze.camera_eye_id,8)
-        self.assertEqual(gaze.feedback_priority_ids[0],8)
+        self.assertEqual(gaze.camera_eye_id,23)
+        self.assertEqual(gaze.feedback_priority_ids[0],23)
         # An explicit commissioning override still selects the requested eye.
-        right=robot.tracking('right',device='/dev/explicit-right')
-        self.assertEqual(tuple(a['id'] for a in camera_axes(right)),(23,22))
+        left=robot.tracking('left',device='/dev/explicit-left')
+        self.assertEqual(left['camera']['rotation_deg'],0)
+        self.assertEqual(tuple(a['id'] for a in camera_axes(left)),(8,7))
         self.assertEqual(Robot(robot_path('mojia')).tracking()['control']['camera_eye'],'right')
         self.assertIsNone(Robot(robot_path('xiaoshuai')).tracking()['control']['camera_eye'])
 
-    def test_prerecorded_launcher_inherits_left_camera_but_keeps_explicit_override(self):
+    def test_prerecorded_launcher_inherits_right_camera_but_keeps_explicit_override(self):
         from vivis.runtime.developer import run_example
         base=['--robot',str(robot_path('mojia2')),'--work','00012','--check']
-        for extra,side in (([],'left'),(['--camera','right','--camera-device','/dev/explicit-right'],'right')):
+        for extra,side in (([],'right'),(['--camera','left','--camera-device','/dev/explicit-left'],'left')):
             with patch('vivis.runtime.show.main') as show:
                 run_example('eyes-neck',base+extra)
             args=show.call_args.args[0]
@@ -105,6 +107,9 @@ class MultiBodyReceptionTests(unittest.TestCase):
         router=IntentRouter(catalog)
         self.assertEqual(router.parse('播放白骨夫人Live',state='interaction').get('program'),'baigufuren_live')
         self.assertEqual(router.parse('播放视频演唱模仿',state='interaction').get('program'),'video_singing_imitation')
+        self.assertEqual(router.parse('播放视频演唱模仿增强版',state='interaction').get('program'),'video_singing_imitation_enhanced')
+        self.assertEqual(router.parse('视频模仿或者视频模仿增强版',state='interaction').get('name'),'clarify')
+        self.assertEqual(router.parse('不要播放视频模仿增强版',state='interaction')['kind'],'ignore')
         self.assertEqual(router.parse('播放白骨夫人Live或者白骨夫人',state='interaction').get('name'),'clarify')
         self.assertEqual(router.parse('不要播放白骨夫人Live',state='interaction')['kind'],'ignore')
         for body in ROBOTS:
@@ -183,6 +188,38 @@ class MultiBodyReceptionTests(unittest.TestCase):
         with patch.object(robot,'motion_profile',return_value={'motors':[]}):
             with self.assertRaisesRegex(ValueError,'excluded or disabled'):
                 compile_stage_neck(robot,work,work['frames'],60)
+
+    def test_enhanced_video_has_larger_bounded_motion_without_changing_original(self):
+        from vivis.runtime.assets import verify_assets
+        for body in ROBOTS:
+            robot=Robot(robot_path(body));new=robot.work('video_singing_imitation_enhanced');old=robot.work('video_singing_imitation')
+            self.assertEqual(new['audio_sha256'],old['audio_sha256'])
+            a,report=compile_stage_neck(robot,new,new['frames'],60)
+            b,_=compile_stage_neck(robot,old,old['frames'],60)
+            self.assertEqual(report['execution_profile'],'video_amplitude')
+            np.testing.assert_allclose(a[[0,-1]],2047,atol=1e-7)
+            self.assertLessEqual(report['max_acceleration_counts_s2'],400)
+            self.assertLessEqual(report['max_jerk_counts_s3'],4000)
+            for j,sid in enumerate((32,33,34)):
+                # Original Mojia still has a lower commissioned speed; the
+                # enhanced artistic profile must not override that envelope.
+                improvement=3.8 if body=='mojia2' else 2. if body=='xiaoshuai' else 1.
+                self.assertGreater(np.ptp(a[:,j]),improvement*np.ptp(b[:,j]))
+                self.assertGreaterEqual(a[:,j].min(),max(robot.axes[sid]['safe_min'],robot.axes[sid]['device_min']))
+                self.assertLessEqual(a[:,j].max(),min(robot.axes[sid]['safe_max'],robot.axes[sid]['device_max']))
+                self.assertLessEqual(np.max(abs(np.diff(a[:,j])*60)),robot.axes[sid]['max_speed_counts_s'])
+            self.assertFalse(report['physical_motion_validated'])
+            self.assertFalse(report['camera_tracking'])
+            self.assertTrue(verify_assets(robot))
+
+    def test_stage_asset_cannot_invent_an_unregistered_motion_profile(self):
+        robot=Robot(robot_path('mojia2'));work=robot.work('video_singing_imitation_enhanced')
+        score=json.loads(work['neck_score'].read_text());score['execution_profile']='uncapped'
+        import hashlib
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'score.json';path.write_text(json.dumps(score))
+            with self.assertRaisesRegex(ValueError,'Unknown stage execution profile'):
+                compile_stage_neck(robot,{**work,'neck_score':path,'neck_score_sha256':hashlib.sha256(path.read_bytes()).hexdigest()},work['frames'],60)
 
     def test_stage_dry_run_no_gaze_owner_or_held_eye_commands(self):
         from vivis.interaction.prerecorded import main

@@ -73,6 +73,43 @@ def direction_available(packet,now,*,new_event=False):
     return bool(valid and (not new_event or now-updated<=window))
 
 
+class PlaybackDirectionGuard:
+    """Do not reuse an on-change bearing learned during robot playback.
+
+    PCM and serial delivery may straddle one20ms frame. Old human bearings
+    preceding playback remain usable; a contaminated event needs a new event.
+    This filter authorizes no speech/identity and never modifies the observer.
+    """
+    def __init__(self,reference_threshold):
+        self.threshold=reference_threshold;self.intervals=deque(maxlen=16)
+        self.active=False;self.generation=None;self.blocked_tokens=deque(maxlen=64);self.last_token=None
+        self.last_blocked=False
+
+    def filter(self,direction,metrics,now):
+        overlap=metrics.get('reference_rms',0.)>=self.threshold
+        if overlap:
+            if not self.active:self.intervals.append([now-.02,now+.02])
+            else:self.intervals[-1][1]=now+.02
+        self.active=overlap;self.last_blocked=False
+        if not isinstance(direction,dict):return direction
+        generation=direction.get('generation')
+        if generation!=self.generation:
+            self.generation=generation;self.blocked_tokens.clear();self.last_token=None
+        updated=direction.get('updated_monotonic')
+        if type(updated) not in (int,float) or not math.isfinite(updated):return direction
+        sequence=direction.get('sequence')
+        token=(generation,sequence if type(sequence) is int else updated)
+        # A delayed serial publication can carry a timestamp preceding the
+        # first drained PCM frame. A NEW event first seen during reference
+        # playback is also untrusted, independent of that publication skew.
+        if (token not in self.blocked_tokens and ((overlap and token!=self.last_token)
+                or any(start<=updated<=end for start,end in self.intervals))):
+            self.blocked_tokens.append(token)
+        self.last_token=token
+        self.last_blocked=token in self.blocked_tokens
+        return None if self.last_blocked else direction
+
+
 class Mailbox:
     """Latest-only files off control/audio loops; bounded stale data fails closed."""
     def __init__(self,read_path,write_path):

@@ -301,6 +301,20 @@
         "视频演唱",
         "模仿视频唱歌"
       ]
+    },
+    {
+      "id": "video_singing_imitation_enhanced",
+      "title": "视频演唱模仿增强版",
+      "kind": "prerecorded",
+      "work": "video_singing_imitation_enhanced",
+      "category": "song",
+      "realtime_response": false,
+      "stage_neck": true,
+      "aliases": [
+        "视频演唱模仿增强版",
+        "视频模仿增强版",
+        "增强版视频模仿"
+      ]
     }
   ],
   "standby_phrases": [

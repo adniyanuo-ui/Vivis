@@ -10,6 +10,28 @@ import numpy as np
 from vivis.vision.policy import VERSION
 
 
+def orient_frame(frame, rotation_deg, mirror_x=False):
+    """Clockwise sensor-roll correction, before ALL preview/detector consumers.
+
+    Cardinal rotations retain their exact old behavior. Small-angle correction
+    keeps the optical centre and image dimensions; uncovered corners are black,
+    rather than stretching, mirroring or inventing scene pixels.
+    """
+    import cv2
+    if type(rotation_deg) not in (int,float) or not math.isfinite(rotation_deg) or not -360 <= rotation_deg <= 360:
+        raise ValueError('Invalid camera rotation')
+    if type(mirror_x) is not bool:raise ValueError('Invalid camera mirror')
+    rotation=rotation_deg % 360
+    if rotation in (90,180,270):
+        frame=cv2.rotate(frame,{90:cv2.ROTATE_90_CLOCKWISE,180:cv2.ROTATE_180,270:cv2.ROTATE_90_COUNTERCLOCKWISE}[rotation])
+    elif rotation:
+        height,width=frame.shape[:2]
+        matrix=cv2.getRotationMatrix2D(((width-1)/2,(height-1)/2),-rotation_deg,1.)
+        frame=cv2.warpAffine(frame,matrix,(width,height),flags=cv2.INTER_LINEAR,
+                             borderMode=cv2.BORDER_CONSTANT,borderValue=0)
+    return cv2.flip(frame,1) if mirror_x else frame
+
+
 def select_largest(faces, width, height, min_area_ratio=.002, score_threshold=.8,include_index=False):
     """Rank visible (clipped) bounding-box area. Aim at landmark eye midpoint."""
     candidates = []
@@ -125,13 +147,7 @@ class LatestCamera:
                     self.error = 'Camera frame read failed'
                 self.stop.wait(.1)
                 continue
-            rotation = self.config['rotation_deg']
-            if rotation:
-                codes = {90: self.cv2.ROTATE_90_CLOCKWISE, 180: self.cv2.ROTATE_180,
-                         270: self.cv2.ROTATE_90_COUNTERCLOCKWISE}
-                frame = self.cv2.rotate(frame, codes[rotation])
-            if self.config['mirror_x']:
-                frame = self.cv2.flip(frame, 1)
+            frame=orient_frame(frame,self.config['rotation_deg'],self.config['mirror_x'])
             with self.lock:
                 self.sequence += 1
                 self.latest = (self.sequence, stamp, frame)

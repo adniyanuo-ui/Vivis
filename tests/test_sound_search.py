@@ -185,6 +185,27 @@ class SearchVoiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(self.v.acoustic_microphone(now,b'echo',dict(clean_rms=.01,reference_rms=.1)))
         self.assertIsNone(self.v.sound_search)
 
+    async def test_playback_bearing_does_not_trigger_later_search_after_wake(self):
+        v=self.v;v.poll_sound_diagnostics=Mock();stamp=[10.]
+        packet=dict(updated_monotonic=10.,frame_valid=True,sector=8,sequence=1,generation=1,
+                    update_mode='on_change',serial_open=True,observed_monotonic=10.,observer_lease_s=1.)
+        v.direction_observer.latest=packet;v.context.update(mode='standby')
+        with patch('vivis.speech.sound_attention_voice.time',SimpleNamespace(monotonic=lambda:stamp[0])):
+            self.assertFalse(v.acoustic_microphone(10.,b'echo',dict(clean_rms=.01,reference_rms=.1)))
+            v.context.update(mode='interaction')
+            for n in range(4):
+                stamp[0]=12.+n*.02;packet['observed_monotonic']=stamp[0]
+                v.sound_mailbox.latest=dict(updated_monotonic=stamp[0],phase='idle',owner='owner',face_count=0,visual_fresh=True)
+                self.assertFalse(v.acoustic_microphone(stamp[0],b'human',dict(clean_rms=.01,reference_rms=0.)))
+            self.assertIsNone(v.sound_search)
+            self.assertEqual(v.search_gate.diagnostic['reason'],'robot_playback_direction')
+            packet.update(sequence=2,sector=0,updated_monotonic=12.2)
+            for n in range(4):
+                stamp[0]=12.2+n*.02;packet['observed_monotonic']=stamp[0]
+                v.sound_mailbox.latest['updated_monotonic']=stamp[0]
+                self.assertFalse(v.acoustic_microphone(stamp[0],b'human',dict(clean_rms=.01,reference_rms=0.)))
+            self.assertIsNotNone(v.sound_search);self.assertEqual(v.sound_search['sector'],0)
+
     async def test_standby_retains_three_original_wake_rules_and_cannot_seek(self):
         self.v.context['mode']='standby';start=time.monotonic()-.1
         for n in range(5):self.assertFalse(self.frame(start+n*.02))

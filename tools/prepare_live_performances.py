@@ -29,7 +29,7 @@ def duration(path):
     with wave.open(str(path)) as stream:return stream.getnframes()/stream.getframerate()
 
 
-def preview(path,title,audio,values,pose,order):
+def preview(path,title,audio,values,pose,order,*,status_note='2号颈部尚待标定。'):
     selected=['JawOpen','MouthFunnel','MouthPucker','MouthSmileLeft','MouthSmileRight','EyeBlinkLeft','EyeBlinkRight','BrowInnerUp']
     data=dict(title=title,fps=60,head=np.round(pose,5).tolist(),face=np.round(values[:,[order.index(n) for n in selected]],4).tolist())
     encoded=json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')
@@ -43,6 +43,8 @@ g.strokeStyle='#a1c8ed';g.fillStyle='#e5d4c5';g.lineWidth=4;g.beginPath();g.elli
 for(let s of [-1,1]){let blink=s<0?f[5]:f[6];g.beginPath();g.ellipse(s*53,-32,24,Math.max(1,10*(1-blink)),0,0,Math.PI*2);g.fill();g.beginPath();g.moveTo(s*53-26,-66-f[7]*18);g.lineTo(s*53+26,-66-f[7]*18);g.stroke();}
 g.strokeStyle='#9c5050';g.fillStyle='#44242b';g.beginPath();g.ellipse(0,74,Math.max(7,42*(1-.6*f[1]-.4*f[2])),Math.max(2,5+43*f[0]),0,0,Math.PI*2);g.fill();g.stroke();g.restore();
 g.fillStyle='#b8cce0';g.font='20px sans-serif';g.fillText('yaw '+(h[0]*180/Math.PI).toFixed(1)+'°  pitch '+(h[1]*180/Math.PI).toFixed(1)+'°  roll '+(h[2]*180/Math.PI).toFixed(1)+'°',190,478);document.querySelector('#status').textContent=a.currentTime.toFixed(2)+' 秒 / 第 '+i+' 帧';requestAnimationFrame(draw);}draw();</script></html>'''
+    import html
+    page=page.replace('2号颈部尚待标定。',html.escape(status_note))
     page=page.replace('AUDIO',os.path.relpath(audio,path.parent)).replace('DATA',encoded)
     path.write_text(page)
 

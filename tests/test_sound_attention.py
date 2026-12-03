@@ -12,9 +12,46 @@ from unittest.mock import Mock,patch
 import numpy as np
 
 from vivis.hardware.haokai import DirectionParser,DirectionState
-from vivis.interaction.sound_attention import configuration,bearing,SideSpeechGate,GlanceMotion,Mailbox
+from vivis.interaction.sound_attention import configuration,bearing,SideSpeechGate,GlanceMotion,Mailbox,PlaybackDirectionGuard
 from vivis.paths import ROOT
 from vivis.speech.realtime_audio import VoiceBuffer
+
+
+class PlaybackBearingTests(unittest.TestCase):
+    def packet(self,stamp=10.,sequence=1,generation=1):
+        return dict(updated_monotonic=stamp,frame_valid=True,sector=8,sequence=sequence,generation=generation)
+
+    def test_speaker60_degree_event_is_not_reused_for_later_clean_speech(self):
+        gate=PlaybackDirectionGuard(.001);p=self.packet()
+        self.assertIsNone(gate.filter(p,dict(reference_rms=.1),10.))
+        self.assertIsNone(gate.filter(p,dict(reference_rms=0.),12.))
+        self.assertTrue(gate.last_blocked)
+        human=self.packet(12.,2);human['sector']=0
+        self.assertIs(gate.filter(human,dict(reference_rms=0.),12.),human)
+
+    def test_unchanged_human_bearing_from_before_playback_is_preserved(self):
+        gate=PlaybackDirectionGuard(.001);p=self.packet(5.)
+        self.assertIs(gate.filter(p,dict(reference_rms=0.),5.),p)
+        self.assertIs(gate.filter(p,dict(reference_rms=.1),10.),p)
+        self.assertIs(gate.filter(p,dict(reference_rms=0.),12.),p)
+        self.assertFalse(gate.last_blocked)
+
+    def test_new_event_first_observed_during_playback_is_blocked_despite_serial_lag(self):
+        gate=PlaybackDirectionGuard(.001);p=self.packet(9.9)
+        self.assertIsNone(gate.filter(p,dict(reference_rms=.1),10.))
+        self.assertIsNone(gate.filter(p,dict(reference_rms=0.),10.5))
+
+    def test_delayed_publication_still_uses_event_time_and_reconnect_can_recover(self):
+        gate=PlaybackDirectionGuard(.001);gate.filter(None,dict(reference_rms=.1),10.)
+        p=self.packet(10.);self.assertIsNone(gate.filter(p,dict(reference_rms=0.),10.3))
+        new=self.packet(11.,1,2)
+        self.assertIs(gate.filter(new,dict(reference_rms=0.),11.),new)
+
+    def test_periodic_fresh_packet_without_sequence_does_not_remain_blocked(self):
+        gate=PlaybackDirectionGuard(.001);p=self.packet();p.pop('sequence')
+        self.assertIsNone(gate.filter(p,dict(reference_rms=.1),10.))
+        new={**p,'updated_monotonic':11.}
+        self.assertIs(gate.filter(new,dict(reference_rms=0.),11.),new)
 
 
 class AcousticProtocolTests(unittest.TestCase):

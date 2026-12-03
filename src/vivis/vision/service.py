@@ -30,7 +30,7 @@ def main(argv=None):
     parser.add_argument('--port', type=int, default=8765, help='Preview HTTP port')
     parser.add_argument('--seconds', type=float, help='Exit after this many seconds; default runs until Ctrl+C')
     parser.add_argument('--snapshot', action='store_true', help='Explicitly save the last annotated frame')
-    parser.add_argument('--rotation', type=int, choices=[0, 90, 180, 270], help='Clockwise image rotation for visual calibration')
+    parser.add_argument('--rotation', type=float, help='Clockwise image rotation in degrees, including small mounting corrections')
     parser.add_argument('--mirror-x', action=argparse.BooleanOptionalAction, default=None,
                         help='Flip the corrected image horizontally for visual calibration')
     parser.add_argument('--output', type=Path)
@@ -64,7 +64,8 @@ def main(argv=None):
         identity['target_features'].append('social_smile')
     if expression_config.get('enabled'):
         identity['target_features'].append('face_expression')
-    if (camera_config['rotation_deg'] not in (0, 90, 180, 270)
+    if (type(camera_config['rotation_deg']) not in (int,float)
+            or not math.isfinite(camera_config['rotation_deg']) or not -360 <= camera_config['rotation_deg'] <= 360
             or type(camera_config['mirror_x']) is not bool
             or any(type(camera_config[k]) is not int or not 64 <= camera_config[k] <= 1920
                    for k in ('width', 'height'))

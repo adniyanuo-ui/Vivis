@@ -28,22 +28,23 @@
     "hold_vertical_eyes": false,
     "mouth_command_mode": "lips-direct",
     "direct_mouth_scope": "round-lip-jaw-forward",
-    "camera": "left"
+    "camera": "right"
   },
   "cameras": {
     "right": {
-      "device": null,
+      "rotation_deg": -24,
+      "device": "/dev/v4l/by-id/usb-HHWei_Technology_Co.__Ltd._USB_Camera_HHW000-video-index0",
       "mount": "eye",
       "eye_id": 23,
       "validated": false,
-      "validation_scope": "Inactive right-eye input after selecting left; supply the actual node explicitly to switch back"
+      "validation_scope": "2026-12-03 user confirms camera restored to right eye; same enumerated HHWei node, yaw23/pitch22; orientation under inspection"
     },
     "left": {
-      "device": "/dev/v4l/by-id/usb-HHWei_Technology_Co.__Ltd._USB_Camera_HHW000-video-index0",
+      "device": null,
       "mount": "eye",
       "validated": false,
       "eye_id": 8,
-      "validation_scope": "2026-12-03 user selects left-eye USB camera; physical enumeration and tracking acceptance pending"
+      "validation_scope": "Inactive after user restores right-eye camera; explicit device required to select left"
     }
   },
   "calibration_source": "标准头小翌12.3-2_过滤±5.json",

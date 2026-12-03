@@ -47,9 +47,15 @@ def compile_stage_neck(robot, work, frames, fps):
         raise ValueError('Stage neck topology/directions are not confirmed')
     policy = read_json(ROOT/'configs/interaction/stage_performance.json')
     if policy.get('schema_version') != 'vivis-stage-motion-1.0': raise ValueError('Unsupported stage policy')
+    profile_name=score.get('execution_profile','default')
+    if profile_name!='default':
+        profiles=policy.get('profiles',{})
+        if not isinstance(profile_name,str) or profile_name not in profiles:raise ValueError('Unknown stage execution profile')
+        policy={**policy,**profiles[profile_name]}
     for key in ('max_speed_counts_s','max_acceleration_counts_s2','max_jerk_counts_s3','smoothing_sigma_s','edge_seconds'):
         if type(policy.get(key)) not in (int,float) or not math.isfinite(policy[key]) or policy[key] <= 0:
             raise ValueError('Invalid stage reference limit: '+key)
+    requested_peak=np.rad2deg(np.max(abs(pose),axis=0)).tolist()
     pose = gaussian_filter1d(pose, policy['smoothing_sigma_s']*fps, axis=0)
     pose *= edge_envelope(frames,fps,policy['edge_seconds'])[:,None]
     pose[0] = 0.; pose[-1] = 0.
@@ -81,6 +87,11 @@ def compile_stage_neck(robot, work, frames, fps):
     else: raise ValueError('Cannot fit stage score to canonical limits')
     if scale < .01: raise ValueError('Stage score requires excessive reduction; review choreography')
     return positions, dict(topology=topology, motor_ids=ids, amplitude_scale=scale,
+        execution_profile=profile_name,
+        requested_peak_degrees=requested_peak,
+        fitted_peak_degrees=np.rad2deg(np.max(abs(pose*scale),axis=0)).tolist(),
+        trajectory_limits={k:policy[k] for k in ('max_speed_counts_s','max_acceleration_counts_s2',
+            'max_jerk_counts_s3','smoothing_sigma_s','edge_seconds')},
         score_sha256=work['neck_score_sha256'], physical_motion_validated=False,
         camera_tracking=False, limits_source=str(robot.resolve('hardware')),
         ranges_counts={str(s):[float(positions[:,j].min()),float(positions[:,j].max())] for j,s in enumerate(ids)},

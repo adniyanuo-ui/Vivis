@@ -12,7 +12,7 @@ from unittest.mock import Mock,patch
 import numpy as np
 
 from vivis.paths import ROOT
-from vivis.motion.performance import rhythm,musical_pose,video_performance,reference_neck_candidate
+from vivis.motion.performance import rhythm,musical_pose,video_performance,reference_neck_candidate,enhance_video_expressions
 from vivis.runtime.robot import Robot
 from vivis.runtime.trajectory import load_targets
 
@@ -76,6 +76,29 @@ class PerformanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'gap exceeds'):video_performance(obs,5)
         obs=self.observation();obs['times'][10]=obs['times'][9]
         with self.assertRaisesRegex(ValueError,'timestamps'):video_performance(obs,5)
+
+    def test_full_video_amplitude_has_no_hidden_design_scale_or_face_change(self):
+        obs=self.observation();face,limited,report=video_performance(obs,5)
+        full_face,full,full_report=video_performance(obs,5,pose_limits_degrees=None)
+        self.assertEqual(full_report['pose_amplitude_scale'],1.)
+        np.testing.assert_array_equal(face,full_face)
+        np.testing.assert_allclose(full*report['pose_amplitude_scale'],limited,atol=1e-12)
+        self.assertGreater(abs(full[:,0]).max(),abs(limited[:,0]).max())
+        np.testing.assert_array_equal(full[[0,-1]],np.zeros((2,3)))
+
+    def test_expression_enhancement_preserves_articulation_gaze_blinks_and_zero_edges(self):
+        import csv
+        with (ROOT/'configs/schemas/blendshape_channels_61.csv').open() as f:order=next(csv.reader(f))[2:]
+        values=np.full((10,52),.4);values[[0,-1]]=0
+        values[3,order.index('BrowInnerUp')]=.9;before=values.copy()
+        stronger,report=enhance_video_expressions(values,order)
+        np.testing.assert_array_equal(values,before)
+        for name in ('JawOpen','JawForward','MouthFunnel','MouthPucker','EyeBlinkLeft','EyeLookInRight','TongueOut'):
+            np.testing.assert_array_equal(stronger[:,order.index(name)],values[:,order.index(name)])
+        self.assertAlmostEqual(stronger[4,order.index('MouthSmileLeft')],.6)
+        self.assertEqual(stronger[3,order.index('BrowInnerUp')],1.)
+        np.testing.assert_array_equal(stronger[[0,-1]],values[[0,-1]])
+        self.assertEqual(report['saturated_samples'],1)
 
     def test_old_geometry_candidate_is_bounded_but_never_claims_to_be_playable(self):
         robot=Robot(ROOT/'configs/robots/mojia2/robot.json')

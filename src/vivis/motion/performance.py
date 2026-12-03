@@ -85,7 +85,7 @@ def musical_pose(audio_path,values,order,fps):
         timing='source face/audio unchanged; stage angles only',axes=['yaw','pitch','roll'],units='radians')
 
 
-def video_performance(observation,duration,fps=60):
+def video_performance(observation,duration,fps=60,*,pose_limits_degrees=(10,8,5)):
     source_t=observation['times'];valid=observation['valid'].astype(bool)
     if valid.mean()<.8:raise ValueError('Too few valid video face frames for an automatic work')
     if not np.isfinite(source_t).all() or np.any(np.diff(source_t)<=0):raise ValueError('Video timestamps must increase')
@@ -116,8 +116,16 @@ def video_performance(observation,duration,fps=60):
     pose=savgol_filter(pose,window,3,axis=0) if window>=5 else pose
     pose=gaussian_filter1d(pose,fps*.10,axis=0)
     pose-=np.median(pose,axis=0)
-    limits=np.deg2rad([10,8,5]);outside=(np.abs(pose)>limits).sum(axis=0)
-    scale=float(min(1.,np.min(limits/np.maximum(np.abs(pose).max(axis=0),1e-12))))
+    if pose_limits_degrees is None:
+        # Retain the source amplitude for a separately fitted stage profile.
+        # This is authoring data, never permission to exceed a robot's limits.
+        outside=np.zeros(3,dtype=int);scale=1.
+    else:
+        limits=np.asarray(pose_limits_degrees,dtype=float)
+        if limits.shape!=(3,) or not np.isfinite(limits).all() or np.any(limits<=0) or np.any(limits>=90):
+            raise ValueError('Invalid video pose design limits')
+        limits=np.deg2rad(limits);outside=(np.abs(pose)>limits).sum(axis=0)
+        scale=float(min(1.,np.min(limits/np.maximum(np.abs(pose).max(axis=0),1e-12))))
     # A global scale preserves movement shape. Hard clipping creates corners
     # whose jerk would collapse a motor candidate to almost zero amplitude.
     pose=pose*scale*edge_envelope(n,fps)[:,None]
@@ -128,8 +136,26 @@ def video_performance(observation,duration,fps=60):
         camera_roll_proxy_correction=correction,raw_pose_outside_design_limits_frames=outside.tolist(),
         pose_amplitude_scale=scale,longest_face_gap_s=longest_gap,
         neutral_reference='mean valid rotation; median angle offset removed',
-        pose_limits_degrees=[10,8,5],face_entry_exit_fade_s=.2,
+        pose_limits_degrees=None if pose_limits_degrees is None else list(pose_limits_degrees),face_entry_exit_fade_s=.2,
         note='camera-relative approximation; horizontal screen lines estimate roll only; no calibrated world translation')
+
+
+def enhance_video_expressions(weights,order,gain=1.5):
+    """Strengthen expression cues; leave articulation, gaze and blinks intact."""
+    if type(gain) not in (int,float) or not math.isfinite(gain) or not 1<=gain<=2:
+        raise ValueError('Video expression gain must be1..2')
+    channels=['BrowInnerUp','BrowDownLeft','BrowDownRight','BrowOuterUpLeft','BrowOuterUpRight',
+        'EyeSquintLeft','EyeSquintRight','CheekPuff','CheekSquintLeft','CheekSquintRight',
+        'MouthSmileLeft','MouthSmileRight','MouthFrownLeft','MouthFrownRight',
+        'MouthDimpleLeft','MouthDimpleRight','NoseSneerLeft','NoseSneerRight']
+    values=np.asarray(weights,dtype=float)
+    if values.ndim!=2 or values.shape[1]!=52 or not np.isfinite(values).all() or np.any(values<0) or np.any(values>1):
+        raise ValueError('Need bounded52-channel video expressions')
+    out=values.copy();columns=[order.index(name) for name in channels]
+    out[:,columns]=np.minimum(1.,out[:,columns]*gain)
+    return out,dict(gain=gain,channels=channels,
+        saturated_samples=int(np.count_nonzero(values[:,columns]*gain>1)),
+        articulation_gaze_and_blinks_preserved=True)
 
 
 def reference_neck_candidate(pose,robot,reference_plan,reference_sha256,dt=1/60):
