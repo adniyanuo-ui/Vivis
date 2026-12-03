@@ -3,7 +3,8 @@
 Full-pose clearance comes from the selected head's calibration. No unmeasured
 partial-stroke envelope is inferred. Encoder samples, not loop ticks or goal
 packets, grant clearance and confirm withdrawal. Initial commissioning of the
-10-count tolerance remains an onsite task; this experiment defaults off.
+10-count clearance tolerance remains an onsite task; neutral arrival follows
+the existing per-axis homing tolerance and device corridor. Defaults off.
 """
 from collections import deque
 import math
@@ -65,6 +66,12 @@ class MouthCoordination:
             raise ValueError('Invalid mouth coordination feedback tolerance/confirmation')
         self.columns={sid:self.ids.index(sid) for sid in self.owned}
         self.neutral={sid:self.motors[sid]['neutral'] for sid in self.owned}
+        # Returning to neutral has the same per-axis arrival contract as
+        # homing. Clearance while extended remains governed by self.tol.
+        self.neutral_tolerances={sid:self.motors[sid].get('initial_settle_tolerance_counts',20)
+                                 for sid in self.owned}
+        if any(type(value) is not int or not 1<=value<=40 for value in self.neutral_tolerances.values()):
+            raise ValueError('Invalid mouth coordination neutral arrival tolerance')
         for rule in self.rules:
             position=rule['opening_position'];m=self.motors[self.jaw]
             if type(position) is not int or not m['safe_min']<=position<self.neutral[self.jaw]-self.tol:
@@ -98,25 +105,39 @@ class MouthCoordination:
                         clearance_shapes={str(r['id']):r['clearance_shapes'] for r in self.rules})
         self.diagnostic={}
 
+    def at_neutral(self,sid,position):
+        motor=self.motors[sid]
+        low=max(motor.get('device_min',motor['safe_min']),motor.get('feedback_min',motor['safe_min']))
+        high=min(motor.get('device_max',motor['safe_max']),motor.get('feedback_max',motor['safe_max']))
+        return low<=position<=high and abs(position-self.neutral[sid])<=self.neutral_tolerances[sid]
+
     def observe(self,sid,position,stamp):
         if sid not in self.owned:return
         if not math.isfinite(position) or not math.isfinite(stamp):raise ValueError('Invalid coordination feedback')
         previous=self.samples.get(sid)
         if previous is not None and stamp<=previous[1]:return
         self.samples[sid]=(position,stamp)
-        self.settled[sid]=min(self.confirm,self.settled[sid]+1) if abs(position-self.commands[sid])<=self.tol else 0
+        arrived=(self.at_neutral(sid,position) if abs(self.commands[sid]-self.neutral[sid])<.5
+                 else abs(position-self.commands[sid])<=self.tol)
+        self.settled[sid]=min(self.confirm,self.settled[sid]+1) if arrived else 0
         if sid==self.jaw:
             for rule in self.rules:
                 d=rule['id']
                 self.open_counts[d]=min(self.confirm,self.open_counts[d]+1) if position<=rule['opening_position']+self.tol else 0
         else:
-            neutral=(abs(position-self.neutral[sid])<=self.tol and abs(self.commands[sid]-self.neutral[sid])<=self.tol)
+            neutral=(self.at_neutral(sid,position) and abs(self.commands[sid]-self.neutral[sid])<.5)
             self.neutral_counts[sid]=min(self.confirm,self.neutral_counts[sid]+1) if neutral else 0
             if self.neutral_counts[sid]>=self.confirm:self.outstanding[sid]=False
 
     def validate_start(self):
-        if any(abs(self.samples[r['id']][0]-self.neutral[r['id']])>self.tol for r in self.rules):
-            raise RuntimeError('Mouth coordination requires dependent axes retracted after startup recovery')
+        invalid=[]
+        for rule in self.rules:
+            sid=rule['id'];sample=self.samples.get(sid)
+            if sample is None or not self.at_neutral(sid,sample[0]):
+                invalid.append(f'ID{sid}: position={None if sample is None else sample[0]}, '
+                               f'neutral={self.neutral[sid]}, arrival_tolerance={self.neutral_tolerances[sid]}')
+        if invalid:
+            raise RuntimeError('Mouth coordination requires dependent axes retracted after startup recovery; '+'; '.join(invalid))
 
     def fresh(self,now):
         stale=[sid for sid in self.owned if sid not in self.samples or
@@ -131,7 +152,7 @@ class MouthCoordination:
             sid=rule['id'];j=self.columns[sid];neutral=self.neutral[sid]
             want=not finishing and abs(target[j]-neutral)>self.tol
             pending=self.outstanding[sid]
-            if pending and abs(self.samples[sid][0]-neutral)>self.tol and self.samples[self.jaw][0]>rule['opening_position']+self.tol:
+            if pending and not self.at_neutral(sid,self.samples[sid][0]) and self.samples[self.jaw][0]>rule['opening_position']+self.tol:
                 raise RuntimeError('Mouth coordination: jaw clearance lost while dependent axis is extended: '+str(sid))
             if want or pending:required=min(required,rule['opening_position'])
             if want and self.open_counts[sid]>=self.confirm:
@@ -184,4 +205,6 @@ class MouthCoordination:
 
     def report(self):
         return dict(self.stats,transitions=list(self.transitions),last_state=self.diagnostic,
-                    actual_motion_validated=False,feedback_tolerance_counts=self.tol)
+                    actual_motion_validated=False,feedback_tolerance_counts=self.tol,
+                    jaw_clearance_tolerance_counts=self.tol,
+                    neutral_arrival_tolerance_counts={str(sid):value for sid,value in self.neutral_tolerances.items()})

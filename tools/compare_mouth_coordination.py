@@ -22,7 +22,8 @@ def simulate(profile,ids,trajectory,fps,enabled):
     This is deliberately a stated ideal plant, not encoder evidence or a
     prediction of silicone deformation. The same runtime coordinator is used.
     """
-    controller=MouthCoordination(profile,ids,trajectory,fps) if enabled else None
+    contract=MouthCoordination(profile,ids,trajectory,fps)
+    controller=contract if enabled else None
     motors={m['id']:m for m in profile['motors']};columns={sid:j for j,sid in enumerate(ids)}
     speed=np.array([motors[sid]['max_speed_counts_s'] for sid in ids],float)
     last=np.array([motors[sid]['neutral'] for sid in ids],float);physical=last.copy()
@@ -46,7 +47,7 @@ def simulate(profile,ids,trajectory,fps,enabled):
         for rule in rules:
             sid=rule['id'];required=rule['opening_position']
             violations+=int(abs(last[columns[sid]]-motors[sid]['neutral'])>tol and physical[columns[jaw]]>required+tol)
-            closure+=int(abs(physical[columns[sid]]-motors[sid]['neutral'])>tol and last[columns[jaw]]>required+tol)
+            closure+=int(not contract.at_neutral(sid,physical[columns[sid]]) and last[columns[jaw]]>required+tol)
         if controller:controller.sent({s:int(last[j]) for j,s in enumerate(ids)})
         row=dict(time_s=now,frame=index,finishing=finishing,phase=controller.diagnostic['phase'] if controller else 'off')
         for sid in (29,31,35,36):

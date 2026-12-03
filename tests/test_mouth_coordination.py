@@ -137,12 +137,46 @@ class MouthCoordinationTests(unittest.TestCase):
         self.sample(c,.02,jaw=1648,forward=2250)
         self.assertEqual(c.samples[31][0],2047);self.assertTrue(c.finished(.08))
 
-    def playback(self,enabled=True,stop_on_forward=False,stuck_finish=False):
+    def test_neutral_start_accepts_logged11_count_residual_but_rejects_outside_arrival_or_device_corridor(self):
+        c,ids,a=self.coordinator();self.sample(c,0,forward=2058,lateral=2048)
+        c.validate_start()
+        self.assertEqual(c.report()['neutral_arrival_tolerance_counts']['35'],20)
+        self.assertEqual(c.report()['jaw_clearance_tolerance_counts'],10)
+        self.sample(c,.01,forward=2068)
+        with self.assertRaisesRegex(RuntimeError,'ID35: position=2068.*arrival_tolerance=20'):c.validate_start()
+        # Tongue2051 is within20of2047 but OUTSIDE its actual upper limit2050.
+        self.sample(c,.02,forward=2047,tongue=2051)
+        with self.assertRaisesRegex(RuntimeError,'ID29'):c.validate_start()
+
+    def test_neutral_tolerance_does_not_relax_active_jaw_clearance_or_two_sample_admission(self):
+        c,ids,a=self.coordinator();self.sample(c,0,forward=2058);c.validate_start()
+        target=a[0].copy();target[ids.index(35)]=2250
+        self.sample(c,.01,jaw=1663);self.sample(c,.02,jaw=1663)
+        self.assertEqual(self.send(c,target,ids,0,.03)[ids.index(35)],2047)
+        self.sample(c,.04,jaw=1658)
+        self.assertEqual(self.send(c,target,ids,0,.05)[ids.index(35)],2047)
+        self.sample(c,.06,jaw=1658)
+        self.assertEqual(self.send(c,target,ids,0,.07)[ids.index(35)],2250)
+
+    def test_return_with_logged_residual_still_requires_two_new_neutral_observations(self):
+        c,ids,a=self.coordinator();self.sample(c,0,jaw=1648);self.sample(c,.01,jaw=1648)
+        target=a[0].copy();target[ids.index(35)]=2250;self.send(c,target,ids,0,.02)
+        self.sample(c,.03,jaw=1648,forward=2250)
+        self.send(c,a[0],ids,0,.04,True)
+        self.sample(c,.05,jaw=1648,forward=2058)
+        self.assertEqual(self.send(c,a[0],ids,0,.06,True)[ids.index(31)],1648)
+        self.sample(c,.07,jaw=1648,forward=2058)
+        self.assertEqual(self.send(c,a[0],ids,0,.08,True)[ids.index(31)],2047)
+        self.sample(c,.09,forward=2058);self.assertFalse(c.finished(.10))
+        self.sample(c,.11,forward=2058);self.assertTrue(c.finished(.12))
+
+    def playback(self,enabled=True,stop_on_forward=False,stuck_finish=False,neutral_residual=0):
         from vivis.runtime.playback import play
         _,p,ids,a=self.fixture(36);p['mouth_coordination']['enabled']=enabled
         a[7:24,ids.index(35)]=2250
         if stuck_finish:p['mouth_coordination']['finish_timeout_s']=.1
         motors={m['id']:m for m in p['motors']};position={sid:2047 for sid in ids}
+        position[35]+=neutral_residual
         voltage={sid:(m['min_voltage_raw']+m['max_voltage_raw'])//2 for sid,m in motors.items()}
         bus=Mock();history=[];extended=[False];clock=Mock();clock.fault=None;clock.duration=.6;clock.board_reference_stats=None;epoch=[0.]
         bus.last_transmitted_ids=ids;bus.goal_axes_sent=0;bus.goal_axes_suppressed=0;bus.goal_packets_sent=0
@@ -161,6 +195,7 @@ class MouthCoordinationTests(unittest.TestCase):
             def goals(values,speeds):
                 history.append(dict(values))
                 old_jaw=position[31];position.update(values)
+                if values[35]==2047:position[35]+=neutral_residual
                 if values[35]>2057:extended[0]=True
                 if stuck_finish and extended[0] and values[31]>1658:position[31]=old_jaw
                 if stop_on_forward and values[35]>2057:stop.touch()
@@ -173,6 +208,14 @@ class MouthCoordinationTests(unittest.TestCase):
                     result=json.loads(log.read_text())
                 else:result=play(p,ids,a,60,'fake',log,stop)
         return result,history
+
+    def test_actual_playback_accepts11_count_neutral_residual_at_start_and_finish(self):
+        result,history=self.playback(neutral_residual=11)
+        self.assertTrue(result['completed'])
+        self.assertEqual(next(s for s in result['preflight_snapshots'] if s['id']==35)['position_raw'],2058)
+        self.assertEqual(history[-1][35],2047)
+        self.assertEqual(result['mouth_coordination']['neutral_arrival_tolerance_counts']['35'],20)
+        self.assertEqual(result['mouth_coordination']['jaw_clearance_tolerance_counts'],10)
 
     def test_real_playback_direct_group_obeys_gate_and_finishes_without_extending_audio(self):
         result,history=self.playback()
