@@ -1,5 +1,15 @@
 # Repository Guidelines
 
+## 用户批准增强视频改用音频口型（2026-12-04，最新）
+
+用户确认口型稍慢且张合／圆嘴不符发音，同意只修增强版：同原音频A2F口型、保留视频眉眼与颈部、口部提前80ms起测。三次164113运行日志末10秒编码器拟合约50～130ms滞后，软件取帧约1～17ms，无累积漂移；这是稀疏编码器估计，不是胶皮实测。视频来源320×568翻拍，旧开颌中位.0067、前突峰值.0056，增强笑容共享嘴角。原1.6/2增益已开，不能说此前漏开。
+
+新video_with_audio_mouth只将Mouth/Jaw/Tongue整组换成原音频分离人声→现有本机A2F，按audio_sample_index采样而非推理ready时间，口部曲线小数帧提前80ms；非口部61通道逐项保留，0.2s进出场渐变、出覆盖范围归零，无持有尾元音。无运行期LLM／推理／线程／控制者、无全局延迟/PID/限速/限位修改。A2F本次TongueOut/JawLeft/JawRight均0。仅M2菜单video_singing_imitation_enhanced指向assets/works/mojia2/live/video_495ce81f_audio_lips_v1和新reception同名目标，原音频/颈score不变；旧增强文件、原视频、白骨夫人、另外两本体清单不改。圆唇1.6/前突2和12轴直接发送继续，全部增益后位置无裁切，上半脸目标与拟合颈部数组逐项相同。
+
+可复现工具tools/prepare_video_audio_lips.py --build-dir outputs/... --output assets/works/mojia2/... --advance-ms 80 --register，拒绝已有输出，校验源/音频/颈部与模型哈希、分离零点、A2F覆盖/命名、标定复现及上下半脸控制关系后，最后原子更新唯一清单项。未提前A2F源与production/previous_work_entry保留可审阅。见SONG_LIBRARY7、ACCEPTANCE55和outputs/diagnostics/video_lips_20261204。P1用户此前已启动，本轮不自动停止/重启/试播/驱动真机，不推送。80ms和戏曲发音胶皮效果需现场验收。
+
+最终1669项全量完成1666通过／3可选跳过，238.964s；44项相关回归、三本体素材、原3示例+M2三示例、M2增强带颈部与P1离线入口通过。分离人声对原混音相关峰值0采样偏移，未剪辑或变速。18份本体配置与原版字节相同，三清单对照只M2这一项变化。原音频哈希c5bbe23cc3f4f631d9c32e3ff93631c9d1aafb7ff1cd4a0af301484f8f0e2813、颈score af9ea4ee2944348858738560e7d652971eb70e4dca25a7101a2babda0c5ea117保持。source/targets45dd1f890828/45cd6cade704，新正式素材未现场播放，不把离线数组／预览作为皮肤验收。
+
 ## 用户批准小翌软件保护策略复用（2026-12-04，最新）
 
 用户明确同意前一轮审计并要求执行，撤销下文“仅审计、尚未授权”的待办状态。已把Mojia2全轴软件position_feedback_tolerance_counts统一50，删除眼7/22局部10例外；9/24仍排除。runtime.confirm_sensor_transients、tracking_feedback_range=device，telemetry与homing的sensor_fault_confirmation启用。电压／电流／过载连续4份同轴同类有效整样本确认，正常样本重置，坏包／缺失不算健康；温度仍60警告70停止、温度计数1，未套80/100。EEPROM/safe/device/feedback边界数值、初始／回中／舌部到位20、PID／死区／速度、原避让顺序均不改。舌反馈50与到位20分别生效：2067距2047为20可到位，2068不可；2101超2050+50仍拒绝。旧2056必须拒绝的5计数配置测试已被这次明确授权取代，不要再回退。

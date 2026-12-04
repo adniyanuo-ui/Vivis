@@ -158,6 +158,39 @@ def enhance_video_expressions(weights,order,gain=1.5):
         articulation_gaze_and_blinks_preserved=True)
 
 
+def video_with_audio_mouth(video,audio,order,fps=60,advance_ms=80):
+    """Use one audio-derived mouth owner; advance only its source timeline.
+
+    This is offline authoring, not a global actuator latency override. Upper
+    face, gaze and head score keep their original video frames exactly.
+    """
+    if (type(fps) not in (int,float) or not math.isfinite(fps) or fps!=60
+            or type(advance_ms) not in (int,float) or not math.isfinite(advance_ms)
+            or not 0<=advance_ms<=200):
+        raise ValueError('Need60FPS and bounded0..200ms mouth advance')
+    order=list(order)
+    if len(order)!=61 or len(set(order))!=61:raise ValueError('Need unique61-channel order')
+    video=np.asarray(video,dtype=float);audio=np.asarray(audio,dtype=float)
+    for values in (video,audio):
+        if (values.ndim!=2 or values.shape[1]!=61 or len(values)<12
+                or not np.isfinite(values).all() or np.any(values[:,:52]<0) or np.any(values[:,:52]>1)):
+            raise ValueError('Need bounded61-channel source matrices')
+    # Video uses round(duration*fps); the audio builder uses ceil. Reject a
+    # truncated/different clip instead of extending its last mouth indefinitely.
+    if not len(video)<=len(audio)<=len(video)+1:raise ValueError('Audio/video coverage differs')
+    channels=[name for name in order[:52] if name.startswith(('Mouth','Jaw','Tongue'))]
+    if not {'JawOpen','MouthFunnel','MouthPucker'}<=set(channels):raise ValueError('Missing articulation channels')
+    out=video.copy();query=np.arange(len(video))/fps+advance_ms/1000
+    source=np.arange(len(audio))/fps;fade=edge_envelope(len(video),fps,.2)
+    for name in channels:
+        col=order.index(name)
+        out[:,col]=np.interp(query,source,audio[:,col],right=0)*fade
+    return out,dict(mouth_owner='audio_A2F',mouth_channels=channels,
+        mouth_advance_ms=float(advance_ms),advance_scope='mouth channels only; no audio/head/upper-face shift',
+        mouth_entry_exit_fade_s=.2,video_nonmouth_channels_preserved=True,
+        video_mouth_expression_removed=True,physical_motion_validated=False)
+
+
 def reference_neck_candidate(pose,robot,reference_plan,reference_sha256,dt=1/60):
     """Old-CAD count illustration only; deliberately NOT a playback schema."""
     geometry=copy.deepcopy(reference_plan['geometry'])
