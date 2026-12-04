@@ -1,4 +1,4 @@
-"""Headless browser and unchanged Python compiler verification; no real devices."""
+"""Windows endpoint/library client, exercised in Chromium with virtual serial ports."""
 import base64
 import csv
 import hashlib
@@ -9,15 +9,15 @@ import json
 from pathlib import Path
 import shutil
 import sys
-import tempfile
 import threading
+import time
 import unittest
 import zipfile
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'tools'))
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'tools'))
 from build_web_calibrator import build
 from web_calibrator_browser import Browser
 from vivis.hardware.feetech.protocol import goal_packet
@@ -25,171 +25,212 @@ from vivis.motion.mapping import CompiledFaceMapping
 from vivis.runtime.robot import Robot
 
 
-@unittest.skipUnless((shutil.which('chromium') or shutil.which('google-chrome')) and importlib.util.find_spec('websocket'), 'Chromium and websocket-client required for browser tests')
+@unittest.skipUnless((shutil.which('chromium') or shutil.which('google-chrome')) and importlib.util.find_spec('websocket'),'Chromium and websocket-client required')
 class WebCalibratorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.folder = ROOT / 'outputs/calibration_tests/browser'
-        cls.folder.mkdir(parents=True, exist_ok=True)
-        cls.package = cls.folder / 'client'
-        cls.archive = build(cls.package)
-        cls.browser = Browser(cls.folder)
-        cls.browser.open((cls.package / '标定工具.html').as_uri())
+        cls.folder=ROOT/'outputs/calibration_tests/endpoint_0_2_0';cls.folder.mkdir(parents=True,exist_ok=True)
+        cls.package=cls.folder/'client';cls.archive=build(cls.package);cls.browser=Browser(cls.folder)
+        cls.rows=json.loads((ROOT/'web/calibrator/examples/模拟设备范围.json').read_text())['axes']
+        cls.rows=[dict(a,id=45) if a['id']==36 else a for a in cls.rows]
+        cls.open()
 
     @classmethod
-    def tearDownClass(cls):
-        cls.browser.close()
+    def tearDownClass(cls):cls.browser.close()
 
-    def test_01_core_protocol_motion_in_real_browser(self):
-        results = self.browser.evaluate((ROOT / 'web/calibrator/tests.js').read_text())
-        (self.folder / 'javascript_results.json').write_text(json.dumps(results, ensure_ascii=False, indent=2))
-        for result in results:
-            with self.subTest(case=result['name']):
-                self.assertTrue(result['ok'], result.get('error'))
-        self.assertGreaterEqual(len(results), 24)
+    @classmethod
+    def open(cls):
+        cls.browser.open((cls.package/'标定工具.html').as_uri())
+        cls.browser.evaluate('globalThis.CALIBRATOR_TEST_DEVICES='+json.dumps(cls.rows)+';'+(ROOT/'web/calibrator/testing/demo.js').read_text())
+        cls.browser.evaluate("globalThis.confirm=()=>true;globalThis.serialRequestCount=0;if(navigator.serial)navigator.serial.requestPort=async()=>{serialRequestCount++;throw new Error('Real USB is blocked by offline testing')};")
 
-    def test_02_packet_parity_with_authoritative_python(self):
-        samples = self.browser.evaluate("""(() => {const a=[]; for(let id=2;id<=36;id++) for(const pos of [0,2047,4095]) for(const speed of [1,30,60]) a.push({id,pos,speed,raw:[...CalibratorIO.packet(254,131,[42,6,id,...CalibratorIO.bytes16(pos),0,0,...CalibratorIO.bytes16(speed)])]}); return a;})()""")
-        for row in samples:
-            self.assertEqual(row['raw'], list(goal_packet({row['id']: row['pos']}, {row['id']: row['speed']})))
+    def test_01_data_protocol_and_manual_motion(self):
+        results=self.browser.evaluate((ROOT/'web/calibrator/tests.js').read_text())
+        (self.folder/'javascript_results.json').write_text(json.dumps(results,ensure_ascii=False,indent=2))
+        self.assertGreaterEqual(len(results),26)
+        for r in results:
+            with self.subTest(case=r['name']):self.assertTrue(r['ok'],r.get('error'))
 
-    def test_03_export_compiles_identically_for_309_frames(self):
-        exported = self.browser.evaluate('CalibratorCore.runtime(CalibratorCore.fromRuntime(CALIBRATOR_DATA.runtime))')
-        baseline = json.loads((ROOT / 'web/calibrator/examples/墨甲2号原始标定.json').read_text())
-        self.assertEqual(exported, baseline)
-        with (ROOT / 'configs/schemas/blendshape_channels_61.csv').open() as stream:
-            order = next(csv.reader(stream))[2:]
-        robot = Robot(ROOT / 'configs/robots/mojia/robot.json')
-        profile = robot.motion_profile()
-        # Full-source numerical bench uses explicit sample-2 read-only ranges.
-        # Old-head axes 9/24 deliberately lack commissioned safe ranges, so do
-        # not silently invent deployment values or change the robot profile.
-        snapshot = json.loads((ROOT / 'web/calibrator/examples/模拟设备范围.json').read_text())['axes']
-        profile['motors'] = [dict(id=a['id'], neutral=2047, safe_min=a['min'], safe_max=a['max']) for a in snapshot]
-        profile['excluded_actuator_ids'] = []
-        shapes = lambda d: {s['shape']: {p['id']: p['position'] for p in s['positions']} for s in d['blendShapes']}
-        original = CompiledFaceMapping(order, shapes(baseline), profile, eye_input='blendshapes')
-        actual = CompiledFaceMapping(order, shapes(exported), profile, eye_input='blendshapes')
-        values = np.zeros((309, len(order)))
-        values[1:53, :52] = np.eye(52)
-        values[53:, :52] = np.random.default_rng(20261202).random((256, 52))
-        self.assertEqual(original.active, actual.active)
-        np.testing.assert_array_equal(original.map(values), actual.map(values))
-        latest = self.browser.evaluate('CalibratorCore.runtime(CalibratorCore.fromRuntime(CALIBRATOR_DATA.updatedRuntime))')
-        latest_baseline = json.loads((ROOT / 'web/calibrator/examples/标准头小翌12.2.json').read_text())
-        self.assertEqual(latest, latest_baseline)
-        latest_original = CompiledFaceMapping(order, shapes(latest_baseline), profile, eye_input='blendshapes')
-        latest_actual = CompiledFaceMapping(order, shapes(latest), profile, eye_input='blendshapes')
-        np.testing.assert_array_equal(latest_original.map(values), latest_actual.map(values))
-        formal = self.browser.evaluate('CalibratorCore.runtime(CalibratorCore.fromRuntime(CALIBRATOR_DATA.formalRuntime))')
-        formal_baseline = json.loads((ROOT / 'web/calibrator/examples/标准头小翌12.2_过滤±5.json').read_text())
-        self.assertEqual(formal, formal_baseline)
-        formal_original = CompiledFaceMapping(order, shapes(formal_baseline), profile, eye_input='blendshapes')
-        formal_actual = CompiledFaceMapping(order, shapes(formal), profile, eye_input='blendshapes')
-        np.testing.assert_array_equal(formal_original.map(values), formal_actual.map(values))
-        (self.folder / 'mapping_equivalence.json').write_text(json.dumps(dict(
-            frames_per_file=309, seed=20261202, eye_input='blendshapes',
-            nominal_ranges='prior Mojia2 read-only sample; not old-head deployment commissioning',
-            results=[dict(source='11.18', raw_max_difference=0, clamped_max_difference=0),
-                     dict(source='12.2 original', raw_max_difference=0, clamped_max_difference=0),
-                     dict(source='12.2 supplied formal 132', raw_max_difference=0, clamped_max_difference=0)]), indent=2))
-        (self.folder / 'exported_runtime.json').write_text(json.dumps(exported, ensure_ascii=False, indent=2))
+    def test_02_new_file_and_minimal_interface(self):
+        self.open()
+        result=self.browser.evaluate("({shapes:document.querySelectorAll('#shapes button').length,rows:document.querySelectorAll('#axes tr').length,zero:CalibratorApp.project.calibration.blendShapes.every(s=>s.posSize===0),saved:CalibratorApp.project.savedShapes.length,text:document.body.innerText})")
+        self.assertEqual(result['shapes'],52);self.assertEqual(result['rows'],35);self.assertTrue(result['zero']);self.assertEqual(result['saved'],0)
+        for word in ['AFS','口舌机构确认','模拟设备','核对报告','原始版','恢复本机草稿']:
+            self.assertNotIn(word,result['text'])
 
-    def test_04_zip_is_self_contained_and_integrity_manifest_matches(self):
-        with zipfile.ZipFile(self.archive) as package:
-            names = package.namelist()
-            self.assertTrue(all('..' not in Path(n).parts and not n.startswith('/') for n in names))
-            manifest = json.loads(package.read('client/manifest.json'))
-            for row in manifest['files']:
-                raw = package.read('client/' + row['path'])
-                self.assertEqual(hashlib.sha256(raw).hexdigest(), row['sha256'])
-            html = package.read('client/标定工具.html').decode()
-            self.assertNotIn('/home/james/', html)
-            self.assertNotIn('<script src=', html)
-            self.assertNotIn('fetch(', html)
-            self.assertNotIn('XMLHttpRequest', html)
-            self.assertIn('connect-src \'none\'', html)
-
-    def test_05_ui_edit_export_reopen_and_demo(self):
-        b = self.browser
-        result = b.evaluate("""(async () => {
-          const $=id=>document.getElementById(id), pause=ms=>new Promise(r=>setTimeout(r,ms));
-          $('sample').click(); await pause(40);
-          const tr=document.querySelector('tr[data-id="35"]'), check=tr.querySelector('input[type=checkbox]');
-          check.click(); await pause(40); const input=document.querySelector('input[data-position="35"]'); input.value=2047; input.dispatchEvent(new Event('change'));
-          const saved=JSON.stringify(CalibratorApp.project), copy=CalibratorCore.importData(saved,'test');
-          const neutral=CalibratorCore.entry(copy,CalibratorApp.shape,35);
-          const downloads=[]; URL.createObjectURL=blob=>{downloads.push(blob);return 'blob:mock'}; HTMLAnchorElement.prototype.click=function(){};
-          $('draft').checked=true; $('export').click(); await pause(20); const exported=JSON.parse(await downloads[0].text());
-          $('sample').click(); await pause(40); $('demo').click();
-          for(let i=0;i<150&&(!CalibratorApp.ctrl.scanComplete);i++) await pause(20);
-          const noWrite=CalibratorApp.ctrl.bus.port.writes.length;
-          $('hardware-confirmed').click(); $('arm').click();
-          for(let i=0;i<100&&(!CalibratorApp.ctrl.owner||CalibratorApp.ctrl.busy);i++) await pause(20);
-          $('plus1').click(); await pause(200); const sent=CalibratorApp.ctrl.lastSent.get(2);
-          $('end').click(); await pause(350);
-          return {shapes:document.querySelectorAll('#shapes button').length,axes:document.querySelectorAll('#axes tr').length,neutral,exported:exported.blendShapes[0].positions.find(p=>p.id===35),noWrite,sent,error:$('error').hidden?null:$('error').textContent,secure:isSecureContext,serial:!!navigator.serial};
+    def test_03_saved_shape_visibility_add_remove_and_draft(self):
+        self.open();b=self.browser
+        result=b.evaluate("""(async()=>{
+          const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms));
+          await CalibratorApp.ctrl.connect(new CalibratorDemo.DemoPort());
+          // Force app to refresh the inventory after a programmatic virtual connection.
+          $('new').click();await pause(30);
+          document.querySelector('tr[data-id="2"] input[type=checkbox]').click();await pause(30);
+          document.querySelector('tr[data-id="3"] input[type=checkbox]').click();await pause(30);
+          const n=document.querySelector('input[data-position="2"]');n.value=2100;n.dispatchEvent(new Event('change'));
+          $('save-shape').click();await pause(30);
+          const savedRows=document.querySelectorAll('#axes tr').length;
+          $('show-all').click();await pause(10);document.querySelector('tr[data-id="4"] input[type=checkbox]').click();await pause(30);
+          $('save-shape').click();await pause(30);const addedRows=document.querySelectorAll('#axes tr').length;
+          document.querySelector('tr[data-id="3"] input[type=checkbox]').click();await pause(30);$('save-shape').click();await pause(30);
+          const removedRows=document.querySelectorAll('#axes tr').length;
+          const blobs=[];URL.createObjectURL=blob=>{blobs.push(blob);return 'blob:test'};HTMLAnchorElement.prototype.click=function(){};
+          $('save-draft').click();await pause(20);const draft=JSON.parse(await blobs[0].text());
+          const copy=CalibratorCore.importData(JSON.stringify(draft),'draft.json');
+          return {savedRows,addedRows,removedRows,saved:copy.savedShapes.length,positions:copy.calibration.blendShapes[0].positions,limits:copy.limits.length,error:$('error').hidden?null:$('error').textContent};
         })()""")
-        self.assertEqual(result['shapes'], 52)
-        self.assertEqual(result['axes'], 35)
-        self.assertEqual(result['neutral'], dict(id=35, position=2047))
-        self.assertEqual(result['exported'], result['neutral'])
-        self.assertEqual(result['noWrite'], 0)
-        self.assertEqual(result['sent'], 2048)
-        self.assertIsNone(result['error'])
-        self.assertTrue(result['secure'])
-        self.assertTrue(result['serial'])
-        (self.folder / 'ui_results.json').write_text(json.dumps(result, ensure_ascii=False, indent=2))
-        image = b.call('Page.captureScreenshot', dict(format='png', captureBeyondViewport=False))
-        (self.folder / 'client.png').write_bytes(base64.b64decode(image['data']))
-        errors = [e for e in b.events if e.get('method') == 'Runtime.exceptionThrown']
-        self.assertEqual(errors, [])
+        self.assertEqual(result['savedRows'],2);self.assertEqual(result['addedRows'],3);self.assertEqual(result['removedRows'],2)
+        self.assertEqual(result['saved'],1);self.assertEqual(result['positions'],[dict(id=2,position=2100),dict(id=4,position=2047)])
+        self.assertEqual(result['limits'],35);self.assertIsNone(result['error'])
+        (self.folder/'ui_results.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
+        screenshot=b.call('Page.captureScreenshot',dict(format='png',captureBeyondViewport=False));(self.folder/'client.png').write_bytes(base64.b64decode(screenshot['data']))
 
-    def test_06_loopback_static_source_also_supports_offline_client(self):
-        handler = partial(SimpleHTTPRequestHandler, directory=str(self.package))
-        server = ThreadingHTTPServer(('127.0.0.1', 0), handler)
-        worker = threading.Thread(target=server.serve_forever, daemon=True)
-        worker.start()
+    def test_04_packet_parity_and_zip_contains_only_required_files(self):
+        records=self.browser.evaluate("(()=>{const rows=[];for(const id of [0,2,31,45,253])for(const position of [0,2047,4095])for(const speed of [1,30,60])rows.push({id,position,speed,raw:[...CalibratorIO.packet(254,131,[42,6,id,...CalibratorIO.bytes16(position),0,0,...CalibratorIO.bytes16(speed)])]});return rows})()")
+        for r in records:self.assertEqual(r['raw'],list(goal_packet({r['id']:r['position']},{r['id']:r['speed']})))
+        with zipfile.ZipFile(self.archive) as z:
+            names=z.namelist();self.assertEqual(len(names),5)
+            self.assertFalse(any('.afs' in n or '示例' in n or '验收步骤' in n for n in names))
+            manifest=json.loads(z.read('client/manifest.json'))
+            for r in manifest['files']:self.assertEqual(hashlib.sha256(z.read('client/'+r['path'])).hexdigest(),r['sha256'])
+            html=z.read('client/标定工具.html').decode();self.assertNotIn('/home/james',html);self.assertNotIn('fromAFS',html);self.assertNotIn('CalibratorDemo',html);self.assertNotIn('<script src=',html)
+
+    def test_05_json_roundtrip_preserves_all_formal_mapping_results(self):
+        with (ROOT/'configs/schemas/blendshape_channels_61.csv').open() as f:order=next(csv.reader(f))[2:]
+        profile=Robot(ROOT/'configs/robots/mojia/robot.json').motion_profile();profile['excluded_actuator_ids']=[]
+        profile['motors']=[dict(id=i,neutral=2047,safe_min=0,safe_max=4095) for i in range(2,37)]
+        values=np.zeros((309,len(order)));values[1:53,:52]=np.eye(52);values[53:,:52]=np.random.default_rng(20261204).random((256,52))
+        files=[ROOT/'web/calibrator/examples'/n for n in ['墨甲2号原始标定.json','标准头小翌12.2.json','标准头小翌12.2_过滤±5.json']]
+        files.append(ROOT/'web/calibrator/testing/标准头小翌12.3.json')
+        for file in files:
+            raw=json.loads(file.read_text());literal=json.dumps(raw,ensure_ascii=False)
+            exported=self.browser.evaluate(f'CalibratorCore.importData({json.dumps(literal)},"history.json").calibration')
+            self.assertEqual(exported,raw)
+            convert=lambda d:{s['shape']:{p['id']:p['position'] for p in s['positions']} for s in d['blendShapes']}
+            before=CompiledFaceMapping(order,convert(raw),profile,eye_input='blendshapes');after=CompiledFaceMapping(order,convert(exported),profile,eye_input='blendshapes')
+            np.testing.assert_array_equal(before.map(values),after.map(values))
+
+    def test_06_history_import_n_rows_and_zero_row_rule(self):
+        self.open();b=self.browser;source=ROOT/'web/calibrator/testing/标准头小翌12.3.json'
+        doc=b.call('DOM.getDocument')['root']['nodeId'];field=b.call('DOM.querySelector',dict(nodeId=doc,selector='#import'))['nodeId']
+        b.call('DOM.setFileInputFiles',dict(nodeId=field,files=[str(source)]));time.sleep(.15)
+        result=b.evaluate("({rows:document.querySelectorAll('#axes tr').length,n:CalibratorCore.shape(CalibratorApp.project,CalibratorApp.shape).posSize,saved:CalibratorApp.project.savedShapes.length})")
+        self.assertEqual(result['rows'],result['n']);self.assertGreater(result['n'],0);self.assertEqual(result['saved'],52)
+        b.evaluate("document.getElementById('show-all').click()")
+        self.assertEqual(b.evaluate("document.querySelectorAll('#axes tr').length"),35)
+
+    def test_07_native_draft_export_and_eeprom_bounds_validation(self):
+        self.open();b=self.browser
+        directory=self.folder/'downloads';directory.mkdir(exist_ok=True)
+        for p in directory.glob('*.json'):p.unlink()
+        b.call('Browser.setDownloadBehavior',dict(behavior='allow',downloadPath=str(directory)))
+        b.evaluate("document.getElementById('save-draft').click()")
+        end=time.monotonic()+5
+        while not list(directory.glob('*.json')) and time.monotonic()<end:time.sleep(.03)
+        draft=json.loads(next(directory.glob('*.json')).read_text());self.assertTrue(all(s['posSize']==0 for s in draft['calibration']['blendShapes']))
+        self.assertEqual(draft['savedShapes'],[])
+        b.evaluate("document.getElementById('export').click()")
+        self.assertIn('0/52',b.evaluate("document.getElementById('error').textContent"));self.assertEqual(b.evaluate('serialRequestCount'),0)
+        result=b.evaluate("""(async()=>{
+          const $=id=>document.getElementById(id),pause=()=>new Promise(r=>setTimeout(r,8));
+          await CalibratorApp.ctrl.connect(new CalibratorDemo.DemoPort());$('new').click();await pause();
+          document.querySelector('tr[data-id="2"] input[type=checkbox]').click();await pause();
+          const input=document.querySelector('input[data-position="2"]');input.value=2100;input.dispatchEvent(new Event('change'));
+          input.value=3000;input.dispatchEvent(new Event('change'));const rejected=CalibratorCore.shape(CalibratorApp.project,CalibratorApp.shape).positions[0].position===2100;
+          for(const s of CalibratorApp.project.calibration.blendShapes){document.querySelector(`[data-shape="${s.shape}"]`).click();await pause();$('save-shape').click();await pause();}
+          $('export').click();await pause();return {saved:CalibratorApp.project.savedShapes.length,rejected,error:$('error').hidden?null:$('error').textContent};
+        })()""")
+        self.assertEqual(result,dict(saved=52,rejected=True,error=None))
+        end=time.monotonic()+5
+        while not (directory/'新标定.json').exists() and time.monotonic()<end:time.sleep(.03)
+        exported=json.loads((directory/'新标定.json').read_text())
+        self.assertEqual(set(exported),{'blendShapes','shapeSize','version'});self.assertEqual(exported['shapeSize'],52)
+        self.assertEqual(exported['blendShapes'][0]['positions'],[dict(id=2,position=2100)])
+
+    def test_08_loopback_entry_and_no_runtime_errors(self):
+        handler=partial(SimpleHTTPRequestHandler,directory=str(self.package));server=ThreadingHTTPServer(('127.0.0.1',0),handler)
+        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         try:
             from urllib.parse import quote
-            self.browser.open(f'http://127.0.0.1:{server.server_port}/' + quote('标定工具.html'))
-            self.assertEqual(self.browser.evaluate('({secure:isSecureContext, serial:!!navigator.serial, shapes:CalibratorApp.project.shapes.length})'), dict(secure=True, serial=True, shapes=52))
-        finally:
-            server.shutdown(); server.server_close(); worker.join(timeout=3)
+            self.browser.open(f'http://127.0.0.1:{server.server_port}/'+quote('标定工具.html'))
+            self.assertTrue(self.browser.evaluate('isSecureContext&&!!navigator.serial'))
+            self.assertEqual(self.browser.evaluate('CalibratorApp.project.calibration.blendShapes.length'),52)
+        finally:server.shutdown();server.server_close();thread.join(timeout=3)
+        self.assertFalse([e for e in self.browser.events if e.get('method')=='Runtime.exceptionThrown'])
 
-    def test_07_import_inputs_through_real_file_controls(self):
-        self.browser.open((self.package / '标定工具.html').as_uri())
-        samples = ROOT / 'web/calibrator/examples'
-        bom_file = self.folder / 'UTF8_BOM.json'
-        bom_file.write_bytes(b'\xef\xbb\xbf' + (samples / '标准头小翌12.2.json').read_bytes())
-        for file, expected_sources, expected_entries in [(samples / '标准头小翌11.18.afs', 1, 153), (samples / '墨甲2号原始标定.json', 2, 153), (samples / '标准头小翌12.2.json', 3, 136), (bom_file, 4, 136)]:
-            doc = self.browser.call('DOM.getDocument')['root']['nodeId']
-            selector = self.browser.call('DOM.querySelector', dict(nodeId=doc, selector='#import'))['nodeId']
-            self.browser.call('DOM.setFileInputFiles', dict(nodeId=selector, files=[str(file)]))
-            import time
-            time.sleep(.2)
-            value = self.browser.evaluate('({sources:CalibratorApp.project.sources.length, entries:CalibratorApp.report().participatingEntries, error:document.getElementById("error").hidden?null:document.getElementById("error").textContent})')
-            self.assertIsNone(value['error'])
-            self.assertEqual(value['entries'], expected_entries)
-            self.assertEqual(value['sources'], expected_sources)
-            self.assertEqual(self.browser.evaluate('CalibratorApp.project.sources.at(-1).sha256'), hashlib.sha256(file.read_bytes()).hexdigest())
+    def test_09_real_pointer_preview_is_explicit_and_stops_on_release(self):
+        self.open();b=self.browser
+        b.evaluate('CalibratorApp.ctrl.options.probeTimeoutMs=2;globalThis.testPort=new CalibratorDemo.DemoPort();navigator.serial.requestPort=async()=>testPort')
+        def click(selector,hold=0):
+            point=b.evaluate(f'(()=>{{const r=document.querySelector({json.dumps(selector)}).getBoundingClientRect();return {{x:r.x+r.width/2,y:r.y+r.height/2}};}})()')
+            b.call('Input.dispatchMouseEvent',dict(type='mousePressed',button='left',clickCount=1,**point))
+            if hold:time.sleep(hold)
+            b.call('Input.dispatchMouseEvent',dict(type='mouseReleased',button='left',clickCount=1,**point))
+        click('#connect')
+        end=time.monotonic()+10
+        while not b.evaluate('CalibratorApp.ctrl.ready&&!CalibratorApp.ctrl.busy') and time.monotonic()<end:time.sleep(.05)
+        self.assertTrue(b.evaluate('CalibratorApp.ctrl.ready'));self.assertEqual(b.evaluate('testPort.writes.length'),0)
+        b.evaluate("document.querySelector('tr[data-id=\"2\"] input[type=checkbox]').click()")
+        time.sleep(.03)
+        b.evaluate("const endpoint=document.querySelector('input[data-position=\"2\"]');endpoint.value=2200;endpoint.dispatchEvent(new Event('change'))")
+        self.assertEqual(b.evaluate('testPort.writes.length'),0)
+        click('[data-trial="2"]',hold=.7)
+        end=time.monotonic()+5
+        while b.evaluate('!!CalibratorApp.ctrl.operation') and time.monotonic()<end:time.sleep(.03)
+        result=b.evaluate('({position:CalibratorIO.u16(testPort.devices.get(2).b,56),speed:CalibratorIO.u16(testPort.devices.get(2).b,46),writes:testPort.writes.length,eeprom:testPort.writes.some(w=>w.address<40),other:testPort.writes.some(w=>w.id!==2)})')
+        self.assertGreater(result['position'],2047);self.assertLess(result['position'],2200);self.assertEqual(result['speed'],600)
+        self.assertFalse(result['eeprom']);self.assertFalse(result['other'])
+        time.sleep(.2);self.assertEqual(b.evaluate('testPort.writes.length'),result['writes'])
+        b.evaluate('CalibratorApp.ctrl.disconnect()')
 
-    def test_08_latest_sample_button_uses_own_metadata(self):
-        result = self.browser.evaluate("""(async () => {document.getElementById('latest-sample').click(); await new Promise(r=>setTimeout(r,30)); return {entries:CalibratorApp.report().participatingEntries,fileConflicts:CalibratorApp.report().fileConflicts,source:CalibratorApp.project.sources[0].name,hasLegacyRanges:CalibratorApp.project.axes.some(a=>a.fileMin!==null),captureDisabled:document.getElementById('capture').disabled,states:CalibratorApp.ctrl.states.size,sent:document.getElementById('sent').textContent};})()""")
-        self.assertEqual(result, dict(entries=136, fileConflicts=0, source='标准头小翌12.2.json', hasLegacyRanges=False, captureDisabled=True, states=0, sent='—'))
+    def test_10_manual_library_create_download_reopen_and_edit(self):
+        self.open();b=self.browser
+        directory=self.folder/'library_downloads';directory.mkdir(exist_ok=True)
+        for p in directory.glob('*.json'):p.unlink()
+        b.call('Browser.setDownloadBehavior',dict(behavior='allow',downloadPath=str(directory)))
+        result=b.evaluate("""(async()=>{
+          const $=id=>document.getElementById(id),pause=()=>new Promise(r=>setTimeout(r,15));
+          $('mode-library').click();await pause();$('save-draft').click();await pause();const namedFirst=$('error').textContent.includes('先填写');
+          CalibratorApp.ctrl.options.probeTimeoutMs=2;await CalibratorApp.ctrl.connect(new CalibratorDemo.DemoPort());
+          $('mode-calibration').click();await pause();$('mode-library').click();await pause();
+          $('name').value='小翌表情库12.3.json';$('name').dispatchEvent(new Event('change'));
+          $('expression-name').value='温和微笑';$('expression-name').dispatchEvent(new Event('change'));
+          for(const [id,value] of [[45,2050],[2,2100]]){
+            document.querySelector(`tr[data-id="${id}"] input[type=checkbox]`).click();await pause();
+            const n=document.querySelector(`input[data-position="${id}"]`);n.value=value;n.dispatchEvent(new Event('change'));
+          }
+          $('save-shape').click();await pause();const alwaysAll=document.querySelectorAll('#axes tr').length===35;
+          $('add-expression').click();await pause();$('expression-name').value='期待';$('expression-name').dispatchEvent(new Event('change'));
+          document.querySelector('tr[data-id="3"] input[type=checkbox]').click();await pause();
+          // Unfinished last expression is included in the downloadable library.
+          $('save-draft').click();await pause();
+          $('mode-calibration').click();await pause();const calibrationUntouched=CalibratorApp.project.calibration.blendShapes.every(s=>s.posSize===0);
+          $('mode-library').click();await pause();
+          return {namedFirst,alwaysAll,calibrationUntouched,shape:CalibratorApp.shape,hidden:[$('export').hidden,$('show-all-label').hidden],writes:CalibratorApp.ctrl.bus.port.writes.length,error:$('error').hidden?null:$('error').textContent};
+        })()""")
+        self.assertEqual(result,dict(namedFirst=True,alwaysAll=True,calibrationUntouched=True,shape='pose_6',hidden=[True,True],writes=0,error=None))
+        file=directory/'小翌表情库12.3.json'
+        end=time.monotonic()+5
+        while not file.exists() and time.monotonic()<end:time.sleep(.03)
+        raw=json.loads(file.read_text());self.assertEqual(raw['schema'],'yinao-expression-library-1.0');self.assertNotIn('calibration',raw)
+        self.assertEqual(len(raw['expressions']),6);self.assertEqual(raw['expressions'][0]['name'],'温和微笑')
+        self.assertEqual(raw['expressions'][0]['positions'],[dict(id=2,position=2100),dict(id=45,position=2050)])
+        self.assertEqual(raw['savedExpressions'],['pose_1']);self.assertEqual(raw['expressions'][5]['posSize'],1)
+        self.assertTrue(all(s['intensity']==1 for s in raw['expressions']))
+        self.open();doc=b.call('DOM.getDocument')['root']['nodeId'];field=b.call('DOM.querySelector',dict(nodeId=doc,selector='#import'))['nodeId']
+        b.call('DOM.setFileInputFiles',dict(nodeId=field,files=[str(file)]));time.sleep(.15)
+        edited=b.evaluate("""(async()=>{
+          const $=id=>document.getElementById(id),pause=()=>new Promise(r=>setTimeout(r,15));
+          const rows=[...document.querySelectorAll('#axes tr')].map(r=>Number(r.dataset.id));
+          document.querySelector('tr[data-id="45"] input[type=checkbox]').click();await pause();$('save-shape').click();await pause();
+          $('add-expression').click();await pause();$('expression-name').value='<img src=x onerror=alert(1)>';$('expression-name').dispatchEvent(new Event('change'));
+          $('save-draft').click();await pause();
+          return {isLibrary:CalibratorCore.isLibrary(CalibratorApp.project),rows,remaining:CalibratorApp.project.expressions[0].positions,length:CalibratorApp.project.expressions.length,images:document.querySelectorAll('img').length,error:$('error').hidden?null:$('error').textContent,serial:serialRequestCount};
+        })()""")
+        self.assertTrue(edited['isLibrary']);self.assertEqual(edited['rows'],sorted(r['id'] for r in self.rows))
+        self.assertEqual(edited['remaining'],[dict(id=2,position=2100)]);self.assertEqual(edited['length'],7)
+        self.assertEqual(edited['images'],0);self.assertEqual(edited['serial'],0);self.assertIsNone(edited['error'])
+        screenshot=b.call('Page.captureScreenshot',dict(format='png',captureBeyondViewport=False));(self.folder/'library.png').write_bytes(base64.b64decode(screenshot['data']))
 
-    def test_09_formal_sample_and_raw_sample_remain_distinct(self):
-        self.browser.open((self.package / '标定工具.html').as_uri())
-        self.assertEqual(self.browser.evaluate('CalibratorApp.report().participatingEntries'), 132)
-        self.assertEqual(self.browser.evaluate('CalibratorCore.runtime(CalibratorApp.project)'), json.loads((ROOT / 'web/calibrator/examples/标准头小翌12.2_过滤±5.json').read_text()))
-        self.browser.evaluate('document.getElementById("latest-sample").click()')
-        import time
-        time.sleep(.05)
-        self.assertEqual(self.browser.evaluate('CalibratorApp.report().participatingEntries'), 136)
-        self.browser.evaluate('document.getElementById("formal-sample").click()')
-        time.sleep(.05)
-        self.assertEqual(self.browser.evaluate('CalibratorApp.report().participatingEntries'), 132)
 
-
-if __name__ == '__main__':
-    unittest.main()
+if __name__=='__main__':unittest.main()

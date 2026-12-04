@@ -1,59 +1,18 @@
 <!doctype html>
-<html lang="zh-CN">
-<head>
+<html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>翌脑科技 · 灵巧仿生脸标定台</title>
-<style>/*__STYLE__*/</style>
-</head>
-<body>
-<header><div><span class="eyebrow">翌脑科技 · 标定工作台</span><h1>灵巧仿生脸 <small>52表情位置标定</small></h1></div><span id="mode" class="badge">离线编辑</span><span class="version">v0.1.1</span></header>
-<section class="toolbar" aria-label="工程操作">
-  <button id="formal-sample">12.2正式版 · 132项</button><button id="latest-sample">12.2原始版 · 136项</button><button id="sample">11.18对照</button><button id="new">新建工程</button>
-  <label class="button">导入 AFS / JSON<input id="import" type="file" accept=".afs,.json" hidden></label>
-  <button id="save">保存工程</button><button id="restore">恢复本机草稿</button>
-  <button id="export" class="primary">导出运行JSON</button><button id="report">导出核对报告</button>
-</section>
-<div class="notice">编辑滑杆只修改工程。真机试摆须先只读核对，再接管单轴、按住试摆。不会自动回中，不写EEPROM。</div>
-<div id="error" role="alert" hidden></div>
-<main>
-<aside>
-  <div class="section-label">01 / 基础表情 <span id="shape-count">52</span></div>
-  <input id="search" type="search" placeholder="搜索名称 / 中文" aria-label="搜索表情">
-  <nav id="shapes" aria-label="52个基础表情"></nav>
-</aside>
-<section class="workspace">
-  <div class="project-line"><label>工程名称 <input id="project-name" maxlength="100"></label><span id="stats"></span></div>
-  <div class="title-line"><div><div class="section-label">02 / 编辑当前表情</div><h2 id="shape-title"></h2><div id="shape-zh" class="muted"></div></div><div class="legend">勾选 = 参与此表情<br>未勾选的中位记录不会导出</div></div>
-  <div class="table-wrap"><table><thead><tr><th>参与</th><th>舵机 / 机构</th><th>文件范围 / 本次设备范围</th><th>端点位置（计数）</th><th>选轴</th></tr></thead><tbody id="axes"></tbody></table></div>
-  <div id="audit" class="audit"></div>
-  <label class="check"><input id="draft" type="checkbox">允许导出“待核验”草稿（离线、模拟、越限或配置有疑问时需勾选）</label>
-  <p class="muted">运行JSON只记录52个表情的参与轴与端点。权重合成仍由Orin现有Python执行；本工具不提供混合表情播放。</p>
-</section>
-<section class="device">
-  <div class="section-label">03 / 设备与手动试摆</div>
-  <div class="connection"><button id="connect" class="primary">连接USB串口</button><button id="demo">模拟设备</button><button id="disconnect">断开</button></div>
-  <label class="check"><input id="all-ports" type="checkbox">显示其他USB串口（默认CH343）</label>
-  <p id="browser-support" class="muted"></p>
-  <div id="status" role="status" class="status">尚未连接设备</div>
-  <label class="check"><input id="hardware-confirmed" type="checkbox">已用厂家工具确认本机中位、限位及机构装配；已关闭其他串口程序</label>
-  <h3 id="selected-title">请选择一轴</h3>
-  <div class="readouts"><div>请求位置<strong id="requested">—</strong></div><div>已发目标<strong id="sent">—</strong></div><div>编码器反馈<strong id="feedback">—</strong></div><div>到位状态<strong id="settled">未接管</strong></div></div>
-  <p id="telemetry" class="muted">仿真数据不代表实机核验。</p>
-  <div class="controls"><button id="arm">接管此轴</button><button id="capture">采纳当前位置</button></div>
-  <div class="controls"><button id="minus5">−5</button><button id="minus1">−1</button><button id="plus1">+1</button><button id="plus5">+5</button></div>
-  <button id="hold" class="hold">按住低速试摆 → 当前请求</button>
-  <button id="stop" class="stop">停止新目标 · 保持扭矩</button>
-  <div class="controls"><button id="end">结束控制 · 恢复原速度</button><button id="release">释放当前轴扭矩</button></div>
-  <details><summary>口舌机构确认</summary><p>先在厂家工具里确认舌部2047中位及下颌开口避让位置。此处只保存约束，不会自动摆动。</p><label>下颌开口避让位置 <input id="jaw-clearance" type="number" min="0" max="4095" placeholder="未确认"></label><label class="check"><input id="oral-confirmed" type="checkbox">已现场核实上述位置与口舌避让关系</label></details>
-  <details><summary>控制边界与操作记录</summary><p>每次仅一轴；标称低速30计数/秒，单段≤6计数；按住最长30秒。32/33/34颈部仅可查看，不单独试摆。浏览器不是硬实时控制器；失联时最后一小段仍可能完成，不能据此承诺立即停机。</p><pre id="log"></pre></details>
-</section>
-</main>
-<footer>先确认设备，再记录表达。<span>本机离线运行 · 无云服务 · 不修改永久参数</span></footer>
-<script>/*__DATA__*/</script>
-<script>/*__CORE__*/</script>
-<script>/*__SERIAL__*/</script>
-<script>/*__DEMO__*/</script>
-<script>/*__MOTION__*/</script>
-<script>/*__APP__*/</script>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';connect-src 'none';object-src 'none';base-uri 'none';form-action 'none'">
+<title>翌脑科技 · 表情标定</title><style>/*__STYLE__*/</style>
+</head><body>
+<header><div><h1>表情标定</h1><span>翌脑科技 · v0.2.0</span></div><button id="connect">连接串口</button><button id="stop" class="stop" disabled>停止</button></header>
+<div class="modes" aria-label="工作类型"><button id="mode-calibration" aria-pressed="true" class="active">52基础表情</button><button id="mode-library" aria-pressed="false">综合表情库</button></div>
+<div class="toolbar"><label>文件名 <input id="name" maxlength="100" aria-label="文件名"></label><button id="new">新建</button><label class="button">打开JSON<input id="import" type="file" accept=".json" hidden></label><button id="save-draft">保存草稿</button><button id="export" class="primary">导出JSON</button><span id="progress">已保存 0/52</span></div>
+<div id="status" role="status"></div><div id="error" role="alert" hidden></div>
+<main><aside><div class="aside-heading"><div id="aside-label" class="aside-label">52个基础表情</div><button id="add-expression" hidden>新增表情</button></div><nav id="shapes" aria-label="表情列表"></nav></aside>
+<section><div class="title"><div><h2 id="shape-name"></h2><input id="expression-name" aria-label="综合表情名称" maxlength="60" hidden><small id="shape-code"></small></div><label id="show-all-label" class="check"><input id="show-all" type="checkbox">显示全部舵机</label><button id="save-shape" class="primary">保存当前表情</button></div>
+<div class="hint"><span id="empty"></span><span id="saved-state"></span></div>
+<table><thead><tr><th>参与</th><th>舵机ID</th><th>物理限位（只读）</th><th id="position-heading">端点位置</th><th>低速试摆</th></tr></thead><tbody id="axes"></tbody></table>
+<p id="footnote" class="footnote">勾选参与舵机，设置端点后保存当前表情。退出前请保存草稿。只读物理限位，不写EEPROM。</p>
+</section></main>
+<script>/*__DATA__*/</script><script>/*__CORE__*/</script><script>/*__SERIAL__*/</script><script>/*__MOTION__*/</script><script>/*__APP__*/</script>
 </body></html>

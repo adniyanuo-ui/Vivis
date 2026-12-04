@@ -56,6 +56,11 @@ class Browser:
                     raise RuntimeError(message['error'])
                 return message.get('result', {})
             self.events.append(message)
+            # Test navigation deliberately discards the prior test's work. A real
+            # pointer gesture activates Chromium's native beforeunload dialog.
+            if message.get('method') == 'Page.javascriptDialogOpening' and message.get('params', {}).get('type') == 'beforeunload':
+                self.counter += 1
+                self.socket.send(json.dumps(dict(id=self.counter, method='Page.handleJavaScriptDialog', params=dict(accept=True))))
 
     def evaluate(self, expression):
         value = self.call('Runtime.evaluate', dict(expression=expression, awaitPromise=True, returnByValue=True))

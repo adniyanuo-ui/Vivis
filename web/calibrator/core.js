@@ -1,12 +1,12 @@
-/* Calibration data only. Runtime weight mixing remains authoritative Python. */
+/* Endpoint data only. No EEPROM writes, AFS or weight mixing. */
 (() => {
   'use strict';
-  const SCHEMA = 'yinao-calibration-project-1.0';
-  const IDS = Array.from({length: 35}, (_, i) => i + 2);
+  const SCHEMA = 'yinao-calibration-draft-2.0';
+  const LIBRARY_SCHEMA = 'yinao-expression-library-1.0';
+  const IDS = Array.from({length: 254}, (_, i) => i);
+  const DEFAULT_IDS = Array.from({length: 35}, (_, i) => i + 2);
   const NECK = new Set([32, 33, 34]);
-  const ORAL = new Set([29, 31, 35, 36]);
   const clone = value => JSON.parse(JSON.stringify(value));
-  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const integer = (v, lo, hi, label) => {
     if (!Number.isInteger(v) || v < lo || v > hi) throw new Error(`${label}必须是${lo}—${hi}的整数`);
     return v;
@@ -59,123 +59,117 @@
     const result = value(0); space(); if (i !== text.length) throw new Error('JSON末尾有多余内容');
     return result;
   }
-  function names() { return globalThis.CALIBRATOR_DATA.channels.slice(); }
-  function axisBase(id) {
-    const row = globalThis.CALIBRATOR_DATA.roles.find(a => a.id === id);
-    return {id, name: row?.name || `舵机${id}`, modelExpected: id >= 31 && id <= 35 ? 10760 : 521,
-      neutral: 2047, fileMin: null, fileMax: null};
-  }
-  function blank(name = '新标定工程') {
-    return {schema: SCHEMA, name, version: 1, axes: IDS.map(axisBase),
-      shapes: names().map(shape => ({shape, positions: []})),
-      safety: {oralConfirmed: false, jawClearance: null, tongueNeutral: 2047},
-      sources: [], updatedAt: new Date().toISOString()};
-  }
-  function validShapeList(rows, key) {
-    if (!Array.isArray(rows) || rows.length !== 52) throw new Error('必须包含52个基础表情');
+  const names = () => CALIBRATOR_DATA.channels.slice();
+  function calibration(raw) {
+    if (!raw || raw.version !== '1.0.0' || raw.shapeSize !== 52 || !Array.isArray(raw.blendShapes) || raw.blendShapes.length !== 52) throw new Error('请选择包含52个表情的标定JSON或本工具草稿');
     const known = new Set(names()), seen = new Set();
-    for (const row of rows) {
-      if (!row || !known.has(row[key]) || seen.has(row[key])) throw new Error(`未知或重复表情：${row?.[key]}`);
-      seen.add(row[key]);
-    }
-  }
-  function positions(rows, allowed = IDS) {
-    if (!Array.isArray(rows) || rows.length > 35) throw new Error('舵机条目数无效');
-    const seen = new Set(), valid = new Set(allowed);
-    return rows.map(r => {
-      if (!r || !valid.has(r.id) || seen.has(r.id)) throw new Error(`无效或重复舵机ID：${r?.id}`);
-      seen.add(r.id); return {id: r.id, position: integer(r.position, 0, 4095, '位置')};
+    const blendShapes = raw.blendShapes.map(s => {
+      if (!s || !known.has(s.shape) || seen.has(s.shape) || !Array.isArray(s.positions) || s.positions.length > 254 || s.posSize !== s.positions.length) throw new Error('表情名称、数量或posSize不正确');
+      seen.add(s.shape); const ids = new Set();
+      const positions = s.positions.map(p => {
+        if (!p || ids.has(p.id)) throw new Error('表情中有重复舵机');
+        integer(p.id, 0, 253, '舵机ID'); integer(p.position, 0, 4095, '端点'); ids.add(p.id);
+        return {id:p.id, position:p.position};
+      });
+      return {posSize:positions.length, positions, shape:s.shape};
     });
+    return {blendShapes, shapeSize:52, version:'1.0.0'};
   }
-  function fromAFS(data, sourceName = '导入.afs') {
-    if (!data || data.version !== '1.0.0' || data.shapeSize !== 52) throw new Error('不支持的AFS版本或表情数量');
-    validShapeList(data.blenShapes, 'blendShape');
-    const p = blank(sourceName.replace(/\.afs$/i, '')), metadata = new Map();
-    p.shapes = data.blenShapes.map(s => {
-      const rows = positions(s.servoInofs);
-      for (const a of s.servoInofs) {
-        const info = {id: a.id, name: String(a.descZh || a.descEn || `舵机${a.id}`).slice(0, 80),
-          fileMin: integer(a.minPosition, 0, 4095, '文件下限'), fileMax: integer(a.maxPosition, 0, 4095, '文件上限')};
-        if (info.fileMin > info.fileMax) throw new Error(`ID${a.id}文件上下限颠倒`);
-        if (metadata.has(a.id) && JSON.stringify(metadata.get(a.id)) !== JSON.stringify(info)) throw new Error(`ID${a.id}在AFS中重复保存的资料冲突，请先核对`);
-        metadata.set(a.id, info);
-      }
-      return {shape: s.blendShape, positions: rows.filter(r => r.position !== 2047)};
-    });
-    p.axes = p.axes.map(a => ({...a, ...(metadata.get(a.id) || {})}));
-    p.sources.push({name: sourceName, format: 'afs', participation: '按非中位建议，需核对', importedAt: new Date().toISOString(), original: clone(data)});
-    return p;
+  function blank(name = '新标定') {
+    return {schema:SCHEMA, name, calibration:{blendShapes:names().map(shape => ({posSize:0, positions:[], shape})), shapeSize:52, version:'1.0.0'}, savedShapes:[], limits:[]};
   }
-  function fromRuntime(data, base = null, sourceName = '导入.json') {
-    if (!data || data.version !== '1.0.0' || data.shapeSize !== 52) throw new Error('不支持的运行JSON版本或表情数量');
-    validShapeList(data.blendShapes, 'shape'); const p = base ? clone(base) : blank(sourceName.replace(/\.json$/i, ''));
-    p.shapes = data.blendShapes.map(s => {
-      const values = positions(s.positions);
-      if (s.posSize !== values.length) throw new Error(`${s.shape}的posSize与条目数不一致`);
-      return {shape: s.shape, positions: values};
-    });
-    p.sources.push({name: sourceName, format: 'runtime-json', participation: '保留全部显式参与项，包括中位端点', importedAt: new Date().toISOString()});
-    return validate(p);
+  const isLibrary = p => p?.schema === LIBRARY_SCHEMA;
+  const entries = p => isLibrary(p) ? p.expressions : p.calibration.blendShapes;
+  const key = s => s.id ?? s.shape;
+  const saved = p => isLibrary(p) ? p.savedExpressions : p.savedShapes;
+  function blankLibrary() {
+    return {schema:LIBRARY_SCHEMA,version:'1.0.0',name:'',expressions:['微笑','大笑','悲伤','生气','担忧'].map((name,i)=>({id:`pose_${i+1}`,name,intensity:1.0,posSize:0,positions:[]})),savedExpressions:[],limits:[]};
+  }
+  function expressionName(value) {
+    if (typeof value !== 'string' || !value.trim() || value.trim().length > 60) throw new Error('表情名称应为1—60字');
+    return value.trim();
+  }
+  function rename(p,id,name) {
+    if (!isLibrary(p)) throw new Error('只有综合表情可以改名');
+    name=expressionName(name);
+    if (p.expressions.some(s=>s.id!==id&&s.name===name)) throw new Error('已有同名表情');
+    const s=shape(p,id);if(!s)throw new Error('没有这个表情');s.name=name;
+  }
+  function addExpression(p,name) {
+    if (!isLibrary(p)) throw new Error('请先切换到综合表情库');
+    name=expressionName(name);
+    if(p.expressions.some(s=>s.name===name))throw new Error('已有同名表情');
+    if(p.expressions.length>=256)throw new Error('一个表情库最多256个表情');
+    let i=1;while(p.expressions.some(s=>s.id===`pose_${i}`))i++;
+    const s={id:`pose_${i}`,name,intensity:1.0,posSize:0,positions:[]};p.expressions.push(s);return s.id;
   }
   function validate(raw) {
-    if (!raw || raw.schema !== SCHEMA || raw.version !== 1) throw new Error('不支持的标定工程格式');
+    if (!raw || ![SCHEMA,LIBRARY_SCHEMA].includes(raw.schema) || typeof raw.name !== 'string' || (!isLibrary(raw)&&!raw.name.trim()) || raw.name.length > 100) throw new Error('草稿或文件名称不正确');
     const p = clone(raw);
-    if (typeof p.name !== 'string' || !p.name.trim() || p.name.length > 100) throw new Error('工程名称应为1—100字');
-    if (!Array.isArray(p.axes) || p.axes.length !== 35) throw new Error('工程必须有35轴资料，未参与轴也需保留');
-    const seen = new Set();
-    for (const a of p.axes) {
-      if (!IDS.includes(a.id) || seen.has(a.id)) throw new Error('工程轴ID无效或重复');
-      seen.add(a.id); integer(a.neutral, 0, 4095, '中位');
-      if (typeof a.name !== 'string' || a.name.length > 80) throw new Error('轴名称无效');
-      if (a.modelExpected !== axisBase(a.id).modelExpected) throw new Error(`ID${a.id}型号预期不匹配本版适配器`);
-      for (const k of ['fileMin', 'fileMax']) if (a[k] !== null) integer(a[k], 0, 4095, '工程范围');
-      if ((a.fileMin === null) !== (a.fileMax === null) || a.fileMin > a.fileMax) throw new Error('工程范围无效');
+    if(isLibrary(p)) {
+      if(p.version!=='1.0.0'||!Array.isArray(p.expressions)||!p.expressions.length||p.expressions.length>256)throw new Error('表情库版本或表情数量不正确');
+      const ids=new Set(),labels=new Set();
+      for(const s of p.expressions) {
+        if(!s||typeof s.id!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(s.id)||ids.has(s.id))throw new Error('综合表情ID重复或无效');
+        ids.add(s.id);s.name=expressionName(s.name);if(labels.has(s.name))throw new Error('综合表情名称重复');labels.add(s.name);
+        if(s.intensity!==1||!Array.isArray(s.positions)||s.positions.length>254||s.posSize!==s.positions.length)throw new Error('综合表情须保存100%姿态，posSize必须与参与舵机数一致');
+        const axes=new Set();
+        for(const a of s.positions){if(!a||axes.has(a.id))throw new Error('综合表情中有重复舵机');integer(a.id,0,253,'舵机ID');integer(a.position,0,4095,'位置');axes.add(a.id);}
+        s.positions.sort((a,b)=>a.id-b.id);
+      }
+    } else p.calibration = calibration(p.calibration);
+    const progress=saved(p),keys=entries(p).map(key);
+    if (!Array.isArray(progress) || new Set(progress).size !== progress.length || progress.some(s => !keys.includes(s))) throw new Error('文件保存进度不正确');
+    if (!Array.isArray(p.limits) || p.limits.length > 254) throw new Error('草稿限位资料不正确');
+    const ids = new Set();
+    for (const a of p.limits) {
+      integer(a.id,0,253,'舵机ID'); integer(a.min,0,4095,'物理下限'); integer(a.max,0,4095,'物理上限');
+      if (ids.has(a.id) || a.min >= a.max) throw new Error('草稿限位重复或无效'); ids.add(a.id);
     }
-    validShapeList(p.shapes, 'shape'); p.shapes = p.shapes.map(s => ({shape: s.shape, positions: positions(s.positions)}));
-    if (!p.safety || typeof p.safety.oralConfirmed !== 'boolean') throw new Error('机构约束资料无效');
-    integer(p.safety.tongueNeutral, 0, 4095, '舌部中位');
-    if (p.safety.jawClearance !== null) integer(p.safety.jawClearance, 0, 4095, '开口避让位置');
-    if (!Array.isArray(p.sources) || p.sources.length > 30) throw new Error('来源记录无效或过多');
     return p;
   }
-  function importData(text, name, base = null) {
+  function importData(text, filename) {
     const d = parseJSON(text);
-    if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('文件根节点必须是JSON对象');
-    if (d.schema === SCHEMA) return validate(d);
-    if (own(d, 'blenShapes')) return fromAFS(d, name);
-    if (own(d, 'blendShapes')) return fromRuntime(d, base, name);
-    throw new Error('未识别文件格式，请选择AFS、运行JSON或本工具的工程JSON');
+    if ([SCHEMA,LIBRARY_SCHEMA].includes(d?.schema)) return validate(d);
+    const p = blank(filename.replace(/\.json$/i,'')); p.calibration = calibration(d); p.savedShapes = p.calibration.blendShapes.map(s => s.shape); return p;
   }
-  function entry(project, shape, id) { return project.shapes.find(s => s.shape === shape)?.positions.find(p => p.id === id); }
-  function setEntry(project, shape, id, selected, position) {
-    integer(id, 2, 36, 'ID'); integer(position, 0, 4095, '位置');
-    const s = project.shapes.find(s => s.shape === shape); if (!s) throw new Error('表情不存在');
-    s.positions = s.positions.filter(p => p.id !== id);
-    if (selected) s.positions.push({id, position});
-    s.positions.sort((a, b) => a.id - b.id); project.updatedAt = new Date().toISOString();
+  const shape = (p, name) => entries(p).find(s => key(s) === name);
+  function setEntry(p, name, id, selected, value) {
+    integer(id,0,253,'舵机ID'); integer(value,0,4095,'端点'); const s = shape(p,name); if (!s) throw new Error('没有这个表情');
+    const existing = s.positions.find(x => x.id === id);
+    if (!selected) s.positions = s.positions.filter(x => x.id !== id);
+    else if (existing) existing.position = value;
+    else { s.positions.push({id,position:value}); s.positions.sort((a,b) => a.id-b.id); }
+    s.posSize = s.positions.length;
+    const field=isLibrary(p)?'savedExpressions':'savedShapes';p[field]=p[field].filter(n => n !== name);
   }
-  function runtime(project) {
-    const p = validate(project);
-    return {blendShapes: p.shapes.map(s => ({posSize: s.positions.length, positions: clone(s.positions), shape: s.shape})), shapeSize: 52, version: '1.0.0'};
-  }
-  function audit(project, live = new Map()) {
-    const issues = []; const axes = new Map(project.axes.map(a => [a.id, a]));
-    for (const a of project.axes) if (a.neutral !== 2047) issues.push({kind: 'neutral', severity: 'error', id: a.id, message: '当前Orin配置未核验非2047中位'});
-    for (const s of project.shapes) for (const e of s.positions) {
-      const a = axes.get(e.id), state = live.get(e.id);
-      if (NECK.has(e.id)) issues.push({kind: 'neck', severity: 'error', shape: s.shape, id: e.id, target: e.position, message: '当前52通道播放器不接管颈部，需另行处理'});
-      if (a.fileMin !== null && (e.position < a.fileMin || e.position > a.fileMax)) issues.push({kind: 'file-limit', severity: 'warning', shape: s.shape, id: e.id, target: e.position, min: a.fileMin, max: a.fileMax, message: '超出导入文件范围'});
-      if (state && !state.error && (e.position < state.min || e.position > state.max)) issues.push({kind: 'device-limit', severity: 'error', shape: s.shape, id: e.id, target: e.position, min: state.min, max: state.max, message: '超出本次读到的EEPROM范围'});
+  function boundsError(s, limits) {
+    for (const p of s.positions) {
+      const l = limits.get(p.id);
+      if (!l || l.error) return `ID${p.id}没有读到物理限位，请连接后再保存`;
+      if (p.position < l.min || p.position > l.max) return `ID${p.id}端点${p.position}超出物理限位${l.min}—${l.max}`;
     }
-    if (!live.size) issues.push({kind: 'unverified', severity: 'warning', message: '未连接设备，本工程尚未做本次硬件核对'});
-    return {schema: 'yinao-calibration-check-1.0', checkedAt: new Date().toISOString(), project: project.name,
-      mappingPolicy: '运行时以Orin现有Python为准；网页仅记录位置端点',
-      shapes: 52, participatingEntries: project.shapes.reduce((n, s) => n + s.positions.length, 0),
-      fileConflicts: issues.filter(i => i.kind === 'file-limit').length,
-      deviceConflicts: issues.filter(i => i.kind === 'device-limit').length,
-      realHardwareVerified: live.size === 35 && [...live.values()].every(s => !s.error && s.source === 'serial'),
-      issues, device: [...live.values()].map(s => ({...s}))};
+    return null;
   }
-  globalThis.CalibratorCore = {SCHEMA, IDS, NECK, ORAL, clone, integer, parseJSON, names, blank, fromAFS, fromRuntime,
-    validate, importData, entry, setEntry, runtime, audit};
+  function saveShape(p, name, limits) {
+    const s = shape(p,name), error = boundsError(s,limits); if (error) throw new Error(error);
+    if (!saved(p).includes(name)) saved(p).push(name);
+  }
+  function runtime(p, limits) {
+    p = validate(p);
+    if(isLibrary(p))throw new Error('综合表情库请使用“保存表情库”');
+    if (p.savedShapes.length !== 52) throw new Error(`已保存${p.savedShapes.length}/52个表情；请继续设置，或先保存草稿`);
+    for (const s of p.calibration.blendShapes) { const error = boundsError(s,limits); if (error) throw new Error(`${s.shape}：${error}`); }
+    return clone(p.calibration);
+  }
+  function visibleIds(p, name, inventory, showAll, editingIds = []) {
+    const rows = shape(p,name).positions;
+    return (isLibrary(p) || showAll || rows.length === 0 ? [...new Set([...inventory,...rows.map(x => x.id)])] : [...new Set([...rows.map(x => x.id),...editingIds])]).sort((a,b) => a-b);
+  }
+  function libraryFile(p) {
+    if(!isLibrary(p))throw new Error('不是综合表情库');
+    if(!p.name.trim())throw new Error('请先填写表情库文件名，例如“小翌表情库12.3”');
+    return validate(p);
+  }
+  globalThis.CalibratorCore = {SCHEMA,LIBRARY_SCHEMA,IDS,DEFAULT_IDS,NECK,clone,integer,parseJSON,names,blank,blankLibrary,isLibrary,entries,key,saved,rename,addExpression,validate,calibration,importData,shape,setEntry,boundsError,saveShape,runtime,visibleIds,libraryFile};
 })();

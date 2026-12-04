@@ -3,10 +3,10 @@
   'use strict';
   const I = globalThis.CalibratorIO;
   class DemoPort {
-    constructor({delayMs = 1, echo = true} = {}) {
+    constructor({delayMs = 1, echo = true, devices = globalThis.CALIBRATOR_TEST_DEVICES} = {}) {
       this.simulated = true; this.delayMs = delayMs; this.echo = echo; this.tx = []; this.writes = [];
       this.devices = new Map(); this.closed = true; this.dropNext = false; this.corruptNext = false; this.wrongIdNext = false;
-      for (const row of globalThis.CALIBRATOR_DATA.demo) {
+      for (const row of devices) {
         const b = new Uint8Array(71); const set = (i, v) => b.set(I.bytes16(v), i);
         set(3, row.model); b[5] = row.id; b[6] = 0; b[8] = 1; set(9, row.min); set(11, row.max);
         b[13] = 80; b[14] = 90; b[15] = 40; b[33] = 0; b[40] = 0; b[41] = row.id === 32 ? 128 : 0;
@@ -37,7 +37,14 @@
         if (this.echo) setTimeout(() => { if (!this.closed && this.rx) this.rx.enqueue(raw); }, this.delayMs);
         return;
       }
-      if (raw[4] !== 2) throw new Error('虚拟设备只支持READ和受限SyncWrite');
+      if (raw[4] === 1) {
+        const d = this.devices.get(raw[2]);
+        const response = d ? I.packet(raw[2],0) : new Uint8Array();
+        const bytes = this.echo ? Uint8Array.from([...raw,...response]) : response;
+        queueMicrotask(() => { if (!this.closed && this.rx && bytes.length) this.rx.enqueue(bytes); });
+        return;
+      }
+      if (raw[4] !== 2) throw new Error('虚拟设备只支持PING、READ和受限SyncWrite');
       if (this.dropNext) { this.dropNext = false; return; }
       const d = this.devices.get(raw[2]); if (!d) return; this.update(d);
       let result = I.packet(raw[2], 0, [...d.b.slice(raw[5], raw[5] + raw[6])]);

@@ -1,134 +1,67 @@
-// Offline tests run in a real Chromium page, with virtual streams only.
 (async () => {
-  const C = CalibratorCore, I = CalibratorIO, M = CalibratorMotion, D = CALIBRATOR_DATA;
-  const results = [], sleep = ms => new Promise(r => setTimeout(r, ms));
-  const ok = (value, why = 'assertion failed') => { if (!value) throw new Error(why); };
-  const eq = (a, b) => ok(JSON.stringify(a) === JSON.stringify(b), `${JSON.stringify(a)} != ${JSON.stringify(b)}`);
-  const rejects = async fn => { let failed = false; try { await fn(); } catch (_) { failed = true; } ok(failed, 'expected rejection'); };
-  async function test(name, fn) { try { await fn(); results.push({name, ok: true}); } catch (e) { results.push({name, ok: false, error: e.stack || String(e)}); } }
-  const base = () => C.fromRuntime(D.runtime, C.fromAFS(D.afs), 'baseline.json');
-  async function fixture() {
-    const project = base(), state = {shape: project.shapes[0].shape}, port = new CalibratorDemo.DemoPort();
-    const controller = new M.Controller(() => project, () => state.shape);
-    await controller.connect(port); controller.hardwareConfirmed = true;
-    return {project, state, port, controller};
-  }
-  await test('AFS sparse extraction exactly matches 153 original participants', () => { eq(C.runtime(C.fromAFS(D.afs)), D.runtime); eq(C.audit(base()).participatingEntries, 153); });
-  await test('12.2 independent sample keeps 136 entries and explicit 35/36, omits 9/24', () => {
-    const p = C.fromRuntime(D.updatedRuntime), ids = new Set(p.shapes.flatMap(s => s.positions.map(x => x.id)));
-    eq(C.runtime(C.importData(JSON.stringify(p), '12.2.project')), D.updatedRuntime); eq(C.audit(p).participatingEntries, 136);
-    ok(ids.has(35) && ids.has(36) && !ids.has(9) && !ids.has(24)); ok(p.axes.every(a => a.fileMin === null));
+  const C=CalibratorCore,I=CalibratorIO,M=CalibratorMotion,D=CALIBRATOR_TEST_DEVICES;
+  const results=[],sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const ok=(v,m='assertion failed')=>{if(!v)throw new Error(m);};
+  const eq=(a,b)=>ok(JSON.stringify(a)===JSON.stringify(b),`${JSON.stringify(a)} != ${JSON.stringify(b)}`);
+  const rejects=async fn=>{let failed=false;try{await fn();}catch(_){failed=true;}ok(failed,'expected rejection');};
+  async function test(name,fn){try{await fn();results.push({name,ok:true});}catch(e){results.push({name,ok:false,error:e.stack||String(e)});}}
+  const known=new Map(D.map(a=>[a.id,a]));
+  const ready=(p)=>{for(const s of p.calibration.blendShapes)C.saveShape(p,s.shape,known);return p;};
+  async function fixture(){const port=new CalibratorDemo.DemoPort(),c=new M.Controller(()=>{},{probeTimeoutMs:2});await c.connect(port);return{port,c};}
+  await test('New calibration has all 52 posSize zero and no saved expressions',()=>{const p=C.blank();eq(p.calibration.blendShapes.length,52);ok(p.calibration.blendShapes.every(s=>s.posSize===0&&s.positions.length===0));eq(p.savedShapes,[]);});
+  await test('Partial work is draft-only, retaining pending progress and bounds',async()=>{const p=C.blank();C.setEntry(p,C.names()[0],2,true,2100);await rejects(()=>C.runtime(p,known));C.saveShape(p,C.names()[0],known);p.limits=[{id:2,min:1900,max:2547}];eq(C.importData(JSON.stringify(p),'draft.json'),p);});
+  await test('Empty shape shows all IDs; populated shape shows only its N IDs',()=>{const p=C.blank(),n=C.names()[0];eq(C.visibleIds(p,n,[2,3,4],false),[2,3,4]);C.setEntry(p,n,2,true,2047);C.setEntry(p,n,4,true,2047);eq(C.visibleIds(p,n,[2,3,4],false),[2,4]);eq(C.visibleIds(p,n,[2,3,4],true),[2,3,4]);});
+  await test('Explicit neutral survives save, draft reopening and formal export',()=>{const p=C.blank(),n=C.names()[0];C.setEntry(p,n,2,true,2047);ready(p);const out=C.runtime(C.importData(JSON.stringify(p),'draft.json'),known);eq(out.blendShapes[0].positions,[{id:2,position:2047}]);});
+  await test('Removing the last selected servo restores zero and all IDs pending',()=>{const p=C.blank(),n=C.names()[0];C.setEntry(p,n,2,true,2100);C.saveShape(p,n,known);C.setEntry(p,n,2,false,2100);eq(C.shape(p,n).posSize,0);ok(!p.savedShapes.includes(n));eq(C.visibleIds(p,n,[2,3],false),[2,3]);});
+  await test('Out-of-physical-limit values cannot be saved or exported',async()=>{for(const v of [1899,2548]){const p=C.blank(),n=C.names()[0];C.setEntry(p,n,2,true,v);await rejects(()=>C.saveShape(p,n,known));p.savedShapes=C.names();await rejects(()=>C.runtime(p,known));}});
+  await test('Unknown physical limits block selected endpoints, not draft preservation',async()=>{const p=C.blank();C.setEntry(p,C.names()[0],2,true,2047);await rejects(()=>C.saveShape(p,C.names()[0],new Map()));eq(C.validate(p).calibration.blendShapes[0].posSize,1);});
+  await test('All device IDs may be recorded, independent of AFS/model-by-ID guesses',()=>{const p=C.blank(),n=C.names()[0];C.setEntry(p,n,45,true,2050);const limits=new Map([[45,{id:45,min:1900,max:2200}]]);for(const name of C.names())C.saveShape(p,name,limits);eq(C.runtime(p,limits).blendShapes[0].positions,[{id:45,position:2050}]);});
+  await test('Reject AFS, duplicate JSON keys, wrong posSize and duplicate IDs',async()=>{
+    await rejects(()=>C.importData('{"blenShapes":[],"shapeSize":52,"version":"1.0.0"}','old.afs'));
+    await rejects(()=>C.importData('{"shapeSize":52,"shapeSize":52}','bad.json'));
+    const p=C.blank();p.calibration.blendShapes[0].posSize=1;await rejects(()=>C.calibration(p.calibration));
+    const q=C.blank();q.calibration.blendShapes[0].positions=[{id:2,position:2047},{id:2,position:2047}];q.calibration.blendShapes[0].posSize=2;await rejects(()=>C.calibration(q.calibration));
   });
-  await test('Formal 132 and original 136 are separate supplied files, export never filters', () => {
-    const original = C.fromRuntime(D.updatedRuntime), formal = C.fromRuntime(D.formalRuntime);
-    eq(C.runtime(original), D.updatedRuntime); eq(C.runtime(formal), D.formalRuntime);
-    eq(C.audit(original).participatingEntries, 136); eq(C.audit(formal).participatingEntries, 132);
-    eq([...new Set(original.shapes.flatMap(s => s.positions.map(p => p.id)))].sort(), [...new Set(formal.shapes.flatMap(s => s.positions.map(p => p.id)))].sort());
+  await test('No silent filtering of near-neutral/neutral values during JSON roundtrip',()=>{const p=C.blank(),n=C.names()[0];for(const[id,v]of[[2,2046],[3,2047],[4,2048]])C.setEntry(p,n,id,true,v);const raw=p.calibration;eq(C.importData(JSON.stringify(raw),'test.json').calibration,raw);});
+  await test('Packet whitelist rejects EEPROM, acceleration and arbitrary register writes',async()=>{for(const a of [5,6,9,11,21,41,48,55])await rejects(()=>I.allowed(I.packet(254,131,[a,1,2,1])));});
+  await test('Absent PING is expected during discovery; actual read timeout still faults',async()=>{const p=new CalibratorDemo.DemoPort(),b=new I.Bus(p,{probeTimeoutMs:2,timeoutMs:15});await b.open();try{eq(await b.probe(200),null);ok(!b.broken);p.dropNext=true;await rejects(()=>b.read(2,9,2));ok(b.broken);eq(p.writes.length,0);}finally{await b.close();}});
+  await test('Discover every actual ID, including non-default 45, using only read/PING',async()=>{const{port,c}=await fixture();try{eq(c.states.size,D.length);ok(c.states.has(45));ok(!c.states.has(36));eq(port.writes.length,0);eq(port.tx.filter(p=>p[4]===1).length,254);ok(port.tx.every(p=>[1,2].includes(p[4])));}finally{await c.disconnect();}});
+  await test('EEPROM bounds and reported ID are read from each actual servo',async()=>{const{port,c}=await fixture();try{for(const[id,s]of c.states){eq(s.deviceId,id);eq(s.min,known.get(id).min);eq(s.max,known.get(id).max);}}finally{await c.disconnect();}});
+  await test('No oral confirmation stage; explicit oral single-axis preview works',async()=>{const{port,c}=await fixture();try{await c.preview(31,()=>2046,()=>true);ok(port.writes.some(w=>w.id===31&&w.address===42));ok(!port.writes.some(w=>w.id!==31));}finally{await c.disconnect();}});
+  await test('Release before takeover cannot enable or move an axis',async()=>{const{port,c}=await fixture();try{await c.preview(2,()=>2100,()=>false);eq(port.writes.length,0);}finally{await c.disconnect();}});
+  await test('Stop cancels future segments and restores exact original zero RAM speed',async()=>{const{port,c}=await fixture();try{port.devices.get(2).b.set([0,0],46);let held=true;const op=c.preview(2,()=>2200,()=>held);await sleep(350);held=false;await c.stop();await op;eq(I.u16(port.devices.get(2).b,46),0);const count=port.writes.length;await sleep(150);eq(port.writes.length,count);ok(I.u16(port.devices.get(2).b,56)<2200);}finally{await c.disconnect();}});
+  await test('Single-axis trial does not alter EEPROM, acceleration or other axes',async()=>{const{port,c}=await fixture();try{const before=[...port.devices.values()].map(d=>[...d.b.slice(0,40),d.b[41]]);await c.preview(2,()=>2048,()=>true);eq([...port.devices.values()].map(d=>[...d.b.slice(0,40),d.b[41]]),before);ok(port.writes.every(w=>w.id===2&&[40,42,46].includes(w.address)));}finally{await c.disconnect();}});
+  await test('Out-of-bounds target, unsupported model, alarms and coupled neck cannot trial',async()=>{const{port,c}=await fixture();try{await rejects(()=>c.preview(2,()=>3000,()=>true));await rejects(()=>c.preview(32,()=>2048,()=>true));const d=port.devices.get(2);d.b[3]=0;await rejects(()=>c.preview(2,()=>2048,()=>true));d.b[3]=9;d.b[65]=4;await rejects(()=>c.preview(2,()=>2048,()=>true));eq(port.writes.length,0);}finally{await c.disconnect();}});
+  await test('Corruption and disconnect never replay targets on a new connection',async()=>{const{port,c}=await fixture();try{port.corruptNext=true;await rejects(()=>c.preview(2,()=>2100,()=>true));ok(c.bus.broken);const next=new CalibratorDemo.DemoPort();await c.connect(next);eq(next.writes.length,0);}finally{await c.disconnect();}});
+  await test('Manual library is independent of 52 shapes, sorted, and full-intensity only',()=>{
+    const p=C.blankLibrary();eq(p.expressions.map(s=>s.name),['微笑','大笑','悲伤','生气','担忧']);ok(!p.calibration);
+    C.setEntry(p,'pose_1',45,true,2050);C.setEntry(p,'pose_1',2,true,2047);
+    eq(C.shape(p,'pose_1').positions,[{id:2,position:2047},{id:45,position:2050}]);eq(C.visibleIds(p,'pose_1',[45,3,2],false),[2,3,45]);
+    eq(p.expressions[0].intensity,1);C.saveShape(p,'pose_1',known);ok(C.saved(p).includes('pose_1'));
   });
-  await test('Original AFS metadata survives native save/reopen', () => { const p = C.importData(JSON.stringify(base()), 'project'); eq(p.sources[0].original, D.afs); });
-  await test('Explicit neutral membership survives export and reopen', () => { const p = base(); C.setEntry(p, p.shapes[0].shape, 35, true, 2047); eq(C.entry(C.fromRuntime(C.runtime(p)), p.shapes[0].shape, 35), {id: 35, position: 2047}); });
-  await test('Removing a participant updates posSize without changing other rows', () => { const p = base(), s = p.shapes[0], old = C.runtime(p); C.setEntry(p, s.shape, s.positions[0].id, false, 2047); const v = C.runtime(p); eq(v.blendShapes[0].posSize, old.blendShapes[0].posSize - 1); eq(v.blendShapes.slice(1), old.blendShapes.slice(1)); });
-  await test('Exact existing format exported, no project metadata leakage', () => { eq(Object.keys(C.runtime(base())).sort(), ['blendShapes', 'shapeSize', 'version']); });
-  await test('Original file conflicts reported without clamping', () => { const p = base(); eq(C.audit(p).fileConflicts, 49); eq(C.runtime(p), D.runtime); });
-  await test('Parser rejects duplicate keys, prototype keys, NaN, trailing text, roots', async () => {
-    for (const s of ['{"version":1,"version":2}', '{"__proto__":{}}', 'NaN', '{}false', 'null', '[1]']) await rejects(() => C.importData(s, 'bad'));
+  await test('Library add/rename preserves poses and refuses duplicate or empty names',async()=>{
+    const p=C.blankLibrary(),id=C.addExpression(p,'期待');C.setEntry(p,id,2,true,2100);C.rename(p,id,'得意');eq(C.shape(p,id).positions,[{id:2,position:2100}]);
+    await rejects(()=>C.rename(p,id,'微笑'));await rejects(()=>C.rename(p,id,'  '));await rejects(()=>C.addExpression(p,'大笑'));
+    eq(C.shape(p,id).name,'得意');
   });
-  await test('Reject duplicate axes and duplicate or missing shape names', async () => {
-    for (const change of [p => p.axes[1].id = p.axes[0].id, p => p.shapes[1].shape = p.shapes[0].shape, p => p.shapes.pop()]) { const p = base(); change(p); await rejects(() => C.validate(p)); }
+  await test('Partial library downloads require a filename and reopen without losing unfinished work',async()=>{
+    const p=C.blankLibrary();await rejects(()=>C.libraryFile(p));p.name='小翌表情库12.3';C.setEntry(p,'pose_2',2,true,2100);
+    const out=C.libraryFile(p);eq(out.savedExpressions,[]);eq(C.importData(JSON.stringify(out),'小翌表情库12.3.json'),p);
+    await rejects(()=>C.runtime(p,known));C.setEntry(p,'pose_2',2,false,2100);eq(C.shape(p,'pose_2').posSize,0);
   });
-  await test('Reject malformed runtime counts, endpoints, ids and floats', async () => {
-    for (const change of [p => p.blendShapes[0].posSize++, p => p.blendShapes[0].positions[0].id = 1, p => p.blendShapes[0].positions[0].position = 4096, p => p.blendShapes[0].positions[0].position = 1.2]) { const p = C.clone(D.runtime); change(p); await rejects(() => C.fromRuntime(p)); }
+  await test('Library imports reject malformed IDs, counts, progress, strength and duplicate names',async()=>{
+    for(const mutate of [p=>p.expressions[0].intensity=.5,p=>p.expressions[0].posSize=1,p=>p.expressions[1].id='pose_1',p=>p.expressions[1].name='微笑',p=>p.savedExpressions=['missing'],p=>p.version='2.0.0']){
+      const p=C.blankLibrary();mutate(p);await rejects(()=>C.importData(JSON.stringify(p),'bad.json'));
+    }
   });
-  await test('AFS repeated metadata disagreement is rejected', async () => { const p = C.clone(D.afs); p.blenShapes[0].servoInofs[0].minPosition++; await rejects(() => C.fromAFS(p)); });
-  await test('Read-only whitelist never permits permanent/register arbitrary writes', async () => {
-    for (const raw of [I.packet(2, 3, [9, 0, 0]), I.packet(254, 0x83, [9, 2, 2, 0, 0]), I.packet(254, 0x83, [41, 1, 2, 0]), I.packet(254, 0x83, [42, 6, 2, 0, 8, 0, 0, 0, 0]), I.packet(254, 0x83, [40, 1, 2, 2]), I.packet(254, 0x83, [46, 2, 2, 88, 2])]) await rejects(() => I.allowed(raw));
+  await test('Library endpoint save respects actual bounds; cached files preserve originals for correction',async()=>{
+    const p=C.blankLibrary();p.name='未完成';C.setEntry(p,'pose_1',2,true,3000);await rejects(()=>C.saveShape(p,'pose_1',known));
+    eq(C.libraryFile(p).expressions[0].positions[0].position,3000);eq(C.saved(p),[]);
   });
-  await test('Modeled protocol verifies exact echo, fragmented responses and 35-axis reads', async () => {
-    const f = await fixture(); try { eq(f.controller.states.size, 35); ok(f.controller.scanComplete); eq(f.port.writes.length, 0); eq(f.controller.owner, null); ok(f.port.tx.every(p => p[4] === 2)); eq(C.audit(f.project, f.controller.states).realHardwareVerified, false); eq(C.audit(f.project, f.controller.states).deviceConflicts, 47); } finally { await f.controller.disconnect(); }
-  });
-  await test('Corrupt, wrong id and missing replies poison port; writes not replayed', async () => {
-    for (const fault of ['corruptNext', 'wrongIdNext', 'dropNext']) { const p = new CalibratorDemo.DemoPort(), b = new I.Bus(p, {timeoutMs: 30}); await b.open(); try { p[fault] = true; await rejects(() => b.read(2, 9, 2)); ok(b.broken); await rejects(() => b.goal(2, 2048, 30)); eq(p.writes.length, 0); } finally { await b.close(); } }
-  });
-  await test('Cancellation is checked at actual dispatch, not just enqueue', async () => {
-    const p = new CalibratorDemo.DemoPort({delayMs: 20}), b = new I.Bus(p); await b.open();
-    try { let valid = true; const reading = b.read(2, 9, 2), writing = b.goal(2, 2048, 30, () => valid); valid = false; await reading; await rejects(() => writing); eq(p.writes.length, 0); } finally { await b.close(); }
-  });
-  await test('Takeover preloads actual position before torque; bounded jog and speed restore', async () => {
-    const f = await fixture(); try { const c = f.controller; await c.arm(2); eq(f.port.writes.map(w => w.address), [42, 40]); eq(I.u16(f.port.devices.get(2).b, 42), 2047); await c.jog(5); eq(c.lastSent.get(2), 2052); await sleep(240); await c.endAxis(); eq(I.u16(f.port.devices.get(2).b, 46), 600); eq(f.port.devices.get(2).b[40], 1); ok(f.port.writes.every(w => [40, 42, 46].includes(w.address))); } finally { await f.controller.disconnect(); }
-  });
-  await test('Takeover denied without confirmation, participation or for coupled neck', async () => {
-    const f = await fixture(); try { const c = f.controller; c.hardwareConfirmed = false; await rejects(() => c.arm(2)); c.hardwareConfirmed = true; await rejects(() => c.arm(32)); await rejects(() => c.arm(36)); eq(f.port.writes.length, 0); } finally { await f.controller.disconnect(); }
-  });
-  await test('Original RAM speed zero is restored exactly, never used as a trial speed', async () => {
-    const f = await fixture(); try {
-      f.port.devices.get(2).b.set([0, 0], 46); await f.controller.arm(2); await f.controller.jog(1); await sleep(100); await f.controller.endAxis();
-      eq(I.u16(f.port.devices.get(2).b, 46), 0);
-      ok(f.port.writes.filter(w => w.address === 42).every(w => I.u16(w.values, 4) === 30));
-    } finally { await f.controller.disconnect(); }
-  });
-  await test('Oral axes require explicit clearance and dependency feedback', async () => {
-    const f = await fixture(); try { C.setEntry(f.project, f.state.shape, 29, true, 2047); await rejects(() => f.controller.arm(29)); eq(f.port.writes.length, 0); f.project.safety = {oralConfirmed: true, jawClearance: 2000, tongueNeutral: 2047}; await rejects(() => f.controller.arm(29)); eq(f.port.writes.length, 0); f.project.safety.jawClearance = 2047; await f.controller.arm(29); eq(f.controller.owner.id, 29); } finally { await f.controller.disconnect(); }
-  });
-  await test('Position mode, model, overheat and voltage prevent takeover', async () => {
-    for (const [address, value] of [[33, 1], [3, 0], [63, 100], [62, 10]]) { const f = await fixture(); try { f.port.devices.get(2).b[address] = value; await rejects(() => f.controller.arm(2)); eq(f.port.writes.length, 0); } finally { await f.controller.disconnect(); } }
-  });
-  await test('Targets outside EEPROM and oversized jogs do not move', async () => {
-    const f = await fixture(); try { await f.controller.arm(2); const n = f.port.writes.length; await rejects(() => f.controller.jog(6)); await rejects(() => f.controller.goal(3000, f.controller.epoch)); eq(f.port.writes.length, n); } finally { await f.controller.disconnect(); }
-  });
-  await test('Held trial is finite, small segments only and stop cancels old targets', async () => {
-    const f = await fixture(); try {
-      const c = f.controller; await c.arm(2); let target = 2100; const keep = setInterval(() => c.heartbeat(), 20);
-      const trial = c.hold(() => target); await sleep(400); await c.stop(); await trial; clearInterval(keep);
-      const count = f.port.writes.length; await sleep(240); eq(f.port.writes.length, count); ok(c.lastSent.get(2) < target);
-      ok(f.port.writes.filter(w => w.address === 42).every(w => I.u16(w.values, 4) === 30)); ok(!c.busy && !c.holding);
-    } finally { await f.controller.disconnect(); }
-  });
-  await test('Missing pointer heartbeat halts future segments without time-based replay', async () => {
-    const f = await fixture(); try { await f.controller.arm(2); await f.controller.hold(() => 2100); const n = f.port.writes.length; await sleep(200); eq(f.port.writes.length, n); ok(f.controller.lastSent.get(2) < 2100); } finally { await f.controller.disconnect(); }
-  });
-  await test('Changing shape invalidates queued request', async () => {
-    const f = await fixture(); try { await f.controller.arm(2); f.state.shape = f.project.shapes[1].shape; const n = f.port.writes.length; await rejects(() => f.controller.goal(2048, f.controller.epoch)); eq(f.port.writes.length, n); } finally { await f.controller.disconnect(); }
-  });
-  await test('Independent torque release affects selected axis only', async () => {
-    const f = await fixture(); try { await f.controller.arm(2); await f.controller.endAxis(true); eq(f.port.devices.get(2).b[40], 0); ok(f.port.writes.every(w => w.id === 2)); eq(I.u16(f.port.devices.get(2).b, 46), 600); } finally { await f.controller.disconnect(); }
-  });
-  await test('All EEPROM bytes and acceleration remain unchanged after positioning', async () => {
-    const f = await fixture(); try {
-      const before = [...f.port.devices.values()].map(d => [...d.b.slice(0, 40), d.b[41]]);
-      await f.controller.arm(2); await f.controller.jog(1); await sleep(100); await f.controller.endAxis();
-      eq([...f.port.devices.values()].map(d => [...d.b.slice(0, 40), d.b[41]]), before);
-    } finally { await f.controller.disconnect(); }
-  });
-  await test('Goal write/readback mismatch invalidates the link instead of retrying', async () => {
-    const p = new CalibratorDemo.DemoPort(), b = new I.Bus(p); await b.open();
-    const original = p.command.bind(p); p.command = raw => { if (raw[4] === 0x83 && raw[5] === 42) { p.writes.push({blocked: true}); return; } return original(raw); };
-    try { await rejects(() => b.goal(2, 2050, 30)); ok(b.broken); await rejects(() => b.goal(2, 2051, 30)); eq(p.writes.length, 1); } finally { await b.close(); }
-  });
-  await test('Revoking confirmation and incomplete takeover never allow a next movement', async () => {
-    const f = await fixture(); try {
-      await f.controller.arm(2); const n = f.port.writes.length; f.controller.hardwareConfirmed = false;
-      await rejects(() => f.controller.jog(1)); await rejects(() => f.controller.hold(() => 2100));
-      f.controller.hardwareConfirmed = true; f.controller.owner.ready = false;
-      await rejects(() => f.controller.goal(2048, f.controller.epoch)); await rejects(() => f.controller.hold(() => 2100)); eq(f.port.writes.length, n);
-    } finally { await f.controller.disconnect(); }
-  });
-  await test('Failure to restore original speed blocks subsequent takeover', async () => {
-    const f = await fixture(); try { await f.controller.arm(2); f.controller.bus.restoreSpeed = async () => { throw new Error('mock readback fault'); };
-      await rejects(() => f.controller.endAxis()); ok(!f.controller.scanComplete); await rejects(() => f.controller.arm(3));
-    } finally { await f.controller.disconnect(); }
-  });
-  await test('Canceled background feedback cannot unlock controls during stop', async () => {
-    const f = await fixture(); try { await f.controller.arm(2); f.port.delayMs = 25;
-      const polling = f.controller.poll(); await sleep(2); const stopping = f.controller.stop(); await polling;
-      ok(f.controller.busy); await stopping; ok(!f.controller.busy);
-    } finally { await f.controller.disconnect(); }
-  });
-  await test('Failed close is reported as uncertain, not successful disconnection', async () => {
-    const f = await fixture(); f.port.close = async () => { throw new Error('mock close failure'); };
-    await f.controller.disconnect(); eq(f.controller.lastSession.closed.confirmed, false); ok(f.controller.message.includes('未能确认'));
-  });
-  await test('Unplug cancels scope and fresh reconnect stays read-only', async () => {
-    const f = await fixture(); try { await f.controller.arm(2); f.port.unplug(); await sleep(10); ok(f.controller.bus.broken); eq(f.controller.owner, null); const next = new CalibratorDemo.DemoPort(); await f.controller.connect(next); eq(next.writes.length, 0); eq(f.controller.hardwareConfirmed, false); eq(f.controller.lastSent.size, 0); } finally { await f.controller.disconnect(); }
+  await test('A stalled write faults the link without replaying later goals',async()=>{
+    const port=new CalibratorDemo.DemoPort(),bus=new I.Bus(port,{timeoutMs:20});await bus.open();const writer=bus.writer;
+    try{bus.writer={write:()=>new Promise(()=>{})};await rejects(()=>bus.sync(2,42,[...I.bytes16(2100),0,0,...I.bytes16(30)]));ok(bus.broken);await rejects(()=>bus.read(2,9,2));eq(port.writes.length,0);}
+    finally{bus.writer=writer;await bus.close();}
   });
   return results;
 })();

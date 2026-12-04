@@ -15,6 +15,7 @@
   }
   function allowed(raw, restore = null) {
     if (!(raw instanceof Uint8Array) || raw.length < 6 || raw[0] !== 255 || raw[1] !== 255 || raw[3] !== raw.length - 4 || (raw.slice(2).reduce((a, b) => a + b, 0) & 255) !== 255) throw new Error('发送报文无效');
+    if (raw[4] === 1 && raw.length === 6 && C.IDS.includes(raw[2])) return;
     if (raw[4] === 2 && raw.length === 8 && C.IDS.includes(raw[2]) && raw[5] <= 70 && raw[6] >= 1 && raw[6] <= 8 && raw[5] + raw[6] <= 71) return;
     if (raw[4] !== 0x83 || raw[2] !== 254 || !C.IDS.includes(raw[7])) throw new Error('拒绝非白名单指令');
     const address = raw[5], count = raw[6];
@@ -24,8 +25,9 @@
     throw new Error('拒绝EEPROM或未核验的RAM写入');
   }
   class Bus {
-    constructor(port, {timeoutMs = 180, onFault = () => {}, onEvent = () => {}} = {}) {
+    constructor(port, {timeoutMs = 180, probeTimeoutMs = 40, onFault = () => {}, onEvent = () => {}} = {}) {
       this.port = port; this.timeoutMs = timeoutMs; this.onFault = onFault; this.onEvent = onEvent;
+      this.probeTimeoutMs = probeTimeoutMs;
       this.opened = false; this.broken = false; this.pending = null; this.buffer = []; this.chain = Promise.resolve();
       this.simulated = port.simulated === true; this.originalSpeeds = new Map(); this.history = [];
       this.recentTransmits = [];
@@ -64,6 +66,7 @@
         if (echo >= 0) { this.recentTransmits.splice(echo, 1); this.event('echo_ignored'); continue; }
         if (!this.pending) { this.event('unsolicited', {hex: [...raw]}); continue; }
         const p = this.pending;
+        if (p.probe && raw[2] !== p.id) { this.event('late_probe_response', {id:raw[2]}); continue; }
         if (raw[2] !== p.id || raw.length !== p.count + 6 || (raw.slice(2).reduce((a, b) => a + b, 0) & 255) !== 255) return this.fail(new SerialFault('回包ID、长度或校验和不匹配，需重新连接'));
         clearTimeout(p.timer); this.pending = null;
         if (raw[4] !== 0) { p.reject(new SerialFault(`ID${p.id}报告报警位0x${raw[4].toString(16)}`)); continue; }
@@ -89,17 +92,29 @@
       if (permit && !permit()) throw new Cancelled('旧请求已撤销');
       allowed(raw, restore); this.event('tx', {hex: [...raw]});
       this.recentTransmits.push([...raw]); if (this.recentTransmits.length > 12) this.recentTransmits.shift();
-      try { await this.writer.write(raw); }
+      let timer;
+      try {
+        await Promise.race([this.writer.write(raw),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('发送等待超时')),this.timeoutMs);})]);
+      }
       catch (e) { const fault = new SerialFault(`串口发送失败：${e.message}`); this.fail(fault); throw fault; }
+      finally { clearTimeout(timer); }
     }
     read(id, address, count, permit = null) {
-      C.integer(id, 2, 36, 'ID'); C.integer(address, 0, 70, '读取地址'); C.integer(count, 1, 8, '读取长度');
+      C.integer(id, 0, 253, 'ID'); C.integer(address, 0, 70, '读取地址'); C.integer(count, 1, 8, '读取长度');
       const command = packet(id, 2, [address, count]); allowed(command);
       return this.enqueue(() => new Promise((resolve, reject) => {
         const timer = setTimeout(() => this.fail(new SerialFault(`ID${id}读取超时；不重放写操作，请重新连接`)), this.timeoutMs);
         this.pending = {id, count, command, timer, resolve, reject};
         this.transmit(command, permit).catch(e => { clearTimeout(timer); if (this.pending?.timer === timer) this.pending = null; reject(e); });
       }), permit);
+    }
+    probe(id, permit = null) {
+      const command = packet(id, 1); allowed(command);
+      return this.enqueue(() => new Promise((resolve,reject) => {
+        const timer = setTimeout(() => { if (this.pending?.timer === timer) { this.pending = null; resolve(null); } }, this.probeTimeoutMs);
+        this.pending = {id,count:0,command,timer,resolve:() => resolve(true),reject,probe:true};
+        this.transmit(command,permit).catch(e => { clearTimeout(timer); if(this.pending?.timer===timer)this.pending=null; reject(e); });
+      }),permit);
     }
     async chunks(id, address, count, permit = null) {
       const result = [];
