@@ -17,8 +17,11 @@ from vivis.paths import ROOT
 CONFIG = ROOT/'configs/perception/sound_direction.json'
 
 
-def configuration(path=CONFIG):
+def configuration(path=CONFIG,*,mount=None):
     c=json.loads(Path(path).read_text())['attention']
+    if mount is not None:
+        if not isinstance(mount,dict):raise ValueError('Invalid per-body acoustic mounting')
+        c['mount']=dict(mount)
     if type(c.get('enabled')) is not bool:raise ValueError('Invalid acoustic attention switch')
     for key,low,high in [('budget_s',1,8),('dwell_s',0,3),('direction_difference_deg',30,120),
             ('cooldown_s',2,30),('lease_s',.2,1),('speech_run_s',.06,.3),

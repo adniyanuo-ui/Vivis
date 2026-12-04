@@ -56,6 +56,77 @@ class SideBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.lane.invalid_reason(),'new_main_generation')
         with self.assertRaises(ValueError):await self.lane.tool('get_robot_status',{})
 
+    def buffered_side_reply(self,seconds=2.,heard_s=.1):
+        rid='buffered_side';pcm=(np.sin(np.arange(round(seconds*24000))*.12)*4000).astype('<i2').tobytes()
+        self.lane.rids.add(rid);self.v.player.begin_priority(rid);self.v.player.add(rid,pcm)
+        self.v.player.finish(rid)
+        self.v.cloud_state.responses[rid]=dict(source='side_dialogue',status='completed',received_audio_s=seconds)
+        self.v.player.render(round(heard_s*48000),time.monotonic());self.v.cloud_state.poll_playback()
+        return rid
+
+    async def test_raw_onset_retains_side_tail_and_retracted_turn_can_finish_it(self):
+        rid=self.buffered_side_reply(17.04,7.76);state=self.v.cloud_state
+        state.event(dict(type='input_audio_buffer.speech_started',item_id='uncertain'))
+        self.v.input_generation+=1
+        self.lane.release_audio()
+        self.assertNotIn(rid,self.v.player.cancelled)
+        self.assertIn(rid,self.v.player.paused)
+        # Returning motion runs stop() after the network lane finishes.
+        self.lane.stop('returned');self.assertNotIn(rid,self.v.player.cancelled)
+        state.event(dict(type='input_audio_buffer.speech_stopped',item_id='uncertain',reason='turn_invalid'))
+        self.v.player.render(820000,time.monotonic());state.poll_playback()
+        self.assertEqual(self.v.player.consumed[rid],817920)
+        self.assertNotIn(rid,state.blocked)
+        with self.assertRaises(ValueError):await self.lane.tool('get_robot_status',{})
+
+    async def test_early_retraction_before_lane_cleanup_also_preserves_tail(self):
+        rid=self.buffered_side_reply();state=self.v.cloud_state
+        state.event(dict(type='input_audio_buffer.speech_started',item_id='uncertain'))
+        self.v.input_generation+=1
+        state.event(dict(type='input_audio_buffer.speech_stopped',item_id='uncertain',reason='turn_invalid'))
+        self.assertIsNone(state.pending_interruption)
+        self.lane.release_audio()
+        self.assertNotIn(rid,self.v.player.cancelled)
+        self.assertGreater(self.v.player.count,48000)
+
+    async def test_confirmed_new_request_discards_retained_side_tail(self):
+        rid=self.buffered_side_reply();state=self.v.cloud_state
+        state.event(dict(type='input_audio_buffer.speech_started',item_id='new'))
+        self.v.input_generation+=1;self.lane.release_audio()
+        state.event(dict(type='input_audio_buffer.speech_stopped',item_id='new'))
+        self.assertIn(rid,self.v.player.cancelled);self.assertIn(rid,state.blocked)
+        self.assertLess(self.v.player.count,48000)
+        self.assertFalse(state.owns_interruption_audio(rid))
+
+    async def test_changed_scope_or_incomplete_synthesis_cannot_keep_side_audio(self):
+        for change in ('connection','visit','mode','health','incomplete','unowned'):
+            with self.subTest(change=change):
+                v=self.v;old=(v.message_connection,v.memory_session,dict(v.context),v.health_available,v.input_generation)
+                self.lane=SideDialogue(v,{**self.request,'generation':v.input_generation})
+                rid=self.buffered_side_reply();state=v.cloud_state
+                state.event(dict(type='input_audio_buffer.speech_started',item_id='pending'))
+                v.input_generation+=1
+                if change=='connection':v.message_connection=object()
+                elif change=='visit':v.memory_session+='new'
+                elif change=='mode':v.context['revision']+=1
+                elif change=='health':v.health_available=False
+                elif change=='incomplete':state.responses[rid]['status']='in_progress'
+                else:state.pending_interruption=None
+                self.lane.release_audio();self.assertIn(rid,v.player.cancelled)
+                v.message_connection,v.memory_session,v.context,v.health_available,v.input_generation=old
+                # Each subcase gets a distinct buffer and interruption arbiter.
+                from vivis.speech.realtime_audio import VoiceBuffer
+                from vivis.speech.realtime import VoiceSession
+                v.player=VoiceBuffer();v.cloud_state=VoiceSession(v.player,v.log)
+
+    async def test_fully_played_reply_is_not_relabelled_interrupted_by_cleanup(self):
+        rid=self.buffered_side_reply();now=time.monotonic();self.v.player.render(100000,now)
+        self.v.cloud_state.poll_playback()
+        with patch('vivis.speech.side_dialogue.time',SimpleNamespace(monotonic=lambda:now+3)):
+            self.assertTrue(self.lane.drained(rid));self.lane.release_audio()
+        self.assertNotIn(rid,self.v.player.cancelled)
+        self.assertEqual(self.v.player.consumed[rid],96000)
+
     async def test_unknown_old_or_changed_connection_cannot_extend_side_lease(self):
         for stamp in (None,7.9):
             self.timeline.at=lambda _,stamp=stamp:stamp

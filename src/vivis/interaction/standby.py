@@ -243,7 +243,7 @@ class StandbyGaze(MojiaPlaybackGaze):
         path=getattr(source,'acoustic_path',None)
         if path is not None:
             from vivis.interaction.sound_attention import GlanceMotion,Mailbox,configuration
-            c=configuration()
+            c=configuration(mount=config.get('sound_direction_mount'))
             if c['enabled']:
                 motors={m['id']:m for m in profile['motors']}
                 axes={a['id']:a for a in config['control']['axes']}

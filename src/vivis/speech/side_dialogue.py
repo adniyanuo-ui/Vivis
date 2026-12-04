@@ -347,7 +347,7 @@ class SideDialogue:
         finally:
             if identity_task and not identity_task.done():
                 identity_task.cancel();await asyncio.gather(identity_task,return_exceptions=True)
-            for rid in self.rids:v.player.cancel(rid);v.player.end_priority(rid)
+            self.release_audio()
             if self.valid() and v.cloud_state:
                 v.player.resume(self.paused-set(v.cloud_state.blocked)-set(v.cloud_state.server_cancelled))
             v.log.write('side_dialogue_finished',side_turn=self.request['id'],actor=self.actor,
@@ -355,6 +355,34 @@ class SideDialogue:
                 reason=self.stop_reason or self.invalid_reason() or ('empty_capture' if not self.frames else
                     'no_final_transcript' if not self.transcript else 'completed'),
                 captured_frames=len(self.frames),transcript_received=bool(self.transcript),reply_count=len(self.spoken))
+
+    def release_audio(self):
+        """Release priority without destroying a provisional interruption's tail.
+
+        The old lane still loses ALL tool/provider authority on a new generation.
+        Only a fully received reply may hand already queued PCM to the main
+        interruption arbiter, under the same connection/visit/mode/health scope.
+        """
+        v=self.v;r=self.request;state=v.cloud_state
+        same_scope=(not self.cancelled and self.stop_reason is None and not v.shutdown.is_set()
+            and v.health_available and v.enabled and r['connection'] is v.message_connection
+            and r['session']==v.memory_session and r['revision']==v.context['revision']
+            and v.context['mode']=='interaction' and v.context['ready'])
+        for rid in self.rids:
+            response=state.responses.get(rid,{}) if state else {}
+            complete=response.get('status')=='completed'
+            if complete and self.drained(rid):
+                result=dict(reason='played_complete',discarded_samples=0)
+            elif (same_scope and self.invalid_reason()=='new_main_generation' and complete
+                    and response.get('received_audio_s',0)>0 and state.owns_interruption_audio(rid)):
+                result=dict(reason='main_interruption_owns_buffered_tail',discarded_samples=0)
+            else:
+                result=dict(v.player.cancel(rid),reason=self.stop_reason or self.invalid_reason() or 'playback_incomplete')
+            v.player.end_priority(rid)
+            v.log.write('side_reply_audio_released',side_turn=r['id'],response_id=rid,**result)
+        # A later motion-completion stop must not cancel PCM whose ownership
+        # has already passed to the main interruption arbiter.
+        self.rids.clear()
 
     async def drain(self,rid):
         deadline=time.monotonic()+35

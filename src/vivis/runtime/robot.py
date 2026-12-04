@@ -145,6 +145,8 @@ class Robot:
     def tracking(self, camera=None, device=None, *, reception=False):
         c = read_json(self.resolve('tracking'))
         if camera is None:camera=self.definition.get('defaults',{}).get('camera','right')
+        mount=self.definition.get('reception',{}).get('sound_direction_mount')
+        if mount is not None:c['sound_direction_mount']=copy.deepcopy(mount)
         if 'parallel_neck' in self.definition:c['parallel_neck']=read_json(self.resolve('parallel_neck'))
         if reception and 'parallel_neck_enabled' in self.definition.get('reception',{}):
             enabled=self.definition['reception']['parallel_neck_enabled']

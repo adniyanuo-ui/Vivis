@@ -120,6 +120,7 @@ class VoiceSession:
         self.speech_stopped_at=None;self.cancel_operations=0;self.late_packets=0;self.usage=[]
         self.server_starts=0;self.server_cancelled=set();self.invalid_turns=0
         self.pending_interruption=None;self.provisional_pauses=0;self.invalid_turn_resumes=0
+        self.retracted_interruption_responses={}
         self.on_transcript=on_transcript
         self.current_user_turn=None;self.latency_reported=set()
         self.interruption_hold_s=interruption_hold_ms/1000;self.playback_overflows=0
@@ -133,6 +134,7 @@ class VoiceSession:
         if response_id:ids.add(response_id)
         if response_id is None and self.generating:ids.add(self.generating)
         self.blocked.update(ids)
+        for rid in ids:self.retracted_interruption_responses.pop(rid,None)
         if response_id is None:self.pending_interruption=None
         if ids:self.cancel_operations+=1
         self.log.write('local_interrupt',source=source,**result,blocked_responses=sorted(ids))
@@ -145,6 +147,12 @@ class VoiceSession:
             if rid not in self.blocked:self.interrupt(rid,source=source)
         self.log.write('interruption_confirmed',item_id=pending['item_id'],source=source,
                        response_ids=pending['responses'])
+
+    def owns_interruption_audio(self,rid):
+        """Only already queued PCM, never authority for more synthesis/tools."""
+        if rid in self.blocked or rid in self.server_cancelled or rid in self.player.cancelled:return False
+        return (self.pending_interruption is not None and rid in self.pending_interruption['responses']
+                or rid in self.retracted_interruption_responses)
 
     def event(self,event):
         kind=event.get('type','unknown');rid=event.get('response_id');now=time.monotonic()
@@ -195,6 +203,7 @@ class VoiceSession:
                 result['responses']=sorted(set(result['responses'])|set(self.pending_interruption['responses']))
             self.pending_interruption=dict(item_id=event.get('item_id'),responses=result['responses'],
                 pause_at=now+self.interruption_hold_s,paused=not self.interruption_hold_s)
+            for response_id in result['responses']:self.retracted_interruption_responses.pop(response_id,None)
             if not self.interruption_hold_s:self.provisional_pauses+=1
             self.log.write('interruption_candidate' if self.interruption_hold_s else 'provisional_interrupt',
                 item_id=event.get('item_id'),hold_ms=self.interruption_hold_s*1000,**result)
@@ -205,6 +214,11 @@ class VoiceSession:
                 if matches:
                     pending=self.pending_interruption;self.pending_interruption=None
                     result=self.player.resume(set(pending['responses'])-self.blocked-self.server_cancelled)
+                    for response_id in pending['responses']:
+                        if response_id not in self.blocked|self.server_cancelled and response_id not in self.player.cancelled:
+                            self.retracted_interruption_responses[response_id]=True
+                    while len(self.retracted_interruption_responses)>128:
+                        self.retracted_interruption_responses.pop(next(iter(self.retracted_interruption_responses)))
                     if result['responses']:self.invalid_turn_resumes+=1
                     self.log.write('invalid_turn_resume',item_id=event.get('item_id'),**result)
             else:

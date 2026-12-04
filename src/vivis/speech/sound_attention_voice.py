@@ -38,10 +38,10 @@ class SoundAttentionVoice:
         self.side_wire_item=None;self.side_task=None;self.side_stable=None
         self.side_dialogue=None;self.side_preroll=deque(maxlen=16)
         self.side_tasks=set()
-        c=configuration()
+        definition=json.loads(self.robot_path.read_text())
+        c=configuration(mount=definition.get('reception',{}).get('sound_direction_mount'))
         self.sound_config=c
         self.direction_origin=PlaybackDirectionGuard(c['maximum_reference_rms'])
-        definition=json.loads(self.robot_path.read_text())
         supported='eyes-neck' in definition.get('supported_modes',['face','eyes','eyes-neck'])
         self.sound_capabilities=dict(head_yaw_supported=supported,
             side_attention_configured=c['enabled'] and supported,
