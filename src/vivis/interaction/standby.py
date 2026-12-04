@@ -250,7 +250,8 @@ class StandbyGaze(MojiaPlaybackGaze):
                 axes.update({sid:{} for sid in (32,33,34) if sid in self.owned})
                 self.acoustic=GlanceMotion(c,ids,{s:motors[s]['safe_min'] for s in axes},
                     {s:motors[s]['safe_max'] for s in axes},{s:motors[s]['max_speed_counts_s'] for s in axes},
-                    self.neutral,axes,config['neck']['upstream_trajectory'])
+                    self.neutral,axes,config['neck']['upstream_trajectory'],
+                    horizontal_sign=config.get('sound_direction_motion_sign',1))
                 self.acoustic_mailbox=Mailbox(path,path.with_name('sound_attention_feedback.json')).start()
 
     def finish(self,completed,error):

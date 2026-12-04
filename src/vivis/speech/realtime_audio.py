@@ -47,6 +47,11 @@ class VoiceBuffer:
         self.mouth=None;self.consumed={};self.audio_observer=None
         self.expression_clock=None;self.expression_clock_errors=0
         self.priority_response=None
+        self._playback_intervals=deque(maxlen=32)
+
+    def playback_intervals(self):
+        """Bounded DAC-time history; enqueueing/synthesis alone is not playback."""
+        with self.lock:return tuple(self._playback_intervals)
 
     def begin_priority(self,response_id):
         with self.lock:
@@ -170,6 +175,12 @@ class VoiceBuffer:
                     self.notices.put(dict(kind='playback_resumed',response_id=sid,dac_monotonic=dac_time+cursor/48000))
                     self.resume_waiting.discard(sid)
                 self.count-=take
+                if take:
+                    start=dac_time+cursor/48000;end=start+take/48000
+                    if (self._playback_intervals and self._playback_intervals[-1][0]<=start
+                            and start<=self._playback_intervals[-1][1]+1/48000):
+                        self._playback_intervals[-1]=(self._playback_intervals[-1][0],max(end,self._playback_intervals[-1][1]))
+                    else:self._playback_intervals.append((start,end))
                 if self.audio_observer:
                     try:self.audio_observer(sid,out[cursor:cursor+take],dac_time+cursor/48000,position)
                     except Exception:pass  # Optional journal must not break DAC.

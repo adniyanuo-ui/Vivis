@@ -147,6 +147,9 @@ class Robot:
         if camera is None:camera=self.definition.get('defaults',{}).get('camera','right')
         mount=self.definition.get('reception',{}).get('sound_direction_mount')
         if mount is not None:c['sound_direction_mount']=copy.deepcopy(mount)
+        sign=self.definition.get('reception',{}).get('sound_direction_motion_sign',1)
+        if type(sign) is not int or sign not in (-1,1):raise ValueError('Invalid acoustic motion sign')
+        c['sound_direction_motion_sign']=sign
         if 'parallel_neck' in self.definition:c['parallel_neck']=read_json(self.resolve('parallel_neck'))
         if reception and 'parallel_neck_enabled' in self.definition.get('reception',{}):
             enabled=self.definition['reception']['parallel_neck_enabled']

@@ -71,6 +71,7 @@
   "reception": {
     "parallel_neck_enabled": true,
     "use_canonical_home_speed": true,
+    "sound_direction_motion_sign": -1,
     "sound_direction_mount": {
       "front_sector": 3,
       "sector_sign": -1,

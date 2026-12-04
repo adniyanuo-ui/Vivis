@@ -87,13 +87,20 @@ class PlaybackDirectionGuard:
         self.threshold=reference_threshold;self.intervals=deque(maxlen=16)
         self.active=False;self.generation=None;self.blocked_tokens=deque(maxlen=64);self.last_token=None
         self.last_blocked=False
+        self.last_playback_active=False
 
-    def filter(self,direction,metrics,now):
-        overlap=metrics.get('reference_rms',0.)>=self.threshold
-        if overlap:
+    def filter(self,direction,metrics,now,*,playback_intervals=(),capture_stamp=None):
+        # These intervals come from PCM actually submitted to the speaker DAC,
+        # not a queued response, generated text or the microphone's loopback.
+        stamp=now if capture_stamp is None else capture_stamp
+        local=tuple((start-.02,end+.02) for start,end in playback_intervals)
+        self.last_playback_active=any(start<=now<=end or start<=stamp<=end for start,end in local)
+        reference=metrics.get('reference_rms',0.)>=self.threshold
+        overlap=reference or self.last_playback_active
+        if reference:
             if not self.active:self.intervals.append([now-.02,now+.02])
             else:self.intervals[-1][1]=now+.02
-        self.active=overlap;self.last_blocked=False
+        self.active=reference;self.last_blocked=False
         if not isinstance(direction,dict):return direction
         generation=direction.get('generation')
         if generation!=self.generation:
@@ -106,7 +113,7 @@ class PlaybackDirectionGuard:
         # first drained PCM frame. A NEW event first seen during reference
         # playback is also untrusted, independent of that publication skew.
         if (token not in self.blocked_tokens and ((overlap and token!=self.last_token)
-                or any(start<=updated<=end for start,end in self.intervals))):
+                or any(start<=updated<=end for start,end in (*self.intervals,*local)))):
             self.blocked_tokens.append(token)
         self.last_token=token
         self.last_blocked=token in self.blocked_tokens
@@ -202,7 +209,7 @@ class SideSpeechGate:
         # VAD is stateful: preserve its former call order even when logging a
         # same-direction rejection. Diagnostics must not retune speech history.
         audible=metrics['clean_rms']>=self.c['minimum_clean_rms']
-        overlap=metrics['reference_rms']>=self.c['maximum_reference_rms']
+        overlap=metrics['reference_rms']>=self.c['maximum_reference_rms'] or metrics.get('local_playback_active',False)
         speech=self.vad(pcm) if audible and not overlap else False
         event_bound=direction_available(direction,now,new_event=True)
         reason=('direction_held_unattributed' if not event_bound and allow_held_followup is not True else
@@ -260,7 +267,7 @@ class NoFaceSpeechGate:
             self.used.clear();self.run=0.;self.candidate=None
             self.source_generation=direction.get('generation')
             self.source_sector=direction['sector']
-        overlap=metrics['reference_rms']>=self.c['maximum_reference_rms']
+        overlap=metrics['reference_rms']>=self.c['maximum_reference_rms'] or metrics.get('local_playback_active',False)
         audible=metrics['clean_rms']>=self.c['minimum_clean_rms']
         speech=audible and not overlap and self.vad(pcm)
         if speech:self.last_voice=stamp
@@ -298,7 +305,10 @@ class GlanceMotion:
     acceleration and jerk bounds limit excursion to fit the soft time budget.
     Native feedback, final command limits and watchdogs remain outside this layer.
     """
-    def __init__(self,c,ids,low,high,speeds,neutral,axes,neck_plan):
+    def __init__(self,c,ids,low,high,speeds,neutral,axes,neck_plan,*,horizontal_sign=1):
+        if type(horizontal_sign) is not int or horizontal_sign not in (-1,1):
+            raise ValueError('Invalid acoustic motion sign')
+        self.horizontal_sign=horizontal_sign
         self.c=c;self.ids=ids;self.low=low;self.high=high;self.speeds=speeds
         self.neutral=neutral;self.axes=axes;self.plan=neck_plan
         self.owner=uuid.uuid4().hex;self.episode=None;self.seen=deque(maxlen=64)
@@ -333,7 +343,7 @@ class GlanceMotion:
         self.episode=dict(request);self.saved=self.positions(current);self.seen.append(request['id'])
         self.completed=None;self.phase='seek_out' if request['action']=='seek' else 'out'
         target=dict(self.saved)
-        yaw=32;desired=2047+request['bearing_deg']*self.c['yaw_counts_per_deg']
+        yaw=32;desired=self.yaw_goal(request['bearing_deg'])
         target[yaw]=max(self.low[yaw],min(self.high[yaw],desired))
         delta=target[yaw]-self.saved[yaw]
         for sid,axis in self.axes.items():
@@ -425,7 +435,7 @@ class GlanceMotion:
                     if not same:self.phase='returned'
                     else:
                         goal=dict(self.saved)
-                        goal[32]=max(self.low[32],min(self.high[32],2047+self.episode['bearing_deg']*self.c['yaw_counts_per_deg']))
+                        goal[32]=max(self.low[32],min(self.high[32],self.yaw_goal(self.episode['bearing_deg'])))
                         # A has left: reach the bounded sound goal, rather than
                         # giving up before the permitted neck range is explored.
                         self.phase='search';self.leg(output,goal,now,self.c['search_s'])
@@ -439,10 +449,13 @@ class GlanceMotion:
             attention_id=self.episode['id'] if self.episode else (self.completed or {}).get('id'),
             result=self.phase if not self.episode else None,completed=self.completed,settled=settled,
             single_face=fresh_face and packet.get('faces',1)==1,
-            main_bearing_deg=angle((position[32]-2047)/self.c['yaw_counts_per_deg']+target_x*self.c['camera_half_fov_deg']))
+            main_bearing_deg=angle(self.horizontal_sign*((position[32]-2047)/self.c['yaw_counts_per_deg']+target_x*self.c['camera_half_fov_deg'])))
         status['visitor']=packet.get('visitor') if fresh_face else None
         status['visual_fresh']=bool(fresh_packet)
         status['face_count']=packet.get('faces',int(bool(fresh_face))) if fresh_packet else None
         status['brake_requested']=bool(self.episode is None and live and request.get('action') in ('glance','seek')
             and request.get('id') not in self.seen and not settled)
         return output,status
+
+    def yaw_goal(self,bearing_deg):
+        return 2047+self.horizontal_sign*bearing_deg*self.c['yaw_counts_per_deg']

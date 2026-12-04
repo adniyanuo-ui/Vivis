@@ -206,6 +206,28 @@ class SearchVoiceTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(v.acoustic_microphone(stamp[0],b'human',dict(clean_rms=.01,reference_rms=0.)))
             self.assertIsNotNone(v.sound_search);self.assertEqual(v.sound_search['sector'],0)
 
+    async def test_known_speaker_dac_blocks06_even_if_loopback_is_silent(self):
+        v=self.v;v.poll_sound_diagnostics=Mock();stamp=[10.]
+        v.player.add('reply',np.full(12000,2000,dtype='<i2').tobytes());v.player.render(24000,10.)
+        packet=dict(updated_monotonic=10.,frame_valid=True,sector=6,sequence=1,generation=1,
+                    update_mode='on_change',serial_open=True,observed_monotonic=10.,observer_lease_s=1.)
+        v.direction_observer.latest=packet
+        with patch('vivis.speech.sound_attention_voice.time',SimpleNamespace(monotonic=lambda:stamp[0])):
+            for n in range(4):
+                stamp[0]=10.1+n*.02;packet['observed_monotonic']=stamp[0]
+                v.sound_mailbox.latest=dict(updated_monotonic=stamp[0],phase='idle',owner='owner',face_count=0,visual_fresh=True)
+                self.assertFalse(v.acoustic_microphone(stamp[0],b'echo',dict(clean_rms=.02,reference_rms=0.)))
+            self.assertIsNone(v.sound_search)
+            for n in range(4):
+                stamp[0]=12.+n*.02;packet['observed_monotonic']=stamp[0];v.sound_mailbox.latest['updated_monotonic']=stamp[0]
+                self.assertFalse(v.acoustic_microphone(stamp[0],b'echo',dict(clean_rms=.02,reference_rms=0.)))
+            self.assertIsNone(v.sound_search)
+            packet.update(sequence=2,updated_monotonic=12.2)
+            for n in range(4):
+                stamp[0]=12.2+n*.02;packet['observed_monotonic']=stamp[0];v.sound_mailbox.latest['updated_monotonic']=stamp[0]
+                self.assertFalse(v.acoustic_microphone(stamp[0],b'human',dict(clean_rms=.02,reference_rms=0.)))
+            self.assertEqual(v.sound_search['sector'],6)
+
     async def test_standby_retains_three_original_wake_rules_and_cannot_seek(self):
         self.v.context['mode']='standby';start=time.monotonic()-.1
         for n in range(5):self.assertFalse(self.frame(start+n*.02))

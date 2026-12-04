@@ -6,12 +6,13 @@ import time
 
 from vivis.interaction.sound_attention import Mailbox,SideSpeechGate,NoFaceSpeechGate,PlaybackDirectionGuard,configuration,recent,direction_available
 from vivis.speech.runtime_policy import bounded_send
+from vivis.speech.realtime_audio import VoiceBuffer
 
 
 GATE_REASONS=dict(direction_unavailable='没有可用的方向状态，或声源串口未就绪',gaze_feedback_unavailable='跟随控制反馈未就绪',
     gaze_busy='正在进行一次转向',main_face_unavailable='当前没有单人主聊天画面',
     gaze_not_settled='眼颈跟随尚未稳定',mount_unconfirmed='方位安装朝向尚未确认',
-    same_direction='声源与主人方向差未达到设定门槛',robot_playback_overlap='声音与音箱回采重叠',
+    same_direction='声源与主人方向差未达到设定门槛',robot_playback_overlap='声音与机器人播放时段或音箱回采重叠',
     main_busy='主聊天人的话轮或业务尚未结束',cooldown='距离上次转向过近',
     inactive_mode='当前不是就绪交互态；待机、节目执行和切换准备期间不循声转向',
     face_available='画面已有人脸，继续原视觉跟随',already_used_direction='本段说话已处理，等待下一句或方向变化',
@@ -148,7 +149,9 @@ class SoundAttentionVoice:
         state=self.cloud_state;now=time.monotonic()
         raw_direction=self.current_sound_direction(now)
         origin=getattr(self,'direction_origin',None)
-        clean_direction=origin.filter(raw_direction,metrics,now) if origin is not None else raw_direction
+        spans=self.player.playback_intervals() if isinstance(self.player,VoiceBuffer) else ()
+        clean_direction=origin.filter(raw_direction,metrics,now,playback_intervals=spans,capture_stamp=stamp) if origin is not None else raw_direction
+        if origin is not None:metrics=dict(metrics,local_playback_active=origin.last_playback_active)
         if (self.context['mode']!='interaction' or not self.context['ready']
                 or not self.health_available or not self.enabled):
             gate.reset(keep_history=True,now=now);self.side_suppressed=False
