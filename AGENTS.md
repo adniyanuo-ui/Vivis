@@ -1,5 +1,19 @@
 # Repository Guidelines
 
+## 用户批准小翌软件保护策略复用（2026-12-04，最新）
+
+用户明确同意前一轮审计并要求执行，撤销下文“仅审计、尚未授权”的待办状态。已把Mojia2全轴软件position_feedback_tolerance_counts统一50，删除眼7/22局部10例外；9/24仍排除。runtime.confirm_sensor_transients、tracking_feedback_range=device，telemetry与homing的sensor_fault_confirmation启用。电压／电流／过载连续4份同轴同类有效整样本确认，正常样本重置，坏包／缺失不算健康；温度仍60警告70停止、温度计数1，未套80/100。EEPROM/safe/device/feedback边界数值、初始／回中／舌部到位20、PID／死区／速度、原避让顺序均不改。舌反馈50与到位20分别生效：2067距2047为20可到位，2068不可；2101超2050+50仍拒绝。旧2056必须拒绝的5计数配置测试已被这次明确授权取代，不要再回退。
+
+homing.disabled_position_recovery明确50范围、两份稳定位置、最大散布2、≤60速度、2秒附加超时，无旧轴特例；共享验证器允许全局50（旧机原10及旧特例不改）。仅扭矩关闭时确认，写前再次确认关闭，目标始终裁剪原范围。新增telemetry.confirm_sensor_sample复用现有SensorFaultMonitor，接通prepare_round自检快照及断电复查，避免只改homing开关却仍在首次快照退出。playback.verified_feedback也复用该监视器做预检，保留热反馈原处理；playing沿用增量方式，无新控制循环sleep。无效编码器、明显越界、非可延迟报警、通信/100ms控制/1s反馈保护继续。
+
+备用提示音也已补齐：M2 robot.speech_prompts指定assets/speech/mojia2_longanlingxin_v3.1。body_prompts从唯一identity和现有realtime配置派生小翌/二十五岁/女声及模型；prompts使用可信实时朗读器预生成7条、归一化、文字与哈希校验，不开音箱、不带私人上下文或工具。准备和dependencies/PromptPlayer共用解析；其他两机无此项时保持原配置，显式realtime off使用M2独立缓存，不新增云端故障自动回退。工具tools/prepare_body_prompts.sh --robot configs/robots/mojia2/robot.json --prepare或--check-cache；生成读取本机凭据，禁止打印。7条实际生成与缓存检查已完成，试听待用户。
+
+保留12.3-2过滤标定、颈P16/死区5/各轴速度、jaw_owner all_calibrated、圆唇1.6/前突2、眼内右相机-24度、并联颈部及新声源03/00/06和动作负号、人设女声；不抄旧Mojia ID32 deadband0/acceleration128、不改其他本体配置。服务当前failed/MainPID0，本轮不自动启动或发真机指令，用户重启验收。证据outputs/diagnostics/mojia2_protection_reuse_20261204，MOJIA2_CALIBRATION8与ACCEPTANCE54记录当前状态。最终全量以full_tests_verified.log为准；full_tests_final.log是增加最后一项回归前的1663项通过记录，full_tests.log为此前被新改动取代的主动中断尝试，不作为最终验证。不推送远程。
+
+最后检查补齐禁能舌部29的健康自检：原专用恢复分支仅startup_target审核，不检查当时传感器／报警，现开颌前也经check_startup_sample核验。其被动位置特例仅该禁能／已授权恢复分支用临时health_motor 0..4095检查健康，原motors与后续目标／反馈／收舌到位范围不改，非法单圈值仍由startup_target/check_feedback拒绝。回归确认报警在任何口部目标前停止。
+
+最终1664项完成：1661通过、3项可选跳过，236.073秒；三本体素材、3原示例+3M2示例、实时与显式旧语音M2入口、备用7条缓存和现有实时固定短句缓存均通过。35轴配置对照只改软件反馈余量；物理参数、其他本体／全局音频／声源／舞台配置、原作品与标定均未改。7条真实女声缓存共29.28秒，经可信朗读文字、模型／音色与音频哈希核验，未现场播放。新策略边界测试包含全轴50/51、坏包与取消不投票、预检／同类连续4故障、热70与非传感器报警立即处理、禁能舌健康先查、稳定读回／不稳定不使能与限位内发送、备用缓存跨本体隔离。
+
 ## 三本体配置复用审计（2026-12-04，最新）
 
 用户要求复盘原墨甲／小帅哪些旧配置值得复用给小翌。本轮为审计，不是批量迁移授权：已比较robot/hardware/homing/telemetry/tracking，并检查motion_profile、tracking、交互plan与tracking_profile实际结果。详见MOJIA2_CALIBRATION7。共享P1流程、Qwen工具／接续／表情／记忆／身份／采样／播放调度／DAC自播保护已共用，不要再复制代码或谎称尚未接入。

@@ -40,12 +40,30 @@ def tts_signature(tts):
     return {k:v for k,v in tts.items() if k not in ('python','threads','device','dtype')}
 
 
+def spoken_age(value):
+    digits='零一二三四五六七八九'
+    if value<10:return digits[value]
+    if value<100:return (digits[value//10] if value>=20 else '')+'十'+(digits[value%10] if value%10 else '')
+    rest=value-100
+    return '一百'+('' if not rest else '零'+digits[rest] if rest<10 else ('一' if rest<20 else '')+spoken_age(rest))
+
+
 def expected_texts(config):
     overrides=config.get('prompt_text_overrides',{})
     if (not isinstance(overrides,dict) or not set(overrides)<=set(RUNTIME_PROMPTS)
             or any(not isinstance(t,str) or not 1<=len(t)<=600 for t in overrides.values())):
         raise ValueError('Invalid system prompt text overrides')
-    return {**TEXTS,**overrides}
+    texts={**TEXTS,**overrides};identity=config.get('prompt_identity')
+    if identity is not None:
+        if (not isinstance(identity,dict) or not isinstance(identity.get('display_name'),str)
+                or not 1<=len(identity['display_name'])<=40 or type(identity.get('age_years')) is not int
+                or not 0<=identity['age_years']<=120 or identity.get('gender') not in ('male','female')
+                or not isinstance(identity.get('home_city'),str) or not 1<=len(identity['home_city'])<=40):
+            raise ValueError('Invalid prompt identity')
+        name=identity['display_name'];role='大姑娘' if identity['gender']=='female' else '大男孩'
+        texts.update(identity=f'我是{name}，{spoken_age(identity["age_years"])}岁，是个阳光开朗的{identity["home_city"]}{role}。我会唱歌、演剧本，还能学您的表情。',
+                     standby=f'好嘞，我歇会儿。有事喊{name}！',test_wake=name+'。')
+    return texts
 
 
 def cache_matches(config,metadata):
@@ -69,7 +87,7 @@ def prompt_cache_ready(config):
             path=directory/(name+'.wav')
             if not path.is_file():return False
             expected=metadata.get('prompt_sha256',{}).get(name)
-            if config['tts'].get('engine') in ('qwen3','dashscope') and not expected:return False
+            if config['tts'].get('engine') in ('qwen3','dashscope','qwen_realtime') and not expected:return False
             if expected and hashlib.sha256(path.read_bytes()).hexdigest()!=expected:return False
             with wave.open(str(path)) as wav:
                 if wav.getsampwidth()!=2 or wav.getnchannels() not in (1,2) or wav.getnframes()<=0:return False
@@ -163,6 +181,9 @@ def normalize_prompt(path,reference_lufs,settings):
 
 
 def create_engine(config,cloud_key=None):
+    if config['tts'].get('engine')=='qwen_realtime':
+        from vivis.speech.body_prompts import RealtimePromptEngine
+        return RealtimePromptEngine(config['tts'],secret=cloud_key)
     if config['tts'].get('engine')=='dashscope':
         from vivis.speech.cloud_tts import CloudTTS
         return CloudTTS(config['tts'],secret=cloud_key)
@@ -196,7 +217,7 @@ def prepare(config,include_diagnostics=False,cloud_key=None):
             cwd=ROOT,env={**os.environ,'PYTHONPATH':str(ROOT/'src'),'PYTHONNOUSERSITE':'1','HF_HUB_OFFLINE':'1'},check=True)
         return
     texts=expected_texts(config)
-    selected=texts if t.get('engine') not in ('qwen3','dashscope') or include_diagnostics else {name:texts[name] for name in RUNTIME_PROMPTS}
+    selected=texts if t.get('engine') not in ('qwen3','dashscope','qwen_realtime') or include_diagnostics else {name:texts[name] for name in RUNTIME_PROMPTS}
     def file_hash(path):
         h=hashlib.sha256()
         with path.open('rb') as src:
@@ -216,7 +237,7 @@ def prepare(config,include_diagnostics=False,cloud_key=None):
     try:cached=json.loads((destination/'metadata.json').read_text())
     except (OSError,ValueError):cached={}
     if not isinstance(cached,dict):cached={}
-    engine=create_engine(config,cloud_key=cloud_key) if t.get('engine')=='dashscope' else create_engine(config)
+    engine=create_engine(config,cloud_key=cloud_key) if t.get('engine') in ('dashscope','qwen_realtime') else create_engine(config)
     if hasattr(engine,'execution_info'):metadata['generation_execution']=engine.execution_info
     sid=t.get('speaker_id',0);speed=t.get('speed',1.)
     if type(sid) is not int or not 0<=sid<engine.num_speakers or not .5<=speed<=2:raise ValueError('Invalid prompt speaker or speed')
@@ -253,10 +274,15 @@ def prepare(config,include_diagnostics=False,cloud_key=None):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--prepare',action='store_true')
     parser.add_argument('--config',type=Path,default=ROOT/'configs/perception/speech.json')
+    parser.add_argument('--robot',type=Path,help='Select a body-specific optional prompt cache and its current voice')
     parser.add_argument('--diagnostics',action='store_true',help='Also generate optional ASR test phrases with Qwen')
     parser.add_argument('--check-cache',action='store_true',help='Verify prepared prompts only; no models/devices')
     args=parser.parse_args()
-    if args.prepare:prepare(json.loads(args.config.read_text()),args.diagnostics)
+    config=json.loads(args.config.read_text())
+    if args.robot:
+        from vivis.speech.body_prompts import configuration
+        config=configuration(config,args.robot)
+    if args.prepare:prepare(config,args.diagnostics)
     if args.check_cache:
-        if not prompt_cache_ready(json.loads(args.config.read_text())):raise SystemExit('Prompt cache missing, changed or incompatible')
+        if not prompt_cache_ready(config):raise SystemExit('Prompt cache missing, changed or incompatible')
         print('Prompt cache verified; no TTS model or device opened.')

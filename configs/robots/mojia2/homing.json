@@ -140,6 +140,12 @@
     "settle_tolerance_counts": 20,
     "basis": "User confirmed Mojia2 requires jaw opening before tongue neutral;1900 is inside its calibrated JawOpen direction and EEPROM envelope"
   },
-  "disabled_position_recovery": null,
-  "sensor_fault_confirmation": false
+  "disabled_position_recovery": {
+    "max_outside_counts": 50,
+    "confirmation_samples": 2,
+    "max_sample_spread_counts": 2,
+    "max_speed_counts_s": 60,
+    "timeout_s": 2.0
+  },
+  "sensor_fault_confirmation": true
 }

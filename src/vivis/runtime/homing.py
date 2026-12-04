@@ -1,7 +1,7 @@
 """Configured neutral poses and a shared smooth startup move; no axis IDs here."""
 import math
 import time
-from vivis.runtime.telemetry import evaluate,WarningRecorder,verify_sample,SensorFaultMonitor,alarm_bits
+from vivis.runtime.telemetry import evaluate,WarningRecorder,verify_sample,confirm_sensor_sample,SensorFaultMonitor,alarm_bits
 from vivis.hardware.feetech.protocol import DEFERRED_SENSOR_ALARMS
 
 
@@ -39,7 +39,7 @@ def validate_home_axes(axes,snapshots):
 
 def recovery_policy(policy):
     if policy is None:return None
-    if (not isinstance(policy,dict) or type(policy.get('max_outside_counts')) is not int or not 0<=policy['max_outside_counts']<=20
+    if (not isinstance(policy,dict) or type(policy.get('max_outside_counts')) is not int or not 0<=policy['max_outside_counts']<=50
             or type(policy.get('confirmation_samples')) is not int or not 2<=policy['confirmation_samples']<=3
             or type(policy.get('max_speed_counts_s')) is not int or not 1<=policy['max_speed_counts_s']<=60
             or type(policy.get('max_sample_spread_counts')) is not int or not 0<=policy['max_sample_spread_counts']<=2
@@ -131,9 +131,16 @@ def confirm_home_recoveries(bus,snapshots,policy,guard,records,telemetry_policy=
                 raise RuntimeError(f'ID{sid}: startup position recovery requires disabled torque')
             sample=startup_feedback(bus.feedback,sid,deadline,record.setdefault('communication_recoveries',[]),
                                     should_stop=lambda:guard() or False)
-            sample,_=verify_sample(bus.feedback,sid,sample,
-                lambda fresh:home_check(fresh,snapshot,telemetry_policy=telemetry_policy,position_recovery=plan),
-                telemetry_policy,record.setdefault('sensor_confirmations',[]),should_stop=lambda:guard() or False)
+            deferred=bool(telemetry_policy and telemetry_policy.get('sensor_fault_confirmation'))
+            validate=lambda fresh:home_check(fresh,snapshot,telemetry_policy=telemetry_policy,
+                                            position_recovery=plan,defer_sensor_faults=deferred)
+            if deferred:
+                limits=dict(min_voltage_raw=snapshot['configured_min_voltage_raw'],max_voltage_raw=snapshot['configured_max_voltage_raw'])
+                sample,_=confirm_sensor_sample(bus.feedback,sid,sample,validate,telemetry_policy,limits,
+                    record.setdefault('sensor_confirmations',[]),should_stop=lambda:guard() or False)
+            else:
+                sample,_=verify_sample(bus.feedback,sid,sample,validate,telemetry_policy,
+                    record.setdefault('sensor_confirmations',[]),should_stop=lambda:guard() or False)
             positions.append(sample['position']);record['samples'].append(dict(sample))
         if max(positions)-min(positions)>policy['max_sample_spread_counts']:
             raise RuntimeError(f'ID{sid}: inconsistent startup position rechecks {positions}')

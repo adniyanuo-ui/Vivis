@@ -107,6 +107,25 @@ class SensorFaultMonitor:
             raise ConfirmedSensorFaultError(f'ID{sid}: confirmed consecutive sensor fault ({details})')
 
 
+def confirm_sensor_sample(reader,sid,initial,validate,policy,limits,records,should_stop=lambda:False):
+    """Confirm same-axis sensor faults before startup writes; never retry bad UART.
+
+    The supplied validator still checks position/model and non-sensor alarms.
+    Runtime playback uses the same monitor incrementally, without sleeping in
+    its control loop. This bounded blocking form is for preparation only.
+    """
+    monitor=SensorFaultMonitor(policy,records);deadline=time.monotonic()+1.;state=initial
+    for _ in range(32):
+        if should_stop():raise RuntimeError('Operator stop during sensor confirmation')
+        if time.monotonic()>deadline:raise RuntimeError('Startup sensor confirmation timeout')
+        warnings=validate(state);monitor.observe(sid,state,limits)
+        if sid not in monitor.pending_ids():return state,warnings
+        time.sleep(policy['sensor_fault_confirmation_period_s'])
+        if should_stop():raise RuntimeError('Operator stop during sensor confirmation')
+        state=reader(sid)  # Missing/corrupt packets propagate; they never vote.
+    raise RuntimeError('Startup sensor confirmation did not settle')
+
+
 def verify_sample(reader,sid,initial,validate,policy,records,should_stop=lambda:False,on_received=None):
     """Hold command progression while checking consecutive hot whole samples.
 

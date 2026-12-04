@@ -33,15 +33,14 @@ class Mojia2EyeFeedbackTests(unittest.TestCase):
         check_feedback(7,self.state,motor)
         snapshot=dict(model_raw=521,mode=0,torque_enable=1,configured_min=1947,configured_max=2167,position_raw=2173)
         self.assertEqual(startup_target(snapshot,motor),2167)
-        self.assertEqual(self.robot.axes[29]['position_feedback_tolerance_counts'],5)
-        self.assertEqual({a['id'] for a in self.robot.axes.values() if a['position_feedback_tolerance_counts']==10},{7,22})
+        self.assertEqual({a['position_feedback_tolerance_counts'] for a in self.robot.axes.values()},{50})
 
-    def test_both_vertical_eyes_accept_ten_but_reject_eleven_and_all_alarms(self):
+    def test_both_vertical_eyes_use_shared_fifty_count_margin_and_keep_other_guards(self):
         for sid in (7,22):
             motor=self.motors[sid]
-            for position in (motor['device_min']-10,motor['device_max']+10):
+            for position in (motor['device_min']-50,motor['device_max']+50):
                 with self.subTest(id=sid,position=position):check_feedback(sid,dict(self.state,position=position),motor)
-            for position in (motor['device_min']-11,motor['device_max']+11,-1,4096):
+            for position in (motor['device_min']-51,motor['device_max']+51,-1,4096):
                 with self.subTest(id=sid,position=position),self.assertRaises(RuntimeError):
                     check_feedback(sid,dict(self.state,position=position),motor)
             for fault in (dict(status_register=2),dict(temperature_c=100),dict(voltage_raw=0)):
@@ -65,7 +64,7 @@ class Mojia2EyeFeedbackTests(unittest.TestCase):
         self.assertTrue(result['completed']);self.assertEqual(result['preflight_snapshots'][0]['position_raw'],2173)
         self.assertTrue(bus.goals.called)
         self.assertTrue(all(1947<=call.args[0][7]<=2167 for call in bus.goals.call_args_list))
-        self.assertEqual(result['position_tolerance_samples'][0]['tolerance_counts'],10)
+        self.assertEqual(result['position_tolerance_samples'][0]['tolerance_counts'],50)
         bus.close.assert_called_once()
 
     def test_position_error_is_reported_as_feedback_range_not_program_exception(self):

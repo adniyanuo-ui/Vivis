@@ -19,7 +19,7 @@ from vivis.motion.ownership import tracking_profile, MojiaPlaybackGaze
 from vivis.runtime.homing import (home_all,validate_home_axes,home_check,homing_feedback_motor,
                                  write_ram_verified,confirm_home_recoveries,recovery_policy)
 from vivis.runtime.startup import startup_plan,restore_startup_settings
-from vivis.runtime.telemetry import apply_policy,WarningRecorder,verify_sample
+from vivis.runtime.telemetry import apply_policy,WarningRecorder,verify_sample,confirm_sensor_sample
 
 MOUTH_IDS=(12,13,27,28,29,31)
 
@@ -320,13 +320,22 @@ def _prepare_round(args,profile,ids,home_axes,hardware_preset,clearance_plan,tel
         position_policy=getattr(args,'home_position_recovery',None)
         position_plans,confirmed=confirm_home_recoveries(bus,snapshots,position_policy,guard,
             report.setdefault('disabled_position_recoveries',[]),telemetry_policy)
+        def check_startup_sample(sid,snapshot,validate):
+            initial=confirmed.get(sid,feedback(snapshot))
+            if getattr(args,'home_sensor_fault_confirmation',False):
+                limits=dict(min_voltage_raw=snapshot['configured_min_voltage_raw'],max_voltage_raw=snapshot['configured_max_voltage_raw'])
+                return confirm_sensor_sample(bus.feedback,sid,initial,lambda sample:validate(sample,True),
+                    telemetry_policy,limits,report.setdefault('startup_sensor_fault_confirmations',[]),
+                    should_stop=lambda:guard() or False)
+            return verify_sample(bus.feedback,sid,initial,lambda sample:validate(sample,False),telemetry_policy,
+                report.setdefault('sensor_confirmations',[]),should_stop=lambda:guard() or False)
         # Review every axis before making any startup write.
         for s in snapshots:
             sid=s['id']
             if sid not in motors:
-                fresh,alerts=verify_sample(bus.feedback,sid,confirmed.get(sid,feedback(s)),
-                    lambda sample:home_check(sample,s,home_neutrals[sid],20,telemetry_policy,position_plans.get(sid)),telemetry_policy,
-                    report.setdefault('sensor_confirmations',[]),should_stop=lambda:guard() or False)
+                fresh,alerts=check_startup_sample(sid,s,
+                    lambda sample,defer:home_check(sample,s,home_neutrals[sid],20,telemetry_policy,
+                                                  position_plans.get(sid),defer_sensor_faults=defer))
                 warning_recorder.observe(sid,fresh,alerts)
                 report['self_check']['checked_ids'].append(sid)
                 continue
@@ -336,16 +345,23 @@ def _prepare_round(args,profile,ids,home_axes,hardware_preset,clearance_plan,tel
                 raise RuntimeError(f'ID{sid}: device limits changed; '
                     f'actual=[{s["configured_min"]},{s["configured_max"]}] '
                     f'expected=[{m["device_min"]},{m["device_max"]}]; review home/task configuration')
-            if recovery:startup_target(s,m,False,True)
+            if recovery:
+                startup_target(s,m,False,True)
+                # Disabled tongue recovery deliberately permits its existing
+                # passive position corridor, but not an unchecked sensor or
+                # servo alarm before the jaw-clearance command is issued.
+                health_motor={**m,'feedback_min':0,'feedback_max':4095}
+                fresh,alerts=check_startup_sample(sid,s,
+                    lambda sample,defer:check_feedback(sid,sample,health_motor,defer_sensor_faults=defer))
+                warning_recorder.observe(sid,fresh,alerts)
             if not recovery:
                 # The explicitly requested all-axis home primes disabled axes
                 # at measured positions before enabling; playback still requires torque.
-                def validate(sample):
+                def validate(sample,defer):
                     home_check(sample,s,m['neutral'],m.get('initial_settle_tolerance_counts',20),telemetry_policy,position_plans.get(sid),
-                        feedback_tolerance_counts=m.get('position_feedback_tolerance_counts',0))
-                    return check_feedback(sid,sample,homing_feedback_motor(m,s,position_plans.get(sid)))
-                fresh,alerts=verify_sample(bus.feedback,sid,confirmed.get(sid,feedback(s)),validate,telemetry_policy,
-                    report.setdefault('sensor_confirmations',[]),should_stop=lambda:guard() or False)
+                        feedback_tolerance_counts=m.get('position_feedback_tolerance_counts',0),defer_sensor_faults=defer)
+                    return check_feedback(sid,sample,homing_feedback_motor(m,s,position_plans.get(sid)),defer_sensor_faults=defer)
+                fresh,alerts=check_startup_sample(sid,s,validate)
                 warning_recorder.observe(sid,fresh,alerts)
             report['self_check']['checked_ids'].append(sid)
         if hardware_preset is not None:

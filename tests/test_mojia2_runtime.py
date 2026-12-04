@@ -58,7 +58,8 @@ class Mojia2RuntimeTests(unittest.TestCase):
         self.assertEqual(tongue['feedback_max'],2050)
         self.assertEqual(tongue['max_temperature_c'],70)
         self.assertEqual(tongue['max_load_raw'],800)
-        self.assertFalse(profile['telemetry_policy']['sensor_fault_confirmation'])
+        self.assertTrue(profile['telemetry_policy']['sensor_fault_confirmation'])
+        self.assertEqual(profile['telemetry_policy']['temperature_stop_consecutive_samples'],1)
         with self.assertRaisesRegex(ValueError,'tongue recovery tolerance'):self.prepared(tolerance=41)
 
     def test_legacy_tongue_default_is_preserved(self):

@@ -28,8 +28,11 @@ from vivis.hardware.feetech.protocol import ProtocolError
 from vivis.interaction.failure_report import describe_failure,failure_lines
 
 
-def dependencies(config,listener_only=False):
+def dependencies(config,listener_only=False,robot=None):
     speech=read_json(ROOT/config['speech']);missing=[]
+    if robot is not None:
+        from vivis.speech.body_prompts import configuration as prompt_configuration
+        speech=prompt_configuration(speech,robot.path)
     required=[ROOT/speech['python']]
     qwen_only=not listener_only and config.get('realtime_voice',{}).get('enabled') and config['realtime_voice'].get('control_backend')=='qwen_realtime'
     keys=() if qwen_only else (('encoder','decoder','tokens') if speech['asr'].get('backend')=='paraformer' else ('encoder','decoder','joiner','tokens'))
@@ -276,7 +279,7 @@ def main(argv=None):
         parser.error('--record-audio需要启用实时语音')
     if voice_enabled and (semantic_config and semantic_config.get('enabled') or conversation_config and conversation_config.get('enabled')):
         parser.error('实时语音与旧文本聊天／语义旁路不能同时启用；用--realtime-voice off选择旧流程')
-    robot=Robot(args.robot or ROOT/settings['robot']);speech,missing=dependencies(settings,listener_only=args.listen_only)
+    robot=Robot(args.robot or ROOT/settings['robot']);speech,missing=dependencies(settings,listener_only=args.listen_only,robot=robot)
     wake_words=settings.get('wake_words') or robot.definition.get('identity',{}).get('wake_words')
     if wake_words is None:wake_words=[robot.definition.get('identity',{}).get('display_name',robot.definition['name'])]
     router=IntentRouter(catalog,wake_words=wake_words)

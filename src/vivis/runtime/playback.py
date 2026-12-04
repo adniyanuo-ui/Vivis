@@ -135,6 +135,26 @@ def verified_feedback(bus,sid,motor,confirm,records,should_stop=lambda:False,ini
     communication failures or non-voltage servo alarms.
     A transient needs TWO consecutive healthy reads within three fresh attempts.
     """
+    policy=motor.get('telemetry_policy')
+    if confirm and policy and policy.get('sensor_fault_confirmation'):
+        if should_stop():raise RuntimeError('Operator stop during feedback confirmation')
+        first=initial if initial is not None else bus.feedback(sid)
+        # Preserve existing thermal confirmation/stop semantics. Voltage,
+        # current and overload use the same consecutive monitor as playback,
+        # including the task-entry snapshot before any position command.
+        thermal=first['temperature_c']>policy['temperature_stop_c'] or alarm_bits(first)&4
+        if not thermal:
+            from vivis.runtime.telemetry import confirm_sensor_sample
+            if on_received is not None:on_received(sid,first)
+            def read(axis):
+                state=bus.feedback(axis)
+                if on_received is not None:on_received(axis,state)
+                return state
+            state,warnings=confirm_sensor_sample(read,sid,first,
+                lambda sample:check_feedback(sid,sample,motor,defer_sensor_faults=True),policy,motor,records,should_stop)
+            if on_warnings is not None:on_warnings(sid,state,warnings)
+            return state
+        initial=first
     record=None;clean=0
     for attempt in range(4):
         if should_stop():raise RuntimeError('Operator stop during feedback confirmation')

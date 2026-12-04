@@ -4,6 +4,10 @@
   "temperature_warning_c": 60,
   "temperature_stop_c": 70,
   "temperature_stop_consecutive_samples": 1,
-  "sensor_fault_confirmation": false,
-  "hardware_protection": "preserve"
+  "sensor_fault_confirmation": true,
+  "hardware_protection": "preserve",
+  "voltage_stop_consecutive_samples": 4,
+  "current_alarm_stop_consecutive_samples": 4,
+  "overload_alarm_stop_consecutive_samples": 4,
+  "sensor_fault_confirmation_period_s": 0.02
 }

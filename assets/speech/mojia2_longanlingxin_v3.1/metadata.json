@@ -1,0 +1,137 @@
+{
+  "processing_version": "r128-compand-pauses-v2",
+  "tts": {
+    "engine": "qwen_realtime",
+    "model": "qwen-audio-3.1-realtime-plus",
+    "voice": "longanlingxin_v3.1",
+    "endpoint": "wss://dashscope.aliyuncs.com/api-ws/v1/realtime?model=qwen-audio-3.1-realtime-plus",
+    "session": {
+      "voice": "longanlingxin_v3.1",
+      "speech_rate": 1.0,
+      "enable_speech_emotion": true,
+      "input_audio_format": "pcm",
+      "output_audio_format": "pcm",
+      "output_audio": {
+        "language": "zh"
+      },
+      "turn_detection": {
+        "type": "smart_turn_v2",
+        "threshold": 0.65
+      }
+    },
+    "api_key_env": "DASHSCOPE_API_KEY",
+    "speed": 1.0
+  },
+  "texts": {
+    "welcome": "在呢，你说！",
+    "menu": "我会唱歌、演剧本，还能学你的表情。你想听歌，还是看我演一段？",
+    "clarify": "你可以说，唱歌、演剧本，或者学我的表情。",
+    "standby": "好嘞，我歇会儿。有事喊小翌！",
+    "interaction": "好，咱们接着聊。",
+    "identity": "我是小翌，二十五岁，是个阳光开朗的北京大姑娘。我会唱歌、演剧本，还能学您的表情。",
+    "fault": "刚才出了点问题，我先停下来。请检查设备，再重新启动。"
+  },
+  "timing": null,
+  "asset_sha256": {},
+  "level": {
+    "config": {
+      "method": "r128",
+      "reference_audio": "assets/works/0001/audio.wav",
+      "relative_loudness_lu": -3.0,
+      "true_peak_dbfs": -1.0,
+      "compression_threshold_dbfs": -24.0,
+      "compression_ratio": 4.0
+    },
+    "reference_sha256": "cbd18a1080ce5c1830df8c4e1cbc3cacbcbee37f5075e18ab344549e0a36e3a6",
+    "reference_lufs": -11.613109418078627,
+    "reference_channels": 1
+  },
+  "generation_execution": {
+    "provider": "Qwen verified realtime reading",
+    "model": "qwen-audio-3.1-realtime-plus",
+    "voice": "longanlingxin_v3.1"
+  },
+  "prompt_sha256": {
+    "welcome": "65719d2b49abf9bbfc5302743966c16573ff2da380e0b20933df2b7575b8efa7",
+    "menu": "19692349b1901a1eeb80c802a1a04d762ce40dc1fc81dc1c17cbcfcee473719d",
+    "clarify": "ff982ca640979213f2c126319ad41792138fa0e2aced5b15578825d6253270eb",
+    "standby": "5474f9b1afbaf81fa6328427992ca3b92d99327e241259e472e8db1ce57aae75",
+    "interaction": "3b2f62bf4d9fbfc3383d28eca2e6b3645f025cb1afaac22e99129b9161c0e493",
+    "identity": "57d7dbd55cd631cdb4f6c71de4add2f989547c94632ccdb412740a20bedf18fb",
+    "fault": "5a033c228c0078369c5e3ad259ec5a0d28de6bbd47952ed3f666780338772d00"
+  },
+  "level_reports": {
+    "welcome": {
+      "raw_lufs": -21.90925365461387,
+      "target_lufs": -14.613109418078627,
+      "measured_lufs": -14.613109418078627,
+      "relative_lu": -3.0,
+      "true_peak_dbfs": -1.459968981944917,
+      "gain": 2.3163661608850337,
+      "compressed": false
+    },
+    "menu": {
+      "raw_lufs": -23.252762404712513,
+      "target_lufs": -14.613109418078627,
+      "measured_lufs": -14.613109418078631,
+      "relative_lu": -3.0000000000000036,
+      "true_peak_dbfs": -3.5572008998581377,
+      "gain": 6.455519025497318,
+      "compressed": true
+    },
+    "clarify": {
+      "raw_lufs": -22.92204996444187,
+      "target_lufs": -14.613109418078627,
+      "measured_lufs": -14.613109418078633,
+      "relative_lu": -3.0000000000000053,
+      "true_peak_dbfs": -4.063174914017166,
+      "gain": 6.176549764866529,
+      "compressed": true
+    },
+    "standby": {
+      "raw_lufs": -23.35371610528404,
+      "target_lufs": -14.613109418078627,
+      "measured_lufs": -14.613109418078633,
+      "relative_lu": -3.0000000000000053,
+      "true_peak_dbfs": -2.0890041054658175,
+      "gain": 7.110786667155859,
+      "compressed": true
+    },
+    "interaction": {
+      "raw_lufs": -23.546728235567098,
+      "target_lufs": -14.613109418078627,
+      "measured_lufs": -14.613109418078627,
+      "relative_lu": -3.0,
+      "true_peak_dbfs": -3.5782436020319377,
+      "gain": 6.785820645412805,
+      "compressed": true
+    },
+    "identity": {
+      "raw_lufs": -22.918848727528665,
+      "target_lufs": -14.613109418078627,
+      "measured_lufs": -14.613109418078633,
+      "relative_lu": -3.0000000000000053,
+      "true_peak_dbfs": -3.632170291537336,
+      "gain": 6.254076000680671,
+      "compressed": true
+    },
+    "fault": {
+      "raw_lufs": -23.216172579649953,
+      "target_lufs": -14.613109418078627,
+      "measured_lufs": -14.613109418078631,
+      "relative_lu": -3.0000000000000036,
+      "true_peak_dbfs": -3.074728537315451,
+      "gain": 6.44242067331351,
+      "compressed": true
+    }
+  },
+  "timing_reports": {
+    "welcome": {},
+    "menu": {},
+    "clarify": {},
+    "standby": {},
+    "interaction": {},
+    "identity": {},
+    "fault": {}
+  }
+}

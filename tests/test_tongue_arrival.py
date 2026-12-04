@@ -69,7 +69,7 @@ class TongueArrivalTests(unittest.TestCase):
         self.assertEqual(bus.feedback.call_count,2)
         self.assertEqual(motor,before)
         self.assertEqual([s['startup_goal_ready'] for s in events if 'startup_goal_ready' in s],[True,True])
-        self.assertTrue(any(e.get('kind')=='tongue_feedback_tolerance' and e['feedback_tolerance_counts']==5 for e in events))
+        self.assertTrue(any(e.get('kind')=='tongue_feedback_tolerance' and e['feedback_tolerance_counts']==50 for e in events))
         for call in bus.goals.call_args_list:self.assertEqual(call.args,({29:2047},{29:60}))
         for call in bus.sdk.write1ByteTxRx.call_args_list:self.assertEqual(call.args,(29,40,1))
 
@@ -80,10 +80,10 @@ class TongueArrivalTests(unittest.TestCase):
         bus.sdk.write1ByteTxRx.assert_not_called()
 
     def test_recovery_feedback_margin_is_applied_once_at_the_boundary(self):
-        _,_,motor,_,bus,clock=self.fixture([2055],mojia2=True,initial_position=2052)
+        _,_,motor,_,bus,clock=self.fixture([2067],mojia2=True,initial_position=2052)
         with patch('vivis.runtime.show.time',clock):recover_tongue(bus,motor,lambda:None,[],speed=60)
         self.assertEqual(bus.feedback.call_count,2)
-        _,_,motor,_,bus,clock=self.fixture([2056],mojia2=True,initial_position=2052)
+        _,_,motor,_,bus,clock=self.fixture([2101],mojia2=True,initial_position=2052)
         with patch('vivis.runtime.show.time',clock),self.assertRaisesRegex(RuntimeError,'outside safe range'):
             recover_tongue(bus,motor,lambda:None,[],speed=60)
 

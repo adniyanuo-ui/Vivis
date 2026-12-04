@@ -63,6 +63,9 @@
     ]
   },
   "knowledge": "../../knowledge/mojia2.json",
+  "speech_prompts": {
+    "directory": "assets/speech/mojia2_longanlingxin_v3.1"
+  },
   "parallel_neck": "../mojia/parallel_neck.json",
   "speech_articulation": {
     "round_lip_gain": 1.6,
