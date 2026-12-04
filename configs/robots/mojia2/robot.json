@@ -37,15 +37,15 @@
       "mount": "eye",
       "eye_id": 23,
       "validated": false,
-      "validation_scope": "2026-12-04 inactive right eye pinned to the USB port currently held open by P1 (/dev/video0); identical HHW000 serials make by-id ambiguous; prior right-eye roll correction retained"
+      "validation_scope": "2026-12-04 two cameras connected: left-lens cover test confirms port4.1.4.2 as left, remaining port4.1.4.4 as right; identical HHW000 serials make by-id ambiguous; prior right-eye roll correction retained"
     },
     "left": {
-      "device": "/dev/v4l/by-path/platform-3610000.usb-usb-0:4.1.4.3:1.0-video-index0",
+      "device": "/dev/v4l/by-path/platform-3610000.usb-usb-0:4.1.4.2:1.0-video-index0",
       "rotation_deg": 0,
       "mount": "eye",
       "validated": false,
       "eye_id": 8,
-      "validation_scope": "2026-12-04 user confirms right USB unplugged and left USB connected; sole current camera on port4.1.4.3 (/dev/video2), yaw8/pitch7; following and image orientation pending onsite check"
+      "validation_scope": "2026-12-04 user corrects earlier uncertain physical side; with both connected, covering robot-left lens occludes preview of port4.1.4.2 (/dev/video0), confirming left; native rotation0, yaw8/pitch7; integrated following pending"
     }
   },
   "calibration_source": "标准头小翌12.3-2_过滤±5.json",

@@ -1,7 +1,7 @@
 {
   "schema_version": "mojia-person-gaze-1.0",
   "camera": {
-    "device": "/dev/v4l/by-path/platform-3610000.usb-usb-0:4.1.4.3:1.0-video-index0",
+    "device": "/dev/v4l/by-path/platform-3610000.usb-usb-0:4.1.4.2:1.0-video-index0",
     "width": 640,
     "height": 480,
     "fps": 30,
@@ -64,7 +64,7 @@
         "positive_shape": "EyeLookDownRight"
       }
     ],
-    "mount_confirmation_source": "2026-12-04 user selects left-eye camera; moving camera references are left yaw ID8 and pitch ID7; USB port pinned because both cameras advertise HHW000",
+    "mount_confirmation_source": "2026-12-04 left-lens cover test confirms USB4.1.4.2; left yaw ID8/pitch ID7; both cameras advertise HHW000 so select by-path",
     "vertical_enabled": true,
     "vertical_direction_confirmed": true,
     "validated_source": "2026-10-23 user accepted horizontal and vertical eye parameters; freeze these values during neck tuning",

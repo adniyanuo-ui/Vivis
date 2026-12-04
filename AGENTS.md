@@ -1,5 +1,11 @@
 # Repository Guidelines
 
+## 双相机遮挡确认与重启后节点（2026-12-04，最新）
+
+用户纠正“单只已确定为左眼”的前提：此前只接一只但不确定物理左右，重启重插后又把两只都接上。当前A=USB4.1.4.2/video0、B=4.1.4.4/video2；同序列HHW000的by-id指向B，不能用它选左眼。服务因旧left4.1.4.3不存在等待120s后失败。重启后只读33轴198次无错误，ID28两次完整2字节分块快照72READ亦正常（model521,position2008,torque0,status0,temp26）；没有任何舵机写入，不能据此断言先前故障永久消失或Hub损坏。
+
+已启动仅vision.service的0°预览A（actuators_opened=false），用户明确回答遮住机器人自己的左眼后画面被挡住，现正式left设备为by-path4.1.4.2，right为剩余4.1.4.4。左0°、yaw8/pitch7，右旧-24°参数仍独立保留；旧4.1.4.3/同名by-id/只看相机枚举不能推翻此次遮挡证据。临时预览已关闭，正常服务未自动启动；给用户带--camera left和显式by-path4.1.4.2命令保存选择。physical side confirmed不代表跟随方向/画面水平/胶皮效果已验收。证据outputs/diagnostics/camera_side_selection/confirmed_selection.json、startup_id28/post_reboot*，私人资料/新版口型不改。
+
 ## 左眼可配置与增强视频微笑基底（2026-12-04，最新）
 
 用户要求人脸跟随切左眼，补充已拔右USB插左USB，后续用配置而非改代码。当前唯一HHWei位于USB4.1.4.3/video2；旧P1进程曾实际持有4.1.4.4/video0，而同序列HHW000的by-id已跳到新增video2，故不能按同名链接猜左右。M2默认left、跟随camera_eye left、yaw8/pitch7；left配置固定by-path4.1.4.3且rotation0，right4.1.4.4且原-24保留。左右物理身份由用户接线补充确认，跟随/左画面方向待现场。其他本体默认不改。
