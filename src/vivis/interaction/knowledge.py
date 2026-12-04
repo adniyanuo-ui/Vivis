@@ -53,6 +53,10 @@ def professional_profile(data):
     if data.get('allow_cloud_context') is not True:return None
     result={k:safe_text(data.get(k,''),n) for k,n in
             [('display_name',40),('preferred_address',40),('organization',80),('role',80),('professional_summary',500)]}
+    if 'aliases' in data:
+        aliases=data['aliases']
+        if not isinstance(aliases,list) or len(aliases)>12 or any(not isinstance(alias,str) for alias in aliases):raise ValueError('Invalid person aliases')
+        result['aliases']=list(dict.fromkeys(safe_text(alias,40) for alias in aliases if alias))
     if 'age_years' in data:
         age=data['age_years']
         if type(age) is not int or not 0<=age<=120:raise ValueError('Invalid registered age')

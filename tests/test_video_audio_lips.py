@@ -9,7 +9,7 @@ import numpy as np
 
 from vivis.paths import ROOT
 from vivis.motion.mapping import inputs,compile_trajectory
-from vivis.motion.performance import video_with_audio_mouth,edge_envelope
+from vivis.motion.performance import video_with_audio_mouth,edge_envelope,performance_smile
 from vivis.motion.channel_gain import mouth_channel_gain_targets
 from vivis.runtime.robot import Robot
 from vivis.runtime.trajectory import load_targets
@@ -59,6 +59,25 @@ class VideoAudioMouthTests(unittest.TestCase):
         result,_=video_with_audio_mouth(video,audio,self.order,advance_ms=0)
         np.testing.assert_allclose(result[:,self.order.index('JawOpen')],.3*edge_envelope(120,60,.2))
 
+    def test_smile_is_visible_at_rest_and_yields_to_round_and_closed_lip_phonemes(self):
+        source=np.zeros((240,61));left=self.order.index('MouthSmileLeft');right=self.order.index('MouthSmileRight')
+        source[:,left]=.1;source[:,right]=.2
+        source[70:100,self.order.index('MouthFunnel')]=.5
+        source[140:170,self.order.index('MouthClose')]=.7
+        source[:,self.order.index('JawOpen')]=.3
+        before=source.copy();out,report=performance_smile(source,self.order,.65)
+        self.assertAlmostEqual(out[30,left],.65)
+        self.assertAlmostEqual(out[30,right],.65)
+        for col in (left,right):
+            np.testing.assert_array_equal(out[70:100,col],source[70:100,col])
+            np.testing.assert_array_equal(out[140:170,col],source[140:170,col])
+        untouched=[j for j in range(61) if j not in (left,right)]
+        np.testing.assert_array_equal(out[:,untouched],source[:,untouched])
+        np.testing.assert_array_equal(source,before)
+        self.assertGreater(report['changed_frames'],100)
+        for strength in (-1,1.1,True,float('nan')):
+            with self.assertRaises(ValueError):performance_smile(source,self.order,strength)
+
 
 class ProducedVideoAudioMouthTests(unittest.TestCase):
     def test_current_mojia2_assets_reproduce_gain_and_preserve_video_upper_face_and_neck(self):
@@ -72,7 +91,7 @@ class ProducedVideoAudioMouthTests(unittest.TestCase):
         a=np.array(json.loads(original.read_text())['blendShapes'])
         b,fps,order,shapes=inputs(work['source_clip'],robot.calibration,robot.resolve('channels'),set(robot.axes))
         raw=np.array(json.loads((production.parent/'audio_mouth_source.json').read_text())['blendShapes'])
-        expected,_=video_with_audio_mouth(a,raw,order,advance_ms=80)
+        expected,_=video_with_audio_mouth(a,raw,order,advance_ms=80,smile_strength=report.get('smile_base',{}).get('strength',0))
         np.testing.assert_array_equal(b,expected)
         ids,positions,fps=load_targets(work['targets'],robot.profile('video_singing_imitation_enhanced'),work['audio'],robot.calibration)
         _,old_positions,_=compile_trajectory(a,order,shapes,robot.motion_profile(),'face_eyes')

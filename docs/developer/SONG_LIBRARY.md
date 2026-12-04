@@ -237,3 +237,19 @@ ffmpeg -i /home/james/project/Vivis/495ce81f550d356b34e8c8c1c37b7fd0.mp4 \
 ```
 
 程序检查原视频／音频／颈部哈希、分离音频与原音频的对应关系、A2F采样时间覆盖、完整通道映射、标定复现、增益后目标边界，以及眉眼／颈部保持。任一不一致就不发布清单。80毫秒并非已经完成现场标定；戏曲唱腔的发音效果仍需用音箱和胶皮观察。现场步骤见[验收55](ACCEPTANCE.md#55-墨甲2号增强视频音频口型2026-12-04)。
+
+### 7.1 增加更明显的微笑基底（2026-12-04）
+
+用户确认希望这首歌带较明显的微笑。本体菜单现指向`video_495ce81f_audio_lips_v2`，保留v1作对照。仍用同一份已校验的未提前A2F数据，不重新分离、合成声音；口部提前80毫秒及圆唇1.6／前突2保持。
+
+微笑以`MouthSmileLeft/Right`权重0.65作为可让出的基底，通过连续曲线按圆嘴、闭唇／压唇程度减弱，强发音帧不增加笑容。过渡提前约4帧留出收嘴时间并平滑恢复；所有非微笑通道逐项不变。这里只改变作品源动画，不改变全局50%接待微笑或“开心”预设。权重不是胶皮实际位移百分比；现场确认幅度是否合适。
+
+本曲左侧微笑权重中位由约0.056升至0.390，95分位0.65；1336帧增加了微笑。映射后目标仍在原限位内，开颌／圆嘴源、眉眼、颈部和音频保持。重复制作可复用同源A2F缓存，工具核验原音频、原视频、模型和原始A2F文件的哈希后才接受：
+
+```bash
+.venv/bin/python tools/prepare_video_audio_lips.py \
+  --build-dir outputs/video_lips_build/新的微笑版本 \
+  --output assets/works/mojia2/live/video_495ce81f_audio_lips_v3 \
+  --reuse-audio-from assets/works/mojia2/live/video_495ce81f_audio_lips_v1 \
+  --advance-ms 80 --smile-strength 0.65 --register
+```

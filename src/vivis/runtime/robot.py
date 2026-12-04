@@ -142,9 +142,13 @@ class Robot:
             p['diagnostic_command_ids']=[sid for sid in w['motor_ids'] if sid not in self.excluded_actuator_ids]
         return p
 
+    def default_camera(self):
+        return os.environ.get('VIVIS_P1_CAMERA') or self.definition.get('defaults',{}).get('camera','right')
+
     def tracking(self, camera=None, device=None, *, reception=False):
         c = read_json(self.resolve('tracking'))
-        if camera is None:camera=self.definition.get('defaults',{}).get('camera','right')
+        implicit=camera is None
+        if camera is None:camera=self.default_camera()
         mount=self.definition.get('reception',{}).get('sound_direction_mount')
         if mount is not None:c['sound_direction_mount']=copy.deepcopy(mount)
         sign=self.definition.get('reception',{}).get('sound_direction_motion_sign',1)
@@ -159,7 +163,8 @@ class Robot:
         if camera not in self.definition['cameras']:
             raise ValueError('Unknown camera side')
         mount = self.definition['cameras'][camera]
-        selected = device or mount['device']
+        service_device=os.environ.get('VIVIS_P1_CAMERA_DEVICE') if implicit or camera==os.environ.get('VIVIS_P1_CAMERA') else None
+        selected = device or service_device or mount['device']
         if not selected:
             raise ValueError('Camera device is not configured; supply --camera-device')
         c['camera']['device'] = selected

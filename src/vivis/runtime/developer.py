@@ -199,7 +199,7 @@ def run_example(mode, argv=None, default_work='wz2', default_repeat=1):
         from vivis.runtime.assets import verify_model
         verify_model()
     defaults = robot.definition['defaults']
-    if args.camera is None:args.camera=defaults.get('camera','right')
+    if args.camera is None:args.camera=robot.default_camera()
     if args.mouth_command_mode is None:args.mouth_command_mode=defaults.get('mouth_command_mode','limited')
     output = args.output or ROOT / 'outputs/developer' / (datetime.now().strftime('%Y%m%d_%H%M%S_%f') + '_' + mode)
     command = ['--robot', str(robot.path), '--work', args.work, '--mode', mode,

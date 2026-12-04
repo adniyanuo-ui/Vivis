@@ -28,30 +28,32 @@ def tool(name):
 
 
 class MultiBodyReceptionTests(unittest.TestCase):
-    def test_mojia2_default_camera_is_right_for_every_implicit_caller(self):
+    def test_mojia2_default_camera_is_left_for_every_implicit_caller(self):
         from vivis.vision.pursuit import camera_axes
         from vivis.motion.ownership import MojiaPlaybackGaze
         robot=Robot(robot_path('mojia2'))
         tracking=robot.tracking(reception=True)
-        self.assertEqual(tracking['control']['camera_eye'],'right')
-        self.assertEqual(tracking['camera']['rotation_deg'],-24)
-        self.assertEqual(tuple(a['id'] for a in camera_axes(tracking)),(23,22))
-        self.assertEqual(tracking['camera']['device'],robot.definition['cameras']['right']['device'])
+        self.assertEqual(tracking['control']['camera_eye'],'left')
+        self.assertEqual(tracking['camera']['rotation_deg'],0)
+        self.assertEqual(tuple(a['id'] for a in camera_axes(tracking)),(8,7))
+        self.assertEqual(tracking['camera']['device'],robot.definition['cameras']['left']['device'])
+        self.assertIn('/by-path/',tracking['camera']['device'])
+        self.assertNotEqual(tracking['camera']['device'],robot.definition['cameras']['right']['device'])
         profile,ids,_,_,source,_=plan(robot,json.loads((ROOT/'configs/interaction/interaction.json').read_text()),1.)
         gaze=MojiaPlaybackGaze(source.tracking,profile,ids,SimpleNamespace(poll=lambda now:None))
-        self.assertEqual(gaze.camera_eye_id,23)
-        self.assertEqual(gaze.feedback_priority_ids[0],23)
+        self.assertEqual(gaze.camera_eye_id,8)
+        self.assertEqual(gaze.feedback_priority_ids[0],8)
         # An explicit commissioning override still selects the requested eye.
-        left=robot.tracking('left',device='/dev/explicit-left')
-        self.assertEqual(left['camera']['rotation_deg'],0)
-        self.assertEqual(tuple(a['id'] for a in camera_axes(left)),(8,7))
+        right=robot.tracking('right',device='/dev/explicit-right')
+        self.assertEqual(right['camera']['rotation_deg'],-24)
+        self.assertEqual(tuple(a['id'] for a in camera_axes(right)),(23,22))
         self.assertEqual(Robot(robot_path('mojia')).tracking()['control']['camera_eye'],'right')
         self.assertIsNone(Robot(robot_path('xiaoshuai')).tracking()['control']['camera_eye'])
 
-    def test_prerecorded_launcher_inherits_right_camera_but_keeps_explicit_override(self):
+    def test_prerecorded_launcher_inherits_left_camera_but_keeps_explicit_override(self):
         from vivis.runtime.developer import run_example
         base=['--robot',str(robot_path('mojia2')),'--work','00012','--check']
-        for extra,side in (([],'right'),(['--camera','left','--camera-device','/dev/explicit-left'],'left')):
+        for extra,side in (([],'left'),(['--camera','right','--camera-device','/dev/explicit-right'],'right')):
             with patch('vivis.runtime.show.main') as show:
                 run_example('eyes-neck',base+extra)
             args=show.call_args.args[0]
@@ -72,6 +74,28 @@ class MultiBodyReceptionTests(unittest.TestCase):
             main(['run','--robot','mojia2'])
             self.assertEqual(os.environ['VIVIS_P1_AUDIO_DEVICE'],'USB2.0 Device')
         self.assertEqual(execute.call_args.args[1],command('run','mojia2'))
+
+    def test_service_camera_env_and_explicit_override_reach_all_tracking_callers(self):
+        from vivis.runtime.p1_service import main,selection_text,camera_options
+        robot=Robot(robot_path('mojia2'))
+        for side,axis in (('left',8),('right',23)):
+            with patch.dict(os.environ,{},clear=True),patch('vivis.runtime.p1_service.os.execv'):
+                main(['check','--robot','mojia2','--camera',side,'--camera-device','/dev/selected-camera'])
+                self.assertEqual(robot.default_camera(),side)
+                self.assertEqual(robot.tracking()['control']['camera_eye'],side)
+                self.assertEqual(robot.tracking()['camera']['device'],'/dev/selected-camera')
+                explicit='right' if side=='left' else 'left'
+                self.assertEqual(robot.tracking(explicit)['camera']['device'],robot.definition['cameras'][explicit]['device'])
+                self.assertEqual(robot.tracking(device='/dev/override')['camera']['device'],'/dev/override')
+                with patch('vivis.runtime.show.main') as show:
+                    from vivis.runtime.developer import run_example
+                    run_example('eyes-neck',['--robot',str(robot.path),'--work','00012','--check'])
+                args=show.call_args.args[0];self.assertEqual(args[args.index('--camera')+1],side)
+        self.assertEqual(selection_text('mojia2','left','/dev/video2'),
+            'VIVIS_ROBOT=mojia2\nVIVIS_CAMERA=left\nVIVIS_CAMERA_DEVICE=/dev/video2\n')
+        for side,path in [('bad',None),('left','/tmp/file'),('right','/dev/video0\nVIVIS_ROBOT=mojia'),
+                          ('left','/dev/../etc/passwd'),('left','/dev/$(reboot)'),('left','/dev/%n')]:
+            with self.assertRaises(ValueError):camera_options(side,path)
 
     def test_service_audio_is_shared_but_standalone_hardware_stays_original(self):
         robot=Robot(robot_path('mojia'));original=robot.hardware['runtime']['audio_device']

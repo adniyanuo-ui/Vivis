@@ -8,7 +8,7 @@ import math
 import wave
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d,median_filter
+from scipy.ndimage import gaussian_filter1d,median_filter,minimum_filter1d
 from scipy.signal import find_peaks,savgol_filter
 
 from vivis.motion.parallel_neck import RotaryParallelNeck,UnreachablePose
@@ -158,7 +158,34 @@ def enhance_video_expressions(weights,order,gain=1.5):
         articulation_gaze_and_blinks_preserved=True)
 
 
-def video_with_audio_mouth(video,audio,order,fps=60,advance_ms=80):
+def performance_smile(values,order,strength=.65,fps=60):
+    """An authored smile floor yields smoothly to rounded/pressed phonemes."""
+    if type(strength) not in (int,float) or not math.isfinite(strength) or not 0<=strength<=1:
+        raise ValueError('Smile strength must be0..1')
+    out=np.array(values,float,copy=True)
+    if (out.ndim!=2 or out.shape[1]!=61 or len(out)<12 or len(order)!=61
+            or not np.isfinite(out).all() or np.any(out[:,:52]<0) or np.any(out[:,:52]>1) or fps!=60):
+        raise ValueError('Need bounded60FPS61-channel performance')
+    def channel(name):return out[:,order.index(name)]
+    def ramp(value,low,high):
+        x=np.clip((value-low)/(high-low),0,1);return x*x*(3-2*x)
+    rounded=np.maximum(channel('MouthFunnel'),channel('MouthPucker'))
+    closure=np.maximum.reduce([channel('MouthClose'),2*channel('MouthPressLeft'),2*channel('MouthPressRight')])
+    allowed=(1-ramp(rounded,.08,.30))*(1-ramp(closure,.30,.55))
+    # Anticipate restrictive phonemes by4frames, recover gently afterwards.
+    # The final min keeps the smile contribution exactly zero on strongly
+    # rounded/pressed frames, even after smoothing the transition.
+    allowed=np.minimum(allowed,gaussian_filter1d(minimum_filter1d(allowed,9,mode='nearest'),fps*.035))
+    floor=strength*allowed*edge_envelope(len(out),fps,.2)
+    for name in ('MouthSmileLeft','MouthSmileRight'):
+        col=order.index(name);out[:,col]=np.maximum(out[:,col],floor)
+    return out,dict(strength=float(strength),channels=['MouthSmileLeft','MouthSmileRight'],
+        round_yield_range=[.08,.30],closure_yield_range=[.30,.55],
+        changed_frames=int(np.count_nonzero(np.any(out!=values,axis=1))),
+        strong_articulation_receives_no_extra_smile=True)
+
+
+def video_with_audio_mouth(video,audio,order,fps=60,advance_ms=80,smile_strength=0):
     """Use one audio-derived mouth owner; advance only its source timeline.
 
     This is offline authoring, not a global actuator latency override. Upper
@@ -185,10 +212,11 @@ def video_with_audio_mouth(video,audio,order,fps=60,advance_ms=80):
     for name in channels:
         col=order.index(name)
         out[:,col]=np.interp(query,source,audio[:,col],right=0)*fade
+    out,smile_report=performance_smile(out,order,smile_strength,fps)
     return out,dict(mouth_owner='audio_A2F',mouth_channels=channels,
         mouth_advance_ms=float(advance_ms),advance_scope='mouth channels only; no audio/head/upper-face shift',
         mouth_entry_exit_fade_s=.2,video_nonmouth_channels_preserved=True,
-        video_mouth_expression_removed=True,physical_motion_validated=False)
+        video_mouth_expression_removed=True,smile_base=smile_report,physical_motion_validated=False)
 
 
 def reference_neck_candidate(pose,robot,reference_plan,reference_sha256,dt=1/60):

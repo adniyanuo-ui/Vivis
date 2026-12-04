@@ -112,7 +112,7 @@ class CameraOpenTests(unittest.TestCase):
         frame=np.zeros((240,320,3),np.uint8)
         cv2.line(frame,(80,120),(240,120),(255,255,255),3)
         tilted=orient_frame(frame,24.)
-        config={**Robot(ROOT/'configs/robots/mojia2/robot.json').tracking()['camera'],'device':0}
+        config={**Robot(ROOT/'configs/robots/mojia2/robot.json').tracking('right')['camera'],'device':0}
         self.assertEqual(config['rotation_deg'],-24)
         capture=Mock();capture.isOpened.return_value=True;capture.get.return_value=30.
         with patch('cv2.VideoCapture',return_value=capture),patch('vivis.vision.detection.threading.Thread') as thread:

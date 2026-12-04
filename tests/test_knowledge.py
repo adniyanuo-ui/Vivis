@@ -63,6 +63,13 @@ class KnowledgeTests(unittest.TestCase):
         for value in ('手机号13900000000','me@example.org','病史详细记录'):
             with self.assertRaises(ValueError):professional_profile(dict(self.profile,allow_cloud_context=True,professional_summary=value))
 
+    def test_preferred_address_can_change_while_safe_old_aliases_remain(self):
+        result=professional_profile(dict(self.profile,preferred_address='新称呼',aliases=['旧称呼','测试同事','旧称呼']))
+        self.assertEqual(result['preferred_address'],'新称呼')
+        self.assertEqual(result['aliases'],['旧称呼','测试同事'])
+        for aliases in ('旧称呼',['x']*13,['13900000000'],[42],[0],[None]):
+            with self.assertRaises(ValueError):professional_profile(dict(self.profile,aliases=aliases))
+
     def test_cloud_control_base_does_not_preload_unverified_person_profiles(self):
         k=self.knowledge()
         self.assertNotIn('测试同事',k.base_instructions(include_people=False))

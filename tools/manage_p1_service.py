@@ -13,7 +13,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'src'))
 from vivis.paths import ROOT
-from vivis.runtime.p1_service import ROBOTS, robot_path
+from vivis.runtime.p1_service import ROBOTS, robot_path, camera_options, selection_text
 from vivis.runtime.robot import Robot
 from vivis.runtime.assets import verify_assets
 
@@ -77,13 +77,17 @@ def main(argv=None):
     for name in ROBOTS: group.add_argument('--'+name, dest='robot', action='store_const', const=name)
     parser.add_argument('--check', action='store_true', help='Only validate P1 offline; no sudo, devices or service changes')
     parser.add_argument('--install-only', action='store_true', help='Install selection/unit without starting the service')
+    parser.add_argument('--camera',choices=('left','right'),help='Persist the selected eye for this P1 service')
+    parser.add_argument('--camera-device',help='Optional explicit /dev/v4l/by-id or by-path camera node')
     args = parser.parse_args(argv)
+    camera_args=camera_options(args.camera,args.camera_device)
     robot = Robot(robot_path(args.robot))
     verify_assets(robot)
     # The full shared plan must pass BEFORE stopping or changing a working service.
     result = subprocess.run([str(ROOT/'.venv/bin/python'), '-m', 'vivis.runtime.p1_service',
-        'check', '--robot', args.robot], cwd=ROOT,
-        env={**os.environ, 'PYTHONPATH': str(ROOT/'src')},capture_output=True,text=True)
+        'check', '--robot', args.robot,*camera_args], cwd=ROOT,
+        env={**{k:v for k,v in os.environ.items() if k not in ('VIVIS_CAMERA','VIVIS_CAMERA_DEVICE','VIVIS_P1_CAMERA','VIVIS_P1_CAMERA_DEVICE')},
+             'PYTHONPATH': str(ROOT/'src')},capture_output=True,text=True)
     print(result.stdout,end='')
     if result.stderr:print(result.stderr,end='',file=sys.stderr)
     if result.returncode: return result.returncode
@@ -100,7 +104,7 @@ def main(argv=None):
         subprocess.run(['systemd-analyze','verify',str(candidate)],check=True)
     if os.geteuid() != 0:
         return subprocess.run(['sudo', '--', str(ROOT/'.venv/bin/python'), str(Path(__file__).resolve()),
-            '--'+args.robot, *(['--install-only'] if args.install_only else [])], cwd=ROOT).returncode
+            '--'+args.robot,*camera_args, *(['--install-only'] if args.install_only else [])], cwd=ROOT).returncode
     with Path('/run/lock/vivis-p1-selection.lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if args.install_only and subprocess.run(['systemctl', 'is-active', '--quiet', UNIT.name]).returncode == 0:
@@ -111,7 +115,7 @@ def main(argv=None):
             backup = path.with_name(path.name+'.before-body-selection')
             if path.exists() and not backup.exists(): shutil.copy2(path, backup)
         atomic_write(UNIT, text)
-        atomic_write(SELECTION, 'VIVIS_ROBOT='+args.robot+'\n')
+        atomic_write(SELECTION, selection_text(args.robot,args.camera,args.camera_device))
         subprocess.run(['systemctl', 'daemon-reload'], check=True)
         if not args.install_only:
             subprocess.run(['systemctl', 'restart', UNIT.name], check=True)

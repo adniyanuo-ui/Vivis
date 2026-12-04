@@ -1,5 +1,17 @@
 # Repository Guidelines
 
+## 左眼可配置与增强视频微笑基底（2026-12-04，最新）
+
+用户要求人脸跟随切左眼，补充已拔右USB插左USB，后续用配置而非改代码。当前唯一HHWei位于USB4.1.4.3/video2；旧P1进程曾实际持有4.1.4.4/video0，而同序列HHW000的by-id已跳到新增video2，故不能按同名链接猜左右。M2默认left、跟随camera_eye left、yaw8/pitch7；left配置固定by-path4.1.4.3且rotation0，right4.1.4.4且原-24保留。左右物理身份由用户接线补充确认，跟随/左画面方向待现场。其他本体默认不改。
+
+tools/restart_p1.sh现支持--mojia2 --camera left/right及可选--camera-device /dev/...，manage先离线核验、sudo参数原样转交，最后与VIVIS_ROBOT一起保存/etc/vivis/p1.env。普通sudo systemctl restart保持；切换工具不带camera项则使用本体JSON默认并删除旧服务覆盖。P1服务wait/run/check入口将VIVIS_CAMERA与DEVICE规范化为内部VIVIS_P1_CAMERA/DEVICE，Robot.default_camera/tracking与developer继承，显式另一眼不借旧设备覆盖。设备路径严格/dev及安全字符，拒绝换行/替换/..。启动日志显示所选眼与节点。不自动重启/驱动实物；--check无设备动作。原运动、PID、标定、方向和识别门槛不变。
+
+用户同时要求增强视频较强微笑，取代此前“没有额外微笑基底”的v1选择。新performance_smile为MouthSmile左右提供.65可让出基底，圆嘴.08..30、闭唇/2倍压唇.30..55连续抑制，9帧最小包络+35ms平滑且不高于即时允许值，强发音帧不新增微笑；其余59通道逐项保持。仅M2增强菜单更新v2，v1/旧增强/原视频均留存，音频、80ms口部提前、眉眼、拟合颈、圆唇1.6/前突2、全局50%接待微笑保持。复用v1校验过的原始A2F源，未经推理ready时间偏移。1336帧增加微笑，左笑中位.05585→.39021、p95 .65，目标无裁切；胶皮幅度待验收。见SONG_LIBRARY7.1、MOJIA2_CALIBRATION9、ACCEPTANCE56。
+
+本轮用户又授权同事照片/职业背景入库及已有同事改首选称呼，已写入ignored private，不能将照片、全文、特征或私人登记报告提交Git。原照片有背景人脸，保留原件，用确定性前景ROI通过单人校验后登记（无合成/修图）；新建1张锁定活动基础照，旧11份基础模板逐项保持。人物ID与旧聊天/业务账本不改，完整介绍本地保存、职业摘要按既有规则使用。professional_profile补通可选aliases：仅12个以内40字安全姓名/称呼，同既有safe_text过滤，不含电话/邮箱，不授身份权限；旧称呼与新称呼可同时解析。管理员登记需要正常重启，不能把模型加载前的会话称呼当成已更新。备份private/backups/people_update_20261204_*，登记与只作自照片一致性的核验在private/enrollment；资料审核页已重新导出。
+
+最终1672项全量完成1669通过/3可选跳过，237.464s；三本体素材、6个原/M2示例、微笑版带颈部、相机侧及显式设备服务入口离线通过。12份hardware/homing/telemetry/calibration原字节保持，M2仅相机相关robot/tracking选择变更。证据outputs/diagnostics/mojia2_left_camera_smile_20261204；full_tests_final.log为最终版本，full_tests.log是增加别名回归前1671项。仍未重启/驱动/试播，不推送，用户执行带--camera left的切换命令一次加载资料及新版节目。
+
 ## 用户批准增强视频改用音频口型（2026-12-04，最新）
 
 用户确认口型稍慢且张合／圆嘴不符发音，同意只修增强版：同原音频A2F口型、保留视频眉眼与颈部、口部提前80ms起测。三次164113运行日志末10秒编码器拟合约50～130ms滞后，软件取帧约1～17ms，无累积漂移；这是稀疏编码器估计，不是胶皮实测。视频来源320×568翻拍，旧开颌中位.0067、前突峰值.0056，增强笑容共享嘴角。原1.6/2增益已开，不能说此前漏开。
