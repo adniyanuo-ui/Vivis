@@ -240,7 +240,7 @@ ffmpeg -i /home/james/project/Vivis/495ce81f550d356b34e8c8c1c37b7fd0.mp4 \
 
 ### 7.1 增加更明显的微笑基底（2026-12-04）
 
-用户确认希望这首歌带较明显的微笑。本体菜单现指向`video_495ce81f_audio_lips_v2`，保留v1作对照。仍用同一份已校验的未提前A2F数据，不重新分离、合成声音；口部提前80毫秒及圆唇1.6／前突2保持。
+用户确认希望这首歌带较明显的微笑。该次试调将菜单指向`video_495ce81f_audio_lips_v2`，保留v1作对照；目前已由第7.2节取代。仍用同一份已校验的未提前A2F数据，不重新分离、合成声音；口部提前80毫秒及圆唇1.6／前突2保持。
 
 微笑以`MouthSmileLeft/Right`权重0.65作为可让出的基底，通过连续曲线按圆嘴、闭唇／压唇程度减弱，强发音帧不增加笑容。过渡提前约4帧留出收嘴时间并平滑恢复；所有非微笑通道逐项不变。这里只改变作品源动画，不改变全局50%接待微笑或“开心”预设。权重不是胶皮实际位移百分比；现场确认幅度是否合适。
 
@@ -253,3 +253,21 @@ ffmpeg -i /home/james/project/Vivis/495ce81f550d356b34e8c8c1c37b7fd0.mp4 \
   --reuse-audio-from assets/works/mojia2/live/video_495ce81f_audio_lips_v1 \
   --advance-ms 80 --smile-strength 0.65 --register
 ```
+
+### 7.2 恢复原增强视频的微笑，减弱眉部（2026-12-04）
+
+用户现场确认A2F口型已对上，但认为固定微笑不够自然、眉部幅度过大，要求使用改口型前那版微笑。当前菜单改指向`video_495ce81f_audio_lips_v3`：只从原增强视频`assets/works/video_495ce81f_enhanced/source.json`取`MouthSmileLeft/Right`与`MouthDimpleLeft/Right`的动态变化，不恢复旧视频的发音口型，也不再使用0.65固定微笑基底。
+
+沿用已验收口型版的圆嘴／闭唇让位包络：弱发音时使用原视频微笑曲线，强发音时保留A2F嘴角，平滑过渡。微笑沿用视频原时间；发音曲线及其80毫秒提前、圆唇1.6／前突2、原音频和颈部轨迹保持。眉部5个Brow通道权重乘0.5，按原标定重新换算；6个眉部轴最大中位偏移约降至原来50%～56%，不修改标定端点或运行速度。
+
+逐帧比较：29／30／31／35／36目标全程与v2一致；232个强圆嘴／闭唇帧的全部口部目标一致。其他变化限定为微笑相关及眉部舵机。这里验证的是源曲线与名义目标，胶皮自然程度仍待现场判断。v1、v2、最初增强版和普通视频原文件均保留，另两本体及普通聊天表情不变。
+
+```bash
+.venv/bin/python tools/prepare_video_audio_lips.py \
+  --build-dir outputs/video_lips_build/新的原视频微笑版 \
+  --output assets/works/mojia2/live/video_495ce81f_audio_lips_v4 \
+  --reuse-audio-from assets/works/mojia2/live/video_495ce81f_audio_lips_v1 \
+  --advance-ms 80 --smile-source video --brow-gain 0.5 --register
+```
+
+`--smile-source video`与非零`--smile-strength`不能同时使用，防止重新叠上固定基底。该改动只影响离线作品；P1每次点播都会新建节目子进程，读取当前清单和目标。结束当前节目后重新点播即可加载，不必为本次素材更改重启整套接待服务。现场步骤见[验收57](ACCEPTANCE.md#57-保留正确口型恢复旧版微笑2026-12-04)。

@@ -78,6 +78,34 @@ class VideoAudioMouthTests(unittest.TestCase):
         for strength in (-1,1.1,True,float('nan')):
             with self.assertRaises(ValueError):performance_smile(source,self.order,strength)
 
+    def test_video_smile_reuses_original_curve_and_keeps_a2f_on_strong_phonemes(self):
+        video=np.zeros((240,61));audio=np.zeros_like(video);t=np.arange(240)/60
+        video[:,self.order.index('MouthSmileLeft')]=.4+.3*np.sin(t)
+        video[:,self.order.index('MouthSmileRight')]=.3+.2*np.cos(t)
+        video[:,self.order.index('MouthDimpleLeft')]=.08
+        video[:,self.order.index('BrowInnerUp')]=.8
+        audio[:,self.order.index('MouthSmileLeft')]=.1
+        audio[:,self.order.index('MouthDimpleLeft')]=.02
+        audio[:,self.order.index('JawOpen')]=.4
+        audio[40:70,self.order.index('MouthFunnel')]=.5
+        baseline,_=video_with_audio_mouth(video,audio,self.order)
+        result,report=video_with_audio_mouth(video,audio,self.order,smile_source='video',brow_gain=.5)
+        np.testing.assert_allclose(result[100:150,self.order.index('MouthSmileLeft')],video[100:150,self.order.index('MouthSmileLeft')],atol=1e-12)
+        for name in ('MouthSmileLeft','MouthSmileRight','MouthDimpleLeft','MouthDimpleRight'):
+            col=self.order.index(name);np.testing.assert_array_equal(result[45:55,col],baseline[45:55,col])
+        allowed=set(report['smile_base']['channels']+report['brow_channels'])
+        for col,name in enumerate(self.order):
+            if name not in allowed:np.testing.assert_array_equal(result[:,col],baseline[:,col])
+        np.testing.assert_array_equal(result[:,self.order.index('BrowInnerUp')],video[:,self.order.index('BrowInnerUp')]*.5)
+        self.assertEqual(report['smile_base']['source'],'original_enhanced_video')
+
+    def test_video_smile_rejects_conflicting_floor_and_invalid_brow_gain(self):
+        video=np.zeros((120,61))
+        with self.assertRaises(ValueError):video_with_audio_mouth(video,video,self.order,smile_source='video',smile_strength=.65)
+        for gain in (-1,1.1,True,float('nan')):
+            with self.assertRaises(ValueError):video_with_audio_mouth(video,video,self.order,brow_gain=gain)
+        with self.assertRaises(ValueError):performance_smile(video,self.order,0,authored=video[:-1])
+
 
 class ProducedVideoAudioMouthTests(unittest.TestCase):
     def test_current_mojia2_assets_reproduce_gain_and_preserve_video_upper_face_and_neck(self):
@@ -91,9 +119,13 @@ class ProducedVideoAudioMouthTests(unittest.TestCase):
         a=np.array(json.loads(original.read_text())['blendShapes'])
         b,fps,order,shapes=inputs(work['source_clip'],robot.calibration,robot.resolve('channels'),set(robot.axes))
         raw=np.array(json.loads((production.parent/'audio_mouth_source.json').read_text())['blendShapes'])
-        expected,_=video_with_audio_mouth(a,raw,order,advance_ms=80,smile_strength=report.get('smile_base',{}).get('strength',0))
+        smile=report.get('smile_base',{})
+        expected,_=video_with_audio_mouth(a,raw,order,advance_ms=80,smile_strength=smile.get('strength',0),
+            smile_source='video' if smile.get('source')=='original_enhanced_video' else 'floor',brow_gain=report.get('brow_gain',1))
         np.testing.assert_array_equal(b,expected)
         ids,positions,fps=load_targets(work['targets'],robot.profile('video_singing_imitation_enhanced'),work['audio'],robot.calibration)
+        for name in order[:52]:
+            if name.startswith('Brow'):a[:,order.index(name)]*=report.get('brow_gain',1)
         _,old_positions,_=compile_trajectory(a,order,shapes,robot.motion_profile(),'face_eyes')
         for col,sid in enumerate(ids):
             if sid not in robot.motion_profile()['mouth_motion_ids']:

@@ -158,7 +158,7 @@ def enhance_video_expressions(weights,order,gain=1.5):
         articulation_gaze_and_blinks_preserved=True)
 
 
-def performance_smile(values,order,strength=.65,fps=60):
+def performance_smile(values,order,strength=.65,fps=60,*,authored=None):
     """An authored smile floor yields smoothly to rounded/pressed phonemes."""
     if type(strength) not in (int,float) or not math.isfinite(strength) or not 0<=strength<=1:
         raise ValueError('Smile strength must be0..1')
@@ -166,6 +166,11 @@ def performance_smile(values,order,strength=.65,fps=60):
     if (out.ndim!=2 or out.shape[1]!=61 or len(out)<12 or len(order)!=61
             or not np.isfinite(out).all() or np.any(out[:,:52]<0) or np.any(out[:,:52]>1) or fps!=60):
         raise ValueError('Need bounded60FPS61-channel performance')
+    if authored is not None:
+        authored=np.asarray(authored,dtype=float)
+        if (strength!=0 or authored.shape!=out.shape or not np.isfinite(authored).all()
+                or np.any(authored[:,:52]<0) or np.any(authored[:,:52]>1)):
+            raise ValueError('Authored video smile needs matching bounded source and no fixed floor')
     def channel(name):return out[:,order.index(name)]
     def ramp(value,low,high):
         x=np.clip((value-low)/(high-low),0,1);return x*x*(3-2*x)
@@ -176,25 +181,34 @@ def performance_smile(values,order,strength=.65,fps=60):
     # The final min keeps the smile contribution exactly zero on strongly
     # rounded/pressed frames, even after smoothing the transition.
     allowed=np.minimum(allowed,gaussian_filter1d(minimum_filter1d(allowed,9,mode='nearest'),fps*.035))
-    floor=strength*allowed*edge_envelope(len(out),fps,.2)
-    for name in ('MouthSmileLeft','MouthSmileRight'):
-        col=order.index(name);out[:,col]=np.maximum(out[:,col],floor)
-    return out,dict(strength=float(strength),channels=['MouthSmileLeft','MouthSmileRight'],
+    channels=['MouthSmileLeft','MouthSmileRight']
+    if authored is None:
+        floor=strength*allowed*edge_envelope(len(out),fps,.2)
+        for name in channels:
+            col=order.index(name);out[:,col]=np.maximum(out[:,col],floor)
+    else:
+        channels+=['MouthDimpleLeft','MouthDimpleRight']
+        for name in channels:
+            col=order.index(name);out[:,col]+=(authored[:,col]-out[:,col])*allowed
+    return out,dict(strength=float(strength),source='fixed_floor' if authored is None else 'original_enhanced_video',channels=channels,
         round_yield_range=[.08,.30],closure_yield_range=[.30,.55],
         changed_frames=int(np.count_nonzero(np.any(out!=values,axis=1))),
         strong_articulation_receives_no_extra_smile=True)
 
 
-def video_with_audio_mouth(video,audio,order,fps=60,advance_ms=80,smile_strength=0):
+def video_with_audio_mouth(video,audio,order,fps=60,advance_ms=80,smile_strength=0,smile_source='floor',brow_gain=1):
     """Use one audio-derived mouth owner; advance only its source timeline.
 
-    This is offline authoring, not a global actuator latency override. Upper
-    face, gaze and head score keep their original video frames exactly.
+    This is offline authoring, not a global actuator latency override. Gaze
+    and head timing stay exact; an explicit brow gain only attenuates amplitude.
     """
     if (type(fps) not in (int,float) or not math.isfinite(fps) or fps!=60
             or type(advance_ms) not in (int,float) or not math.isfinite(advance_ms)
             or not 0<=advance_ms<=200):
         raise ValueError('Need60FPS and bounded0..200ms mouth advance')
+    if (smile_source not in ('floor','video') or type(brow_gain) not in (int,float)
+            or not math.isfinite(brow_gain) or not 0<=brow_gain<=1):
+        raise ValueError('Need floor/video smile and bounded0..1 brow gain')
     order=list(order)
     if len(order)!=61 or len(set(order))!=61:raise ValueError('Need unique61-channel order')
     video=np.asarray(video,dtype=float);audio=np.asarray(audio,dtype=float)
@@ -212,11 +226,14 @@ def video_with_audio_mouth(video,audio,order,fps=60,advance_ms=80,smile_strength
     for name in channels:
         col=order.index(name)
         out[:,col]=np.interp(query,source,audio[:,col],right=0)*fade
-    out,smile_report=performance_smile(out,order,smile_strength,fps)
+    out,smile_report=performance_smile(out,order,smile_strength,fps,authored=video if smile_source=='video' else None)
+    brows=[name for name in order[:52] if name.startswith('Brow')]
+    for name in brows:out[:,order.index(name)]*=brow_gain
     return out,dict(mouth_owner='audio_A2F',mouth_channels=channels,
         mouth_advance_ms=float(advance_ms),advance_scope='mouth channels only; no audio/head/upper-face shift',
-        mouth_entry_exit_fade_s=.2,video_nonmouth_channels_preserved=True,
-        video_mouth_expression_removed=True,smile_base=smile_report,physical_motion_validated=False)
+        mouth_entry_exit_fade_s=.2,video_nonmouth_channels_preserved=brow_gain==1,
+        video_mouth_expression_removed=smile_source!='video',smile_base=smile_report,
+        brow_gain=float(brow_gain),brow_channels=brows,physical_motion_validated=False)
 
 
 def reference_neck_candidate(pose,robot,reference_plan,reference_sha256,dt=1/60):

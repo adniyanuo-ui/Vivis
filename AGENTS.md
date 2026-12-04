@@ -1,5 +1,13 @@
 # Repository Guidelines
 
+## 保留验收口型、恢复最初增强视频微笑（2026-12-04，最新）
+
+用户反馈v2眉部过强、固定微笑不自然，明确说口型现已对上，希望用改口型前的增强视频微笑。仅M2增强菜单更新video_495ce81f_audio_lips_v3。仍用同一原始A2F缓存、80ms口部提前、圆唇1.6/前突2、原音频/颈score；performance_smile可显式authored曲线，取最初assets/works/video_495ce81f_enhanced/source.json的MouthSmile左右+Dimple左右4通道，按同一圆嘴/闭唇包络与A2F平滑插值。强发音allowed0时逐项保持A2F，不恢复旧视频发音通道，不再叠.65固定基底；video模式拒绝非零floor。上半脸仅5个Brow源权重×.5，实际6眉轴峰值约50～56%，眼睑/鼻/视线均保持。
+
+工具支持--smile-source video --brow-gain 0.5，复用v1原始A2F而非已提前/已叠笑v2。微笑用视频原时间，发音源仍提前80ms；生成时核验brow经原标定复现，非眉上半脸、拟合颈不变，29/30/31/35/36整曲目标与v2逐项一致；另有232强圆嘴/闭唇帧全部口部目标与v2一致。原v1/v2/最初增强/普通视频及其他本体不改；保护/PID/速度/摄像头/人物库不改。证据outputs/diagnostics/video_original_smile_20261204，说明SONG_LIBRARY7.2/ACCEPTANCE57。P1 active由用户操作，本轮不重启/驱动/试播。dialogue.program_command仅传work名，子进程重新Robot加载清单；结束旧节目再点播即可，不必为素材更改重启服务。胶皮微笑/眉部幅度仍待用户现场验收，不把源权重或名义目标当实测。
+
+最终1674项全量完成1671通过/3可选跳过，237.121s；44专项、3本体素材、6示例及M2增强带颈/P1离线入口通过。18份本体配置相对本轮HEAD原字节不变；只有M2增强清单换v3媒体。无服务重启/实机播放/参数写入/远程推送。full_tests.log与comparison.json为本轮最终证据。
+
 ## 双相机遮挡确认与重启后节点（2026-12-04，最新）
 
 用户纠正“单只已确定为左眼”的前提：此前只接一只但不确定物理左右，重启重插后又把两只都接上。当前A=USB4.1.4.2/video0、B=4.1.4.4/video2；同序列HHW000的by-id指向B，不能用它选左眼。服务因旧left4.1.4.3不存在等待120s后失败。重启后只读33轴198次无错误，ID28两次完整2字节分块快照72READ亦正常（model521,position2008,torque0,status0,temp26）；没有任何舵机写入，不能据此断言先前故障永久消失或Hub损坏。
