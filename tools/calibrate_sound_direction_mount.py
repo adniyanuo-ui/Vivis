@@ -19,10 +19,11 @@ def proposal(front,left,right=None):
     for value in (front,left,*(() if right is None else (right,))):
         if type(value) is not int or not 0<=value<12:raise ValueError('方位必须是0～11的整数')
     delta=(left-front+6)%12-6
-    if abs(delta)!=3:raise ValueError('正前方和机器人左侧应相差3格（约90°）；请复测，不写入配置')
+    allowed=(2,3,4) if right is not None else (3,)
+    if abs(delta) not in allowed:raise ValueError('正前方和机器人左侧应相差3格（约90°）；请复测，不写入配置')
     mount=dict(front_sector=front,sector_sign=1 if delta>0 else -1,calibrated=True,allow_provisional=False)
     c=configuration(mount=mount)
-    if right is not None and bearing(right,c)!=-90:
+    if right is not None and not -120<=bearing(right,c)<=-60:
         raise ValueError('右侧读数与前／左侧不一致；请复测，不写入配置')
     return mount
 

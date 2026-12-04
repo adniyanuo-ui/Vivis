@@ -1,5 +1,19 @@
 # Repository Guidelines
 
+## 小翌人设、颈部P16与三方位实测（2026-12-04，最新）
+
+用户明确墨甲2号IP为“小翌，25岁，女孩，阳光开朗北京大姑娘”，其他品牌、岗位、兴趣沿用原设定。仅Mojia2的robot.identity与独立人物文档更新；唤醒词默认从display_name解析为小翌，日志同源。实时女声longanlingxin_v3.1、方言音色、已验证的独立固定短句库不改。通用云端提示及工具描述去掉写死的小帅／男孩身份；定稿表情请求恢复按本体wake_words识别称呼。旧小帅的历史自我介绍不能覆盖当前本体；不得重写私人聊天或全局把小帅替换成小翌。原墨甲、小帅本体保留小帅20岁和原音色。通用固定短句不含姓名，不为改名重合成。旧本地男声提示库不属于当前Qwen接待通道，本次未启用该旧通道。
+
+用户请求颈部ID32、33、34位置环P32→16（输入333按33理解）。13:55已在服务停止、总线排他锁及严格报文白名单下执行，仅这3个寄存器21和EEPROM锁55有写入，共9个WRITE；逐次三遍读回、两次完整35轴比对确认只有三轴P变化。D32/I0、死区5/5、速度环I200、全部限位／速度／加速度／扭矩／保护／目标／工厂字节保留，锁恢复。1077次读取无通信错误；没有位置、扭矩或动作指令。最新只读来源为eeprom_neck_p16_readback_20261204.json，hardware.json仅更新来源哈希及历史说明，绝不添加pid_raw启动覆盖。勿重复运行outputs中的一次性调试脚本；实际视频抖动改善待用户验收。
+
+用户完成tools/sample_sound_direction_mount.py正式采样，目录outputs/sound_direction_mount/20261204_141101_709481：前03、机器人左00、右06，每组一帧新坐标，保持覆盖约89%/60%/82%，均无方向分歧。14:08初测左侧覆盖不足不作为最终依据。用户确认阵列0°在机器人右侧、180°左侧，与这次测量一致。已用calibrate_sound_direction_mount.py --apply仅保存Mojia2 reception.sound_direction_mount为front_sector3/sign-1/calibratedtrue/allow_provisionalfalse及测量证据，前0°／左+90°／右-90°；全局front8/sign+1临时配置、原墨甲及小帅未改。语音侧和Robot.tracking→StandbyGaze共享此本体项，串口协议、轮询、保持、舵机／视觉方向不改；实际电机转向仍需现场验证，不能把坐标标定当成运动通过。
+
+新三组采样工具全程一个阵列串口，只读，无音频／录音／云端／动作；回车标记阶段，组间数据记between，空组不沿用旧坐标。按保持时长而非包数投票，有新帧且覆盖≥40%、主方向≥60%才可用；不能把人工三遍话伪称自动核验三次。标定工具仅前左两点时仍要求差3格；三点粗略站位可允许两侧±60～120°，错误侧仍拒绝；正式这次恰好±90°无需容差。
+
+12:00已按用户要求33轴回中并保持。P1仍MainPID0/inactive，不自动启动、回中、试播或转头；上述P试调无运动。用户随后自行启动接待时加载新人设／方向并验收，保持单控制权。默认50%微笑的下眼睑±12.5计数解释及眼形偏好仍待答复，未经选择不更改微笑或正式标定。11:49 USB主控故障和已提交尾音修复按下节保留；本轮不改USB驱动、内核、电源管理，不推送远程。最终离线证据目录outputs/diagnostics/mojia2_persona_mount_20261204，现场步骤见ACCEPTANCE50～51。
+
+本轮最终全量1640项完成：1637通过、3项可选跳过，234.484秒；三本体素材、原三个示例、Mojia2 P1入口、女声固定短句库及新采样工具离线检查全部通过。P1离线报告wake_words=[小翌]，无缺失依赖；没有打开硬件或网络。35轴读回来源哈希、三轴P16/D32/I0与未改全局／其他本体配置另有只读核对。此前因新增人设任务而主动中断的旧全量尝试不作验证结果。最终本地保存，不推送；真人转头／音箱／皮肤观感待验收。
+
 ## Provisional DOA zero, side-reply tail ownership and resting eyelids (2026-12-04, latest)
 
 User resumes investigation of11:49reversed acoustic search/unfinished side reply/USBexit. Later explicitly requests stop tasks and home/hold: stoppedP1, confirmed no bus owner, ranexample03--robotmojia2--home-only--home-speed60 at12:00:09;33/33selfcheck andHOME COMPLETE passed,9/24excluded. LEAVE P1STOPPED/headneutral; no further movement/audio playback/restarts unless requested. Subsequent work is offline. User also asks why service eyes smaller than purehome; investigate without changing their accepted50%smile absent preference.

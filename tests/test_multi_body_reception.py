@@ -118,7 +118,7 @@ class MultiBodyReceptionTests(unittest.TestCase):
                 if 'work' in program:
                     work=robot.work(program['work'])
                     self.assertEqual(work['calibration_sha256'],robot.calibration_sha256)
-            self.assertEqual(robot.definition['identity']['display_name'],'小帅')
+            self.assertEqual(robot.definition['identity']['display_name'],'小翌' if body=='mojia2' else '小帅')
             expected='mojia2' if body=='mojia2' else 'xiaoshuai'
             self.assertEqual(robot.definition['knowledge'],'../../knowledge/'+expected+'.json')
 

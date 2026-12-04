@@ -86,7 +86,7 @@ class MessageService:
         if not request.source_item or not request.source_text:
             raise MessageSourcePending('等待本轮最终识别文字核验，尚未写入留言。')
         if action=='create':
-            if args.get('kind') not in ('message','reminder'):raise ValueError('小帅目前只负责留言送达，不跟踪事情执行或创建todo。')
+            if args.get('kind') not in ('message','reminder'):raise ValueError('目前只负责留言送达，不跟踪事情执行或创建todo。')
             recipient=args.get('recipient_id')
             if ((isinstance(recipient,str) and recipient and recipient not in known_people)
                     or (not recipient and '快递员' in request.source_text)):

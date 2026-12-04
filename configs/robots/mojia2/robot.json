@@ -50,12 +50,12 @@
   "calibration_source": "标准头小翌12.3-2_过滤±5.json",
   "commissioning_stage": "Ordinary face accepted; reception and face/eye/parallel-neck integration pending onsite acceptance",
   "identity": {
-    "display_name": "小帅",
+    "display_name": "小翌",
     "gender": "female",
-    "age_years": 20,
+    "age_years": 25,
     "home_city": "北京",
     "persona": [
-      "城市女青年",
+      "北京大姑娘",
       "活泼",
       "开朗",
       "阳光",
@@ -70,7 +70,22 @@
   },
   "reception": {
     "parallel_neck_enabled": true,
-    "use_canonical_home_speed": true
+    "use_canonical_home_speed": true,
+    "sound_direction_mount": {
+      "front_sector": 3,
+      "sector_sign": -1,
+      "calibrated": true,
+      "allow_provisional": false
+    },
+    "sound_direction_mount_evidence": {
+      "measured_sectors": {
+        "front": 3,
+        "left": 0,
+        "right": 6
+      },
+      "recorded_at": "2026-12-04T06:14:04.394390+00:00",
+      "basis": "Operator supplied quiet human speech at known front/robot-left positions; motor-direction acceptance remains separate"
+    }
   },
   "realtime_voice": {
     "voice": "longanlingxin_v3.1",

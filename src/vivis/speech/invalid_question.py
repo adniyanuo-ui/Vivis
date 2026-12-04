@@ -11,7 +11,7 @@ def complete_question(text):
     return bool(re.search(r'[？?]|吗|了没|过没|有无|是否|什么|怎么|多少|哪|谁',text))
 
 
-def explicit_expression_request(text):
+def explicit_expression_request(text,wake_words=('小帅',)):
     """Admit a narrow final request for Qwen interpretation, never raw laughter.
 
     No negations, quotations, narratives, compound business requests, or motor
@@ -19,8 +19,10 @@ def explicit_expression_request(text):
     """
     if not isinstance(text,str) or len(text)>80:return False
     compact=re.sub(r'[\s，,。.!！?？、]+','',text)
+    names='|'.join(re.escape(word) for word in wake_words)
+    address='(?:'+names+')?' if names else ''
     return bool(re.fullmatch(
-        r'(?:小帅)?(?:请)?(?:你)?(?:给我|帮我)?(?:来个|来一个|做个|做一个|表演一个)?'
+        address+r'(?:请)?(?:你)?(?:给我|帮我)?(?:来个|来一个|做个|做一个|表演一个)?'
         r'(?:(?:哈){2,12}的?大笑|(?:微笑|大笑|笑|哭|悲伤|惊讶)(?:一个|一下))'
         r'(?:吧|呀|啊|嘛)?',compact))
 

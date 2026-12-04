@@ -89,7 +89,7 @@ WORK_POLICY=(' 留言由本地固定流程处理：最终识别文字到齐后�
     '物品采购、寄件等实际事情是否完成不在留言系统负责范围。'
     '身份未知不得读取私人历史。退件码仍使用courier_pickup的独立授权边界，不用于普通熟人留言。')
 
-PROGRAM_TURN_POLICY=(' 当前在节目或节目交接中。收到对小帅的明确问题，包括“你多大了”“会唱白骨夫人吗”，'
+PROGRAM_TURN_POLICY=(' 当前在节目或节目交接中。收到对机器人的明确问题，包括“你多大了”“会唱白骨夫人吗”，'
     '以及“今天星期几”“现在几点”等日常问题，不论是否知道答案，'
     '必须先调用program_followup(kind=question)，暂时不要用文本或语音回答。'
     '收到“大笑一下”等一次性表情请求，必须先调用program_followup(kind=expression)。'
@@ -1179,7 +1179,7 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
         source=self.invalid_question
         if not source or source['item']!=event.get('item_id'):return False
         self.invalid_question=None  # One decision per final item; duplicates never replay it.
-        expression=explicit_expression_request(event.get('transcript'))
+        expression=explicit_expression_request(event.get('transcript'),getattr(self,'wake_words',('小帅',)))
         self.log.write('invalid_final_transcript',item_id=source['item'],
             expression_candidate=expression,question_candidate=complete_question(event.get('transcript')))
         person=self.identified_person() or self.anonymous

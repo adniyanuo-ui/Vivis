@@ -155,7 +155,7 @@ class KnowledgeTests(unittest.TestCase):
         female=Knowledge(ROOT/'configs/robots/mojia2/robot.json')
         self.assertEqual(female.business,common.business)
         self.assertEqual(female.config['people_directory'],common.config['people_directory'])
-        self.assertIn('北京女生',female.persona)
+        self.assertIn('北京大姑娘',female.persona)
         self.assertNotIn('地道的北京大男孩',female.persona)
 
     def test_text_chat_also_uses_same_knowledge(self):

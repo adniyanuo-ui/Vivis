@@ -34,6 +34,12 @@ class SoundMountTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'相差3格'):tool.proposal(8,8)
         with self.assertRaisesRegex(ValueError,'右侧读数'):tool.proposal(8,11,11)
 
+    def test_three_rough_positions_allow_one_sector_error_but_need_both_sides(self):
+        mount=tool.proposal(8,0,6);c=configuration(mount=mount)
+        self.assertEqual(bearing(8,c),0);self.assertEqual(bearing(0,c),120);self.assertEqual(bearing(6,c),-60)
+        with self.assertRaisesRegex(ValueError,'相差3格'):tool.proposal(8,0)
+        with self.assertRaisesRegex(ValueError,'右侧读数'):tool.proposal(8,0,0)
+
     def test_body_override_is_shared_with_tracking_without_mutating_other_bodies(self):
         robot=Robot(ROOT/'configs/robots/mojia2/robot.json');original=configuration()
         mount=tool.proposal(2,11,5)
