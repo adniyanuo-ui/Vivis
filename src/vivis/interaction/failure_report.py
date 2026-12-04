@@ -52,6 +52,8 @@ def describe_failure(folder,returncode,program=None):
         code='FEEDBACK_TIMEOUT';message='舵机有效反馈超时'
     elif 'Standby pursuit target exceeds command limits' in raw or 'Upstream trajectory reference exceeds motion limits' in raw:
         code='MOTION_TARGET_LIMIT';message='软件规划目标超出指令范围；检查目标生成过程及原始异常'
+    elif 'measured position' in raw and 'outside safe range' in raw:
+        code='FEEDBACK_POSITION_LIMIT';message='舵机位置反馈超出允许范围；轴号、范围及反馈容差见原始异常'
     elif 'Serial device is missing:' in raw:
         code='SERIAL_MISSING';message='USB串口设备不存在，请检查连接'
     elif 'access denied:' in raw or 'Permission denied' in raw:

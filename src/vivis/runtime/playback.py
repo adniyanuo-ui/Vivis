@@ -116,7 +116,7 @@ def check_feedback(sid,state,motor,defer_sensor_faults=False):
         elif (margin==1 and delta<=1
                 and motor.get('device_min',motor['safe_min'])<=state['position']<=motor.get('device_max',motor['safe_max'])):
             position_error=PositionEdgeReadingError(message)
-        else:raise RuntimeError(message)
+        else:raise RuntimeError(message+f' [{low},{high}]; feedback tolerance={tolerance} counts')
     policy=motor.get('telemetry_policy')
     if not policy and (state['load_raw']&1023)>=motor['max_load_raw']:raise RuntimeError(f'{sid}: excessive load ({state["load_raw"]&1023})')
     bits=alarm_bits(state)
