@@ -29,7 +29,7 @@ from vivis.runtime.robot import Robot
 class WebCalibratorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.folder=ROOT/'outputs/calibration_tests/endpoint_0_2_0';cls.folder.mkdir(parents=True,exist_ok=True)
+        cls.folder=ROOT/'outputs/calibration_tests/endpoint_0_2_1';cls.folder.mkdir(parents=True,exist_ok=True)
         cls.package=cls.folder/'client';cls.archive=build(cls.package);cls.browser=Browser(cls.folder)
         cls.rows=json.loads((ROOT/'web/calibrator/examples/模拟设备范围.json').read_text())['axes']
         cls.rows=[dict(a,id=45) if a['id']==36 else a for a in cls.rows]
@@ -47,7 +47,7 @@ class WebCalibratorTests(unittest.TestCase):
     def test_01_data_protocol_and_manual_motion(self):
         results=self.browser.evaluate((ROOT/'web/calibrator/tests.js').read_text())
         (self.folder/'javascript_results.json').write_text(json.dumps(results,ensure_ascii=False,indent=2))
-        self.assertGreaterEqual(len(results),26)
+        self.assertGreaterEqual(len(results),33)
         for r in results:
             with self.subTest(case=r['name']):self.assertTrue(r['ok'],r.get('error'))
 
@@ -94,6 +94,8 @@ class WebCalibratorTests(unittest.TestCase):
             manifest=json.loads(z.read('client/manifest.json'))
             for r in manifest['files']:self.assertEqual(hashlib.sha256(z.read('client/'+r['path'])).hexdigest(),r['sha256'])
             html=z.read('client/标定工具.html').decode();self.assertNotIn('/home/james',html);self.assertNotIn('fromAFS',html);self.assertNotIn('CalibratorDemo',html);self.assertNotIn('<script src=',html)
+            guide=z.read('client/使用说明.txt').decode().lower()
+            for word in ['orin','codex','python','eeprom','ram','mbps']:self.assertNotIn(word,guide)
 
     def test_05_json_roundtrip_preserves_all_formal_mapping_results(self):
         with (ROOT/'configs/schemas/blendshape_channels_61.csv').open() as f:order=next(csv.reader(f))[2:]

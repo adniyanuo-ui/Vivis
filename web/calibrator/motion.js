@@ -37,6 +37,12 @@
         }
         this.ready=[...this.states.values()].some(s=>!s.error);
         this.note(`已读取${this.states.size}个舵机；连接只读，没有发送运动指令。`);
+      } catch(e) {
+        this.ready=false;this.epoch++;
+        // A failed discovery must release the port before another attempt.
+        // No goals or torque commands have been sent at this stage.
+        if(this.bus){await this.bus.close();this.bus=null;}
+        this.note(`连接未完成：${e.message}`);throw e;
       } finally { this.busy=false;this.changed(); }
     }
     async feedback(id,permit) {

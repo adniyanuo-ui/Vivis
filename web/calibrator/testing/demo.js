@@ -6,6 +6,7 @@
     constructor({delayMs = 1, echo = true, devices = globalThis.CALIBRATOR_TEST_DEVICES} = {}) {
       this.simulated = true; this.delayMs = delayMs; this.echo = echo; this.tx = []; this.writes = [];
       this.devices = new Map(); this.closed = true; this.dropNext = false; this.corruptNext = false; this.wrongIdNext = false;
+      this.dropReads=0;this.corruptReads=0;
       for (const row of devices) {
         const b = new Uint8Array(71); const set = (i, v) => b.set(I.bytes16(v), i);
         set(3, row.model); b[5] = row.id; b[6] = 0; b[8] = 1; set(9, row.min); set(11, row.max);
@@ -45,11 +46,13 @@
         return;
       }
       if (raw[4] !== 2) throw new Error('虚拟设备只支持PING、READ和受限SyncWrite');
+      if(this.dropReads>0){this.dropReads--;return;}
       if (this.dropNext) { this.dropNext = false; return; }
       const d = this.devices.get(raw[2]); if (!d) return; this.update(d);
       let result = I.packet(raw[2], 0, [...d.b.slice(raw[5], raw[5] + raw[6])]);
       if (this.wrongIdNext) { this.wrongIdNext = false; result[2]++; }
       if (this.corruptNext) { this.corruptNext = false; result[result.length - 1] ^= 1; }
+      if(this.corruptReads>0){this.corruptReads--;result[result.length-1]^=1;}
       const bytes = this.echo ? Uint8Array.from([...raw, ...result]) : result;
       setTimeout(() => {
         if (this.closed || !this.rx) return;

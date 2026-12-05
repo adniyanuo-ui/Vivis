@@ -98,7 +98,7 @@
     $('add-expression').hidden=!library;$('show-all-label').hidden=library;$('export').hidden=library;
     text('save-draft',library?'保存表情库':'保存草稿');text('aside-label',library?'综合表情库':'52个基础表情');
     text('position-heading',library?'固定位置':'端点位置');
-    text('footnote',library?'保存当前表情记录已勾选舵机的设置位置；保存表情库可随时下载完整或部分成果。':'勾选参与舵机，设置端点后保存当前表情。退出前请保存草稿。只读物理限位，不写EEPROM。');
+    text('footnote',library?'设置位置后保存当前表情；退出前请保存表情库。':'设置位置后保存当前表情；退出前请保存草稿。不会修改机器头的物理限位。');
     for(const m of ['calibration','library']){$(`mode-${m}`).classList.toggle('active',m===mode);$(`mode-${m}`).setAttribute('aria-pressed',String(m===mode));}
     renderNav();renderRows();renderStatus();
   }
@@ -140,7 +140,7 @@
   $('connect').onclick=e=>task(async()=>{
     if(connected()){await ctrl.disconnect();renderAll();return;}
     if(!e.isTrusted)throw new Error('请直接点击连接串口');
-    if(!isSecureContext||!navigator.serial)throw new Error('请用Edge打开包内“启动本机网页.cmd”提供的本机页面');
+    if(!isSecureContext||!navigator.serial)throw new Error('请用桌面版Edge或Chrome浏览器打开本页');
     // The operator chooses the USB adapter; no device is selected automatically.
     const port=await navigator.serial.requestPort();await ctrl.connect(port);cacheLimits();renderAll();
   });

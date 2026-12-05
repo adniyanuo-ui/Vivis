@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'web/calibrator'
-VERSION = '0.2.0'
+VERSION = '0.2.1'
 
 
 def data():
@@ -63,7 +63,7 @@ def build(destination: Path):
     files = [destination / name for name in delivered]
     manifest = dict(product='翌脑科技灵巧仿生脸标定台', version=VERSION, source_commit=commit, source_worktree_dirty=dirty,
                     windows_onsite_validated=False, hardware_motion_validated=False,
-                    dependencies='Windows桌面Chrome或Edge；USB驱动；不需要Orin/Python/云服务',
+                    dependencies='桌面Chrome或Edge；USB串口驱动',
                     files=[dict(path=p.relative_to(destination).as_posix(), bytes=p.stat().st_size,
                                 sha256=hashlib.sha256(p.read_bytes()).hexdigest()) for p in files])
     (destination / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')

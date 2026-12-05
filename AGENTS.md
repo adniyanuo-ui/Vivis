@@ -1,5 +1,9 @@
 # Repository Guidelines
 
+## v0.2.1现场损坏回包与普通用户说明（2026-12-05，最新）
+
+用户确认关闭浏览器后，授权只读通信排查。慢速30查询通过；快查询复现ID12坏CRC／长度。2520次全轴短查询2坏包均ID12；ID12间隔0/2/5ms各216次分别10/10/8坏包，不能声称加间隔或调整DTR/RTS可修好硬件。现有OfficialSDKBus短读35轴1260请求通过，无位置／参数写入。浏览器快照／反馈／写后核对改为2字节短读；坏CRC、长度、超时仅一次新READ，重查前隔离一个完整响应期限的旧残包；有效其他ID、报警／写入不重试，持续错误或超5%质量预算仍停。失败连接释放串口。33JS用例与10浏览器集成通过（坏包实测回放含）；无真实运动、EEPROM写、主线修改或推送。说明简化为7条普通标定步骤，不向用户讲Orin/Codex/Python等。证据outputs/diagnostics/calibrator_serial_20261205；新包0.2.1与旧包分开，现场原生浏览器完整读头／运动验收待用户，不能称ID12故障根治。
+
 ## Orin Chromium串口枚举现场修复（2026-12-05，最新）
 
 用户停止P1后在本机Snap Chromium157测试，file串口选择器为空。系统CH340 ttyUSB0、CH343 ttyCH343USB0均在线，james已在dialout且无占用。补连chromium:raw-usb，并仅在本机AppArmor强制配置增加`/dev/ttyCH343USB0 rwk,`，保存原件并重载；未关闭隔离、未改驱动／舵机／EEPROM。独立Chromium设备日志已确认两USB串口枚举，真实端口未选择／打开，实际读舵机和运动仍待用户重开浏览器测试。P1保持inactive/MainPID0，未关闭用户现有浏览器或更改开发工具／Windows包。证据outputs/diagnostics/chromium_serial_20261205，详细记录见WEB_CALIBRATION_CLIENT末节；Snap更新可能重生成局部配置，复发须重新核对。

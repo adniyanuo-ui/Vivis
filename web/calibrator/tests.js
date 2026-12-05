@@ -4,7 +4,7 @@
   const ok=(v,m='assertion failed')=>{if(!v)throw new Error(m);};
   const eq=(a,b)=>ok(JSON.stringify(a)===JSON.stringify(b),`${JSON.stringify(a)} != ${JSON.stringify(b)}`);
   const rejects=async fn=>{let failed=false;try{await fn();}catch(_){failed=true;}ok(failed,'expected rejection');};
-  async function test(name,fn){try{await fn();results.push({name,ok:true});}catch(e){results.push({name,ok:false,error:e.stack||String(e)});}}
+  async function test(name,fn){console.debug('标定自检',name);try{await fn();results.push({name,ok:true});}catch(e){results.push({name,ok:false,error:e.stack||String(e)});}}
   const known=new Map(D.map(a=>[a.id,a]));
   const ready=(p)=>{for(const s of p.calibration.blendShapes)C.saveShape(p,s.shape,known);return p;};
   async function fixture(){const port=new CalibratorDemo.DemoPort(),c=new M.Controller(()=>{},{probeTimeoutMs:2});await c.connect(port);return{port,c};}
@@ -24,7 +24,7 @@
   });
   await test('No silent filtering of near-neutral/neutral values during JSON roundtrip',()=>{const p=C.blank(),n=C.names()[0];for(const[id,v]of[[2,2046],[3,2047],[4,2048]])C.setEntry(p,n,id,true,v);const raw=p.calibration;eq(C.importData(JSON.stringify(raw),'test.json').calibration,raw);});
   await test('Packet whitelist rejects EEPROM, acceleration and arbitrary register writes',async()=>{for(const a of [5,6,9,11,21,41,48,55])await rejects(()=>I.allowed(I.packet(254,131,[a,1,2,1])));});
-  await test('Absent PING is expected during discovery; actual read timeout still faults',async()=>{const p=new CalibratorDemo.DemoPort(),b=new I.Bus(p,{probeTimeoutMs:2,timeoutMs:15});await b.open();try{eq(await b.probe(200),null);ok(!b.broken);p.dropNext=true;await rejects(()=>b.read(2,9,2));ok(b.broken);eq(p.writes.length,0);}finally{await b.close();}});
+  await test('Absent PING is expected; two failed reads still fault the link',async()=>{const p=new CalibratorDemo.DemoPort(),b=new I.Bus(p,{probeTimeoutMs:2,timeoutMs:15});await b.open();try{eq(await b.probe(200),null);ok(!b.broken);p.dropReads=2;await rejects(()=>b.read(2,9,2));ok(b.broken);eq(p.writes.length,0);}finally{await b.close();}});
   await test('Discover every actual ID, including non-default 45, using only read/PING',async()=>{const{port,c}=await fixture();try{eq(c.states.size,D.length);ok(c.states.has(45));ok(!c.states.has(36));eq(port.writes.length,0);eq(port.tx.filter(p=>p[4]===1).length,254);ok(port.tx.every(p=>[1,2].includes(p[4])));}finally{await c.disconnect();}});
   await test('EEPROM bounds and reported ID are read from each actual servo',async()=>{const{port,c}=await fixture();try{for(const[id,s]of c.states){eq(s.deviceId,id);eq(s.min,known.get(id).min);eq(s.max,known.get(id).max);}}finally{await c.disconnect();}});
   await test('No oral confirmation stage; explicit oral single-axis preview works',async()=>{const{port,c}=await fixture();try{await c.preview(31,()=>2046,()=>true);ok(port.writes.some(w=>w.id===31&&w.address===42));ok(!port.writes.some(w=>w.id!==31));}finally{await c.disconnect();}});
@@ -32,7 +32,12 @@
   await test('Stop cancels future segments and restores exact original zero RAM speed',async()=>{const{port,c}=await fixture();try{port.devices.get(2).b.set([0,0],46);let held=true;const op=c.preview(2,()=>2200,()=>held);await sleep(350);held=false;await c.stop();await op;eq(I.u16(port.devices.get(2).b,46),0);const count=port.writes.length;await sleep(150);eq(port.writes.length,count);ok(I.u16(port.devices.get(2).b,56)<2200);}finally{await c.disconnect();}});
   await test('Single-axis trial does not alter EEPROM, acceleration or other axes',async()=>{const{port,c}=await fixture();try{const before=[...port.devices.values()].map(d=>[...d.b.slice(0,40),d.b[41]]);await c.preview(2,()=>2048,()=>true);eq([...port.devices.values()].map(d=>[...d.b.slice(0,40),d.b[41]]),before);ok(port.writes.every(w=>w.id===2&&[40,42,46].includes(w.address)));}finally{await c.disconnect();}});
   await test('Out-of-bounds target, unsupported model, alarms and coupled neck cannot trial',async()=>{const{port,c}=await fixture();try{await rejects(()=>c.preview(2,()=>3000,()=>true));await rejects(()=>c.preview(32,()=>2048,()=>true));const d=port.devices.get(2);d.b[3]=0;await rejects(()=>c.preview(2,()=>2048,()=>true));d.b[3]=9;d.b[65]=4;await rejects(()=>c.preview(2,()=>2048,()=>true));eq(port.writes.length,0);}finally{await c.disconnect();}});
-  await test('Corruption and disconnect never replay targets on a new connection',async()=>{const{port,c}=await fixture();try{port.corruptNext=true;await rejects(()=>c.preview(2,()=>2100,()=>true));ok(c.bus.broken);const next=new CalibratorDemo.DemoPort();await c.connect(next);eq(next.writes.length,0);}finally{await c.disconnect();}});
+  await test('Repeated corruption and disconnect never replay targets on a new connection',async()=>{const{port,c}=await fixture();try{port.corruptReads=2;await rejects(()=>c.preview(2,()=>2100,()=>true));ok(c.bus.broken);const next=new CalibratorDemo.DemoPort();await c.connect(next);eq(next.writes.length,0);}finally{await c.disconnect();}});
+  await test('A failed connection closes the port; reconnect starts with reads only',async()=>{
+    const port=new CalibratorDemo.DemoPort(),c=new M.Controller(()=>{},{probeTimeoutMs:2});port.corruptReads=2;
+    await rejects(()=>c.connect(port));ok(port.closed);ok(!c.bus&&!c.ready&&!c.busy);eq(port.writes.length,0);
+    const next=new CalibratorDemo.DemoPort();try{await c.connect(next);ok(c.ready);eq(next.writes.length,0);}finally{await c.disconnect();}
+  });
   await test('Manual library is independent of 52 shapes, sorted, and full-intensity only',()=>{
     const p=C.blankLibrary();eq(p.expressions.map(s=>s.name),['微笑','大笑','悲伤','生气','担忧']);ok(!p.calibration);
     C.setEntry(p,'pose_1',45,true,2050);C.setEntry(p,'pose_1',2,true,2047);
@@ -62,6 +67,42 @@
     const port=new CalibratorDemo.DemoPort(),bus=new I.Bus(port,{timeoutMs:20});await bus.open();const writer=bus.writer;
     try{bus.writer={write:()=>new Promise(()=>{})};await rejects(()=>bus.sync(2,42,[...I.bytes16(2100),0,0,...I.bytes16(30)]));ok(bus.broken);await rejects(()=>bus.read(2,9,2));eq(port.writes.length,0);}
     finally{bus.writer=writer;await bus.close();}
+  });
+  await test('One damaged READ is queried once more; only a fresh valid response is returned',async()=>{
+    const p=new CalibratorDemo.DemoPort(),b=new I.Bus(p,{timeoutMs:15});await b.open();
+    try{p.corruptNext=true;eq([...await b.read(2,9,2)],I.bytes16(known.get(2).min));ok(!b.broken);eq(p.tx.length,2);eq(p.writes.length,0);eq(b.history.filter(e=>e.type==='read_retry').length,1);}
+    finally{await b.close();}
+  });
+  await test('Missing first response can recover, while wrong ID cannot be retried',async()=>{
+    const p=new CalibratorDemo.DemoPort(),b=new I.Bus(p,{timeoutMs:15});await b.open();
+    try{p.dropNext=true;eq([...await b.read(2,9,2)],I.bytes16(known.get(2).min));p.wrongIdNext=true;const n=p.tx.length;await rejects(()=>b.read(2,9,2));ok(b.broken);eq(p.tx.length,n+1);eq(p.writes.length,0);}
+    finally{await b.close();}
+  });
+  await test('Corrupt length and ID12 onsite checksum failures are rejected before a valid retry',async()=>{
+    for(const raw of [[255,255,12,4,0,80,2,149],[255,255,12,0,0,0,1,238]]){
+      const p=new CalibratorDemo.DemoPort({echo:false}),b=new I.Bus(p,{timeoutMs:15});await b.open();
+      try{p.dropNext=true;const read=b.read(12,36,2);await sleep(2);b.feed(Uint8Array.from(raw));const data=await read;eq([...data],[...p.devices.get(12).b.slice(36,38)]);ok(!b.broken);eq(p.tx.length,2);eq(p.writes.length,0);}
+      finally{await b.close();}
+    }
+  });
+  await test('Old packets are drained before retry and cannot become the next register value',async()=>{
+    const p=new CalibratorDemo.DemoPort({echo:false}),b=new I.Bus(p,{timeoutMs:20});await b.open();
+    try{p.dropNext=true;const read=b.read(2,9,2);await sleep(2);b.feed(I.packet(2,0,[1,2]).map((v,i,a)=>i===a.length-1?v^1:v));
+      setTimeout(()=>b.feed(I.packet(2,0,[99,99])),8);
+      eq([...await read],I.bytes16(known.get(2).min));eq([...await b.read(2,11,2)],I.bytes16(known.get(2).max));ok(b.history.some(e=>e.type==='drained'));}
+    finally{await b.close();}
+  });
+  await test('Frequent faults exceed the read-quality budget; cancellation prevents retry',async()=>{
+    const p=new CalibratorDemo.DemoPort(),b=new I.Bus(p,{timeoutMs:15});await b.open();
+    try{b.readRequests=100;b.readFailures=5;p.corruptNext=true;await rejects(()=>b.read(2,9,2));ok(b.broken);eq(p.tx.length,1);}
+    finally{await b.close();}
+    const q=new CalibratorDemo.DemoPort(),c=new I.Bus(q,{timeoutMs:15});await c.open();let permit=true;
+    try{q.corruptNext=true;const read=c.read(2,9,2,()=>permit);await sleep(4);permit=false;await rejects(()=>read);eq(q.tx.length,1);eq(q.writes.length,0);}
+    finally{await c.close();}
+  });
+  await test('All controller reads stay short, including feedback and goal readback',async()=>{
+    const{port,c}=await fixture();try{await c.preview(2,()=>2048,()=>true);ok(port.tx.filter(p=>p[4]===2).every(p=>p[6]<=2));}
+    finally{await c.disconnect();}
   });
   return results;
 })();
