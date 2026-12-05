@@ -2,18 +2,44 @@
   'use strict';
   const C=CalibratorCore, D=CALIBRATOR_DATA, $=id=>document.getElementById(id);
   let project=C.blank(), shape=C.names()[0], showAll=false, editingIds=[], trialRun=null, homeRun=null, heartbeatAt=0, uiBusy=false, needsDownload=false;
-  let mode='calibration';const slots={};
+  let mode='calibration',focusAxis=null,telemetryError='';const slots={};
   const ctrl=new CalibratorMotion.Controller(()=>renderStatus());
   const text=(id,value)=>{$(id).textContent=value;};
   const node=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;if(cls)n.className=cls;return n;};
   const connected=()=>!!ctrl.bus?.opened&&!ctrl.bus.broken;
+  function focus(id){focusAxis=id;telemetryError='';renderTelemetry();}
+  function renderTelemetry() {
+    const s=ctrl.states.get(focusAxis),title=$('telemetry-title'),values=$('telemetry-values');
+    title.textContent=focusAxis===null?'舵机状态':`ID${focusAxis} 状态`;
+    if(!s){values.textContent='连接后点击舵机行查看状态。';return;}
+    const value=v=>v===undefined?'未提供':v;
+    const age=s.stamp===undefined?'':` · ${((performance.now()-s.stamp)/1000).toFixed(1)}秒前`;
+    const connection=connected()?'':' · 已断开（最后读数）';
+    const endpoint=C.shape(project,shape)?.positions.find(p=>p.id===focusAxis)?.position;
+    values.textContent=`编码器 ${value(s.position)} · 设置端点 ${value(endpoint)} · 已下发 ${value(s.goal)} · 温度 ${s.temperature===undefined?'未提供':s.temperature+'℃'} · 负载 ${s.load===undefined?'未提供':s.load&1023} · 扭矩上限 ${value(s.torqueLimit)} · 最大扭矩设置 ${value(s.maximumTorque)} · 扭矩${s.torque===1?'开启':s.torque===0?'关闭':'状态未知'} · ${s.status===undefined?'状态未知':s.status?'报警0x'+s.status.toString(16):'无报警'}${age}${connection}${telemetryError?' · 读取失败：'+telemetryError:''}`;
+  }
+  setInterval(()=>{
+    renderTelemetry();if(!connected()||ctrl.busy||uiBusy||document.visibilityState!=='visible'||focusAxis===null)return;
+    const id=focusAxis;
+    ctrl.observe(id).then(s=>{if(s&&id===focusAxis)telemetryError='';renderTelemetry();}).catch(e=>{if(id===focusAxis)telemetryError=e.message;renderTelemetry();});
+  },250);
   function limits() { return connected()?ctrl.states:new Map(project.limits.map(l=>[l.id,l])); }
   function inventory() {
     const ids=new Set([...limits().keys(),...C.entries(project).flatMap(s=>s.positions.map(p=>p.id))]);
     if (!connected()&&!project.limits.length) C.DEFAULT_IDS.forEach(id=>ids.add(id));
     return [...ids].sort((a,b)=>a-b);
   }
-  function fail(e) { $('error').hidden=false;text('error',e.message||String(e)); }
+  const downloadedReports=new WeakSet();
+  function fail(e) {
+    $('error').hidden=false;text('error',e.message||String(e));
+    if(e.motionReport&&!downloadedReports.has(e.motionReport)) {
+      downloadedReports.add(e.motionReport);
+      const report={...e.motionReport,expression:shape,project:project.name};
+      const stamp=report.createdAt.replace(/[^0-9]/g,'').slice(0,14);
+      download(`运动诊断_ID${report.id}_${stamp}.json`,report,{markSaved:false});
+      $('error').append(document.createTextNode('；诊断文件已请求下载，请保留。'));
+    }
+  }
   async function task(fn) {
     if(uiBusy)return;uiBusy=true;$('error').hidden=true;renderStatus();
     try { await fn(); } catch(e) { fail(e); }
@@ -33,13 +59,15 @@
   function renderRows() {
     const table=$('axes');table.replaceChildren();const s=C.shape(project,shape), bounds=limits();
     const ids=C.visibleIds(project,shape,inventory(),showAll,editingIds);
+    if(!ids.includes(focusAxis))focusAxis=ids[0]??null;
     $('show-all').checked=showAll||s.posSize===0;$('show-all').disabled=s.posSize===0;
     for(const id of ids) {
       const entry=s.positions.find(p=>p.id===id), l=bounds.get(id), valid=l&&!l.error;
       const tr=node('tr');tr.dataset.id=id;
+      tr.onpointerdown=()=>focus(id);
       const cell=node('td'), check=node('input');check.type='checkbox';check.checked=!!entry;check.setAttribute('aria-label',`选择ID${id}`);
       check.onchange=()=>task(async()=>{
-        const selected=check.checked;await ctrl.stop();
+        const selected=check.checked;focus(id);await ctrl.stop();
         const value=entry?.position??(valid?Math.max(l.min,Math.min(l.max,l.position??2047)):2047);
         if(s.posSize===0&&selected)showAll=true;
         if(!editingIds.includes(id))editingIds.push(id);C.setEntry(project,shape,id,selected,value);changed();renderRows();
@@ -52,6 +80,7 @@
       number.min=slider.min=valid?l.min:0;number.max=slider.max=valid?l.max:4095;number.value=entry?.position??2047;slider.value=number.value;
       number.disabled=slider.disabled=!entry||!valid;number.classList.toggle('invalid',!!entry&&!!valid&&(entry.position<l.min||entry.position>l.max));
       function update(n) {
+        focus(id);
         if(!valid)throw new Error('请先读取物理限位');C.integer(n,l.min,l.max,`ID${id}端点`);
         C.setEntry(project,shape,id,true,n);number.value=slider.value=n;number.classList.remove('invalid');changed();
       }
@@ -63,6 +92,7 @@
       move.disabled=button.disabled=!entry||!valid||!connected()||C.NECK.has(id);
       if(C.NECK.has(id))move.title=button.title='颈部仅记录端点，实际调试使用厂家工具';
       const begin=(e,kind)=>{
+        focus(id);
         if(trialRun?.id===id&&trialRun.kind===kind){stopTrial();return;}
         if(ctrl.busy||uiBusy||trialRun)return;$('error').hidden=true;
         const key={id,shape,project,kind,active:true};trialRun=key;heartbeatAt=performance.now();
@@ -78,6 +108,7 @@
   }
   function renderStatus() {
     if(!project)return;
+    renderTelemetry();
     const library=C.isLibrary(project);
     text('status',ctrl.message);text('progress',library?`${project.expressions.length}个综合表情 · 100%姿态`:`已保存 ${project.savedShapes.length}/52`);
     text('connect',connected()?'断开串口':'连接串口');$('connect').disabled=uiBusy||ctrl.busy;
@@ -116,9 +147,9 @@
     if(connected())project.limits=[...ctrl.states.values()].filter(s=>!s.error).map(s=>({id:s.id,min:s.min,max:s.max}));
   }
   function filename() { return project.name.replace(/\.json$/i,'').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').replace(/[. ]+$/,'').slice(0,80)||'标定'; }
-  function download(name,value) {
+  function download(name,value,{markSaved=true}={}) {
     const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json;charset=utf-8'}));
-    const a=node('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);needsDownload=false;
+    const a=node('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);if(markSaved)needsDownload=false;
   }
   function stash() { slots[mode]={project,shape,showAll,editingIds,needsDownload}; }
   function mayReplace(dirty=needsDownload) { return !dirty||window.confirm('有尚未下载的修改。仍要新建或打开其他文件吗？'); }

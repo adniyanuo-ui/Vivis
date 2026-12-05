@@ -29,7 +29,7 @@ from vivis.runtime.robot import Robot
 class WebCalibratorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.folder=ROOT/'outputs/calibration_tests/endpoint_0_2_2';cls.folder.mkdir(parents=True,exist_ok=True)
+        cls.folder=ROOT/'outputs/calibration_tests/endpoint_0_2_3';cls.folder.mkdir(parents=True,exist_ok=True)
         cls.package=cls.folder/'client';cls.archive=build(cls.package);cls.browser=Browser(cls.folder)
         cls.rows=json.loads((ROOT/'web/calibrator/examples/模拟设备范围.json').read_text())['axes']
         cls.rows=[dict(a,id=45) if a['id']==36 else a for a in cls.rows]
@@ -316,6 +316,87 @@ class WebCalibratorTests(unittest.TestCase):
           return {homing:port.writes.some(w=>w.address===42&&CalibratorIO.u16(w.values,4)===60),cancelled:CalibratorApp.ctrl.message.includes('回中已取消'),stopped:!CalibratorApp.ctrl.operation,error:$('error').hidden?null:$('error').textContent};
         })()""")
         self.assertEqual(result,dict(homing=False,cancelled=True,stopped=True,error=None))
+
+
+    def test_16_id5_waits_past_2_5_seconds_and_shows_live_state_until_manual_stop(self):
+        self.open();b=self.browser
+        result=b.evaluate("""(async()=>{
+          const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms));
+          CalibratorApp.ctrl.options.probeTimeoutMs=2;
+          const port=new CalibratorDemo.DemoPort({devices:[{id:5,model:521,min:1987,max:2277}]});
+          const d=port.devices.get(5);d.position=2203;d.b.set(CalibratorIO.bytes16(2203),42);d.b.set(CalibratorIO.bytes16(2203),56);d.b.set(CalibratorIO.bytes16(1000),46);d.b[26]=d.b[27]=5;d.b[63]=45;
+          port.update=d=>{d.last=performance.now();d.b.set(CalibratorIO.bytes16(2203),56);d.b[66]=0;d.b.set([0,0],58);d.b.set(CalibratorIO.bytes16(1104),60);};
+          await CalibratorApp.ctrl.connect(port);$('new').click();await pause(20);
+          document.querySelector('tr[data-id="5"] input[type=checkbox]').click();await pause(20);
+          const input=document.querySelector('input[data-position="5"]');input.value=2238;input.dispatchEvent(new Event('change'));
+          document.querySelector('[data-move="5"]').click();for(let i=0;i<200&&CalibratorApp.ctrl.phase!=='moving';i++)await pause(10);
+          await pause(3200);const running=CalibratorApp.ctrl.phase==='moving'&&!!CalibratorApp.ctrl.operation&&CalibratorApp.ctrl.ready,errorBefore=$('error').hidden?null:$('error').textContent,panel=$('telemetry').innerText;
+          $('stop').click();for(let i=0;i<200&&CalibratorApp.ctrl.operation;i++)await pause(20);
+          const report=CalibratorApp.ctrl.lastMotionReport;
+          globalThis.askCount=0;globalThis.confirm=()=>{askCount++;return false;};$('new').click();await pause(20);
+          return {running,errorBefore,panel,report,asks:askCount,restored:CalibratorIO.u16(d.b,46),ready:CalibratorApp.ctrl.ready,readsOnlyShort:port.tx.filter(p=>p[4]===2).every(p=>p[6]<=2),noEEPROM:port.writes.every(w=>[40,42,46].includes(w.address))};
+        })()""")
+        self.assertTrue(result['running']);self.assertIsNone(result['errorBefore']);self.assertTrue(result['ready']);self.assertEqual(result['asks'],1);self.assertEqual(result['restored'],1000)
+        for text in ['ID5 状态','编码器 2203','设置端点 2238','已下发 2233','温度 45℃','负载 80','扭矩上限 1000','最大扭矩设置 1000']:
+            self.assertIn(text,result['panel'])
+        self.assertTrue(result['readsOnlyShort']);self.assertTrue(result['noEEPROM'])
+        r=result['report'];self.assertEqual(r['endpoint'],2238);self.assertEqual(r['beforeStop']['position'],2203);self.assertEqual(r['beforeStop']['lastCommand'],2233);self.assertEqual(r['beforeStop']['remaining'],35)
+        self.assertEqual(r['lastCommandBeforeStop'],2233);self.assertEqual(r['cleanup']['holdGoal'],2203);self.assertTrue(r['cleanup']['stopped']);self.assertTrue(r['cleanup']['speedRestored'])
+        self.assertEqual(r['outcome'],'cancelled');self.assertIsNone(r['error']);self.assertLessEqual(len(r['samples']),400)
+
+    def test_17_successful_motion_diagnostic_does_not_claim_failure_or_change_speed(self):
+        self.open();b=self.browser
+        result=b.evaluate("""(async()=>{
+          const port=new CalibratorDemo.DemoPort({devices:CALIBRATOR_TEST_DEVICES.filter(d=>d.id===5)}),c=new CalibratorMotion.Controller(()=>{},{probeTimeoutMs:2});
+          await c.connect(port);await c.preview(5,()=>2053,()=>true);const r=c.lastMotionReport;await c.disconnect();return r;
+        })()""")
+        self.assertEqual(result['outcome'],'reached');self.assertIsNone(result['error']);self.assertTrue(result['cleanup']['stopped']);self.assertTrue(result['cleanup']['speedRestored']);self.assertEqual(result['originalSpeed'],600)
+
+    def test_18_alarm_diagnostic_download_keeps_dirty_draft_and_source_values(self):
+        self.open();b=self.browser
+        directory=self.folder/'diagnostic_downloads';directory.mkdir(exist_ok=True)
+        for p in directory.glob('*.json'):p.unlink()
+        b.call('Browser.setDownloadBehavior',dict(behavior='allow',downloadPath=str(directory)))
+        result=b.evaluate("""(async()=>{
+          const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms));CalibratorApp.ctrl.options.probeTimeoutMs=2;
+          const port=new CalibratorDemo.DemoPort({devices:CALIBRATOR_TEST_DEVICES.filter(d=>d.id===5)}),d=port.devices.get(5);
+          await CalibratorApp.ctrl.connect(port);$('new').click();await pause(20);document.querySelector('tr[data-id="5"] input[type=checkbox]').click();await pause(20);
+          const input=document.querySelector('input[data-position="5"]');input.value=2100;input.dispatchEvent(new Event('change'));
+          const oldUpdate=port.update.bind(port);port.update=d=>{oldUpdate(d);if(CalibratorApp.ctrl.phase==='moving')d.b[65]=4;};
+          document.querySelector('[data-move="5"]').click();for(let i=0;i<300&&(CalibratorApp.ctrl.operation||!CalibratorApp.ctrl.motionFault);i++)await pause(20);
+          globalThis.askCount=0;globalThis.confirm=()=>{askCount++;return false;};$('new').click();await pause(20);
+          return {report:CalibratorApp.ctrl.lastMotionReport,asks:askCount,locked:!CalibratorApp.ctrl.ready};
+        })()""")
+        self.assertEqual(result['asks'],1);self.assertTrue(result['locked']);self.assertEqual(result['report']['outcome'],'failed');self.assertEqual(result['report']['endpoint'],2100)
+        for i in range(50):
+            files=list(directory.glob('运动诊断_ID5_*.json'))
+            if files:break
+            time.sleep(.05)
+        self.assertEqual(len(files),1);saved=json.loads(files[0].read_text());self.assertEqual(saved['endpoint'],2100);self.assertEqual(saved['id'],5)
+
+    def test_19_idle_telemetry_is_read_only_and_updates_the_selected_axis(self):
+        self.open();b=self.browser
+        result=b.evaluate("""(async()=>{
+          const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms));CalibratorApp.ctrl.options.probeTimeoutMs=2;
+          const port=new CalibratorDemo.DemoPort({devices:CALIBRATOR_TEST_DEVICES.filter(d=>d.id===5)});await CalibratorApp.ctrl.connect(port);$('new').click();await pause(20);
+          const d=port.devices.get(5);d.position=2203;d.b.set(CalibratorIO.bytes16(2203),56);d.b[63]=49;d.b.set(CalibratorIO.bytes16(900),16);d.b.set(CalibratorIO.bytes16(800),48);d.b.set(CalibratorIO.bytes16(1104),60);
+          // EEPROM maximum is cached from connection; RAM limit is live.
+          await pause(650);const panel=$('telemetry').innerText,writeCount=port.writes.length;
+          await CalibratorApp.ctrl.disconnect();await pause(300);const offline=$('telemetry').innerText;
+          return {panel,offline,writeCount};
+        })()""")
+        self.assertEqual(result['writeCount'],0)
+        for text in ['编码器 2203','温度 49℃','负载 80','扭矩上限 800','最大扭矩设置 1000']:self.assertIn(text,result['panel'])
+        self.assertIn('已断开（最后读数）',result['offline'])
+
+    def test_20_idle_observation_yields_to_motion_without_overwriting_new_state(self):
+        self.open();b=self.browser
+        result=b.evaluate("""(async()=>{
+          const port=new CalibratorDemo.DemoPort({devices:CALIBRATOR_TEST_DEVICES.filter(d=>d.id===5),delayMs:3}),c=new CalibratorMotion.Controller(()=>{},{probeTimeoutMs:2});await c.connect(port);
+          const observation=c.observe(5);await new Promise(r=>setTimeout(r,1));const motion=c.preview(5,()=>2053,()=>true);
+          const values=await Promise.all([observation,motion]);const result={cancelledObservation:values[0]===null,ready:c.ready,broken:c.bus.broken,position:c.states.get(5).position,torque:c.states.get(5).torque,originalSpeed:CalibratorIO.u16(port.devices.get(5).b,46)};await c.disconnect();return result;
+        })()""")
+        self.assertTrue(result['cancelledObservation']);self.assertTrue(result['ready']);self.assertFalse(result['broken']);self.assertLessEqual(abs(result['position']-2053),1);self.assertEqual(result['torque'],1);self.assertEqual(result['originalSpeed'],600)
 
 
 if __name__=='__main__':unittest.main()

@@ -11,8 +11,8 @@
       for (const row of devices) {
         const b = new Uint8Array(71); const set = (i, v) => b.set(I.bytes16(v), i);
         set(3, row.model); b[5] = row.id; b[6] = 0; b[8] = 1; set(9, row.min); set(11, row.max);
-        b[13] = 80; b[14] = 90; b[15] = 40; b[18]=4; b[33] = 0; b[40] = 0; b[41] = row.id === 32 ? 128 : 0;
-        set(42, 2047); set(46, 600); b[55] = 1; set(56, 2047); b[62] = 72; b[63] = 28;
+        b[13] = 80; b[14] = 90; b[15] = 40; set(16,1000); b[18]=4; b[33] = 0; b[40] = 0; b[41] = row.id === 32 ? 128 : 0;
+        set(42, 2047); set(46, 600); set(48,1000); b[55] = 1; set(56, 2047); b[62] = 72; b[63] = 28;
         this.devices.set(row.id, {b, position: 2047, last: performance.now(),settleUntil:0});
       }
     }

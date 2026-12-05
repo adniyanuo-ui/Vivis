@@ -175,15 +175,15 @@
     async snapshot(id, permit = null) {
       const config = await this.chunks(id, 0, 40, permit), ram = await this.chunks(id, 40, 31, permit);
       return {id, deviceId: config[5], model: u16(config, 3), mode: config[33], min: u16(config, 9), max: u16(config, 11),
-        maxTemperature: config[13], maxVoltage: config[14], minVoltage: config[15], fineSpeed:!!(config[18]&4),
-        torque: ram[0], acceleration: ram[1], goal: u16(ram, 2), speed: u16(ram, 6),
+        maxTemperature: config[13], maxVoltage: config[14], minVoltage: config[15], maximumTorque:u16(config,16), fineSpeed:!!(config[18]&4),
+        torque: ram[0], acceleration: ram[1], goal: u16(ram, 2), speed: u16(ram, 6),torqueLimit:u16(ram,8),
         position: u16(ram, 16), measuredSpeedRaw:u16(ram,18)&32767, positionTolerance:Math.min(5,Math.max(1,config[26],config[27])), load: u16(ram, 20), voltage: ram[22], temperature: ram[23],
         status: ram[25], moving: ram[26], current: u16(ram, 29),
         source: this.simulated ? 'demo' : 'serial', readAt: new Date().toISOString(), stamp: performance.now()};
     }
     async feedback(id, permit = null) {
-      const a = await this.chunks(id, 56, 8, permit), b = await this.read(id, 65, 2, permit);
-      return {position: u16(a, 0), measuredSpeedRaw:u16(a,2)&32767, load: u16(a, 4), voltage: a[6], temperature: a[7], status: b[0], moving: b[1], stamp: performance.now()};
+      const a = await this.chunks(id, 56, 8, permit), b = await this.read(id, 65, 2, permit), torque=await this.read(id,40,1,permit),limit=await this.read(id,48,2,permit);
+      return {position: u16(a, 0), measuredSpeedRaw:u16(a,2)&32767, load: u16(a, 4), voltage: a[6], temperature: a[7], status: b[0], moving: b[1],torque:torque[0],torqueLimit:u16(limit,0), stamp: performance.now()};
     }
     async sync(id, address, values, permit, restore = null) {
       const raw = packet(254, 0x83, [address, values.length, id, ...values]);
