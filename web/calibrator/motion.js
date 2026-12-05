@@ -3,7 +3,7 @@
   'use strict';
   const C = CalibratorCore, I = CalibratorIO, sleep = ms => new Promise(r => setTimeout(r,ms));
   const POLICY=Object.freeze({speed:I.PREVIEW_SPEED,pollMs:20,warningThreshold:30,arrivalComparisons:5,arrivalChange:10,arrivalIntervalMs:200,settleTimeoutMs:3000,settleIntervalMs:200,endpointPauseMs:1000});
-  const HOME=Object.freeze({speed:POLICY.speed,excluded:Object.freeze([9,24])});
+  const HOME=Object.freeze({speed:POLICY.speed});
   class ArrivalWindow {
     constructor(target){this.target=target;this.reset();}
     reset(){this.positions=[];this.times=[];this.ready=false;}
@@ -146,7 +146,6 @@
     preview(id,getTarget,held,action={}) {
       if (!(action.trusted || this.bus?.simulated)) return Promise.reject(new Error('请直接点击运动按钮'));
       if (this.busy || !this.ready) return Promise.reject(new Error(this.motionFault||'请先连接并读完物理限位'));
-      if (C.NECK.has(id)) return Promise.reject(new Error('颈部为耦合机构，不支持单轴运动；可在综合表情库同时选择ID32、33、34联动'));
       this.clearWarnings();this.busy=true;this.cancelled=false;this.phase='preparing';const token=++this.epoch;
       const work=this.runPreview(id,getTarget,held,token,action).finally(()=>{this.busy=false;this.operation=null;if(this.phase!=='fault')this.phase='idle';this.changed();});
       this.operation=work;return work;
@@ -269,12 +268,11 @@
         this.changed();
       };
       try {
-        if(!Array.isArray(entries)||!entries.length||entries.length>35)throw new Error('请先为当前表情勾选舵机并设置位置');
+        if(!Array.isArray(entries)||!entries.length)throw new Error('请先为当前表情勾选舵机并设置位置');
+        if(entries.length>I.MAX_SYNC_AXES)throw new Error(`当前同步报文最多支持${I.MAX_SYNC_AXES}个舵机，请分组选取`);
         const endpoints=new Map();
         for(const p of entries){C.integer(p.id,0,253,'ID');C.integer(p.position,0,4095,'表情位置');if(endpoints.has(p.id))throw new Error('联动舵机ID重复');endpoints.set(p.id,p.position);}
         ids=[...endpoints.keys()].sort((a,b)=>a-b);report.ids=ids;report.endpoints=[...endpoints];
-        const neck=ids.filter(id=>C.NECK.has(id));
-        if(neck.length&&neck.length!==C.NECK.size)throw new Error('颈部联动需要同时勾选ID32、33、34');
         if(action.continuous&&[...endpoints.values()].every(p=>p===C.NEUTRAL))throw new Error('所有端点都是2047，无需往返摆动');
         this.note('正在核对联动舵机，请稍候。');
         const snapshots=new Map();
@@ -374,8 +372,8 @@
     homeStopped(ids,permit,target=null){return this.groupStopped(ids,permit,{home:true,target});}
     async runHome(held,token) {
       const valid=this.valid(token),permit=()=>valid()&&!this.cancelled&&held(),owners=new Map();let failure=null,reached=false,taken=false;
-      const ids=[...this.states.keys()].filter(id=>!HOME.excluded.includes(id)).sort((a,b)=>a-b);
-      const report={schema:'yinao-motion-diagnostic-1.0',version:globalThis.CALIBRATOR_DATA?.version,mode:'home',createdAt:new Date().toISOString(),source:this.bus.simulated?'demo':'serial',ids,excluded:[...HOME.excluded],speed:HOME.speed,reference:'verified_endpoint',initial:[],commands:[],samples:[],arrivals:[],warnings:[],cleanup:null,outcome:'preparing'};
+      const ids=[...this.states.keys()].sort((a,b)=>a-b);
+      const report={schema:'yinao-motion-diagnostic-1.0',version:globalThis.CALIBRATOR_DATA?.version,mode:'home',createdAt:new Date().toISOString(),source:this.bus.simulated?'demo':'serial',ids,speed:HOME.speed,reference:'verified_endpoint',initial:[],commands:[],samples:[],arrivals:[],warnings:[],cleanup:null,outcome:'preparing'};
       this.lastMotionReport=report;
       const startedAt=performance.now(),elapsedMs=()=>Math.round(performance.now()-startedAt),add=(list,item)=>{list.push(item);if(list.length>400)list.shift();};
       let lastSample=null,lastGoals=null;
@@ -390,8 +388,8 @@
         for(const [id,goal] of targets)this.states.set(id,{...this.states.get(id),goal,speed:HOME.speed});this.changed();
       };
       try {
-        if(!ids.length||ids.length>35)throw new Error('没有可回中的舵机，或数量超过支持范围');
-        const neck=ids.filter(id=>C.NECK.has(id));if(neck.length&&neck.length!==C.NECK.size)throw new Error('颈部舵机未全部连接，无法回中');
+        if(!ids.length)throw new Error('没有可回中的舵机');
+        if(ids.length>I.MAX_SYNC_AXES)throw new Error(`当前同步报文最多支持${I.MAX_SYNC_AXES}个舵机，无法整组回中`);
         this.note('正在核对回中状态，请稍候。');
         const snapshots=new Map();
         for(const id of ids) {
@@ -409,7 +407,7 @@
         for(const s of snapshots.values())owners.set(s.id,this.rememberSpeed(s,HOME.speed));
         // Prime only when an axis needs enabling; never execute a stale goal.
         // Every new destination is sent once, then independently read back.
-        // Neck axes share the same packet as the rest of the selected group.
+        // Every connected axis shares this packet, with no topology assumptions.
         report.originalSpeeds=[...owners].map(([id,o])=>[id,o.speed]);
         taken=true;
         if([...states.values()].some(s=>s.torque===0)) {

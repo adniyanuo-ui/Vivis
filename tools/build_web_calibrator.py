@@ -12,13 +12,12 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'web/calibrator'
-VERSION = '0.2.11'
+VERSION = '0.2.12'
 
 
 def data():
     with (ROOT / 'configs/schemas/blendshape_channels_61.csv').open() as stream:
         channels = next(csv.reader(stream))[2:54]
-    hardware = json.loads((ROOT / 'configs/robots/mojia/hardware.json').read_text())
     translations = {
         'BrowDownLeft': '左眉下压', 'BrowDownRight': '右眉下压', 'BrowInnerUp': '眉心抬起',
         'BrowOuterUpLeft': '左眉外抬', 'BrowOuterUpRight': '右眉外抬',
@@ -36,9 +35,7 @@ def data():
                           ('MouthPress', '唇压紧'), ('MouthLowerDown', '下唇下拉'), ('MouthUpperUp', '上唇上提'),
                           ('CheekSquint', '面颊抬起'), ('NoseSneer', '鼻翼提起')]:
             translations[key + suffix] = side + name
-    return dict(version=VERSION, channels=channels, translations=translations,
-                roles=[dict(id=a['id'], name=a['role']) for a in hardware['axes']],
-                )
+    return dict(version=VERSION, channels=channels, translations=translations)
 
 
 def build(destination: Path):

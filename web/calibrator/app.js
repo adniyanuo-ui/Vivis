@@ -26,9 +26,7 @@
   },250);
   function limits() { return connected()?ctrl.states:new Map(project.limits.map(l=>[l.id,l])); }
   function inventory() {
-    const ids=new Set([...limits().keys(),...C.entries(project).flatMap(s=>s.positions.map(p=>p.id))]);
-    if (!connected()&&!project.limits.length) C.DEFAULT_IDS.forEach(id=>ids.add(id));
-    return [...ids].sort((a,b)=>a-b);
+    return [...limits().keys()].sort((a,b)=>a-b);
   }
   const downloadedReports=new WeakSet();
   function fail(e) {
@@ -62,6 +60,15 @@
   }
   function renderRows() {
     const table=$('axes');table.replaceChildren();const s=C.shape(project,shape), bounds=limits();
+    const missing=s.positions.filter(p=>!bounds.has(p.id)),unavailable=$('unavailable-bindings');unavailable.replaceChildren();unavailable.hidden=!missing.length;
+    if(missing.length) {
+      unavailable.append(node('span','这些历史关联尚未读到对应舵机，不能执行运动；取消勾选可移除：'));
+      for(const p of missing) {
+        const label=node('label'),check=node('input');check.type='checkbox';check.checked=true;check.dataset.unavailable=p.id;check.setAttribute('aria-label',`保留未读取的ID${p.id}关联`);
+        check.onchange=()=>task(async()=>{await ctrl.stop();C.setEntry(project,shape,p.id,false,p.position);changed();renderRows();});
+        label.append(check,document.createTextNode(`ID ${p.id}（${p.position}）`));unavailable.append(label);
+      }
+    }
     const ids=C.visibleIds(project,shape,inventory(),showAll,editingIds);
     if(!ids.includes(focusAxis))focusAxis=ids[0]??null;
     ctrl.telemetryId=focusAxis;
@@ -77,7 +84,7 @@
         if(s.posSize===0&&selected)showAll=true;
         if(!editingIds.includes(id))editingIds.push(id);C.setEntry(project,shape,id,selected,value);changed();renderRows();
       });cell.append(check);tr.append(cell);
-      const name=node('td');name.append(node('strong',`ID ${id}`),node('small',D.roles.find(a=>a.id===id)?.name||'舵机'));tr.append(name);
+      const name=node('td');name.append(node('strong',`ID ${id}`));tr.append(name);
       const range=node('td',valid?`${l.min} — ${l.max}`:l?.error?'读取异常':'未读取','bounds');tr.append(range);
       const startCell=node('td',`${C.NEUTRAL}（固定）`,'neutral');startCell.dataset.start=id;tr.append(startCell);
       const value=node('td'), number=node('input'), slider=node('input');number.type='number';slider.type='range';number.step=slider.step='1';
@@ -94,8 +101,7 @@
       value.append(number,slider);tr.append(value);
       const trial=node('td'),buttons=node('div',undefined,'motion-buttons'),move=node('button','运动','move'),button=node('button','开始摆动','trial');
       move.dataset.move=id;button.dataset.trial=id;
-      move.disabled=button.disabled=!entry||!valid||!connected()||C.NECK.has(id);
-      if(C.NECK.has(id))move.title=button.title='颈部不支持单轴运动；可在综合表情库同时选择ID32、33、34联动';
+      move.disabled=button.disabled=!entry||!valid||!connected();
       const begin=(e,kind)=>{
         focus(id);
         if(trialRun?.id===id&&trialRun.kind===kind){stopTrial();return;}
@@ -109,7 +115,7 @@
       move.onclick=e=>begin(e,'once');button.onclick=e=>begin(e,'cycle');buttons.append(move,button);
       trial.append(buttons,node('small',valid&&l.position!==undefined?`当前 ${l.position}`:'','feedback'));tr.append(trial);table.append(tr);
     }
-    text('empty',s.posSize===0?'当前表情无参与舵机，请从全部ID中勾选。':`当前表情参与 ${s.posSize} 个舵机。`);
+    text('empty',!inventory().length?'请连接串口，读取舵机ID和物理限位。':s.posSize===0?'当前表情无参与舵机，请从全部ID中勾选。':`当前表情绑定 ${s.posSize} 个舵机ID。`);
   }
   function renderStatus() {
     if(!project)return;
@@ -128,6 +134,7 @@
       button.disabled=active?stopping:blocked||!library||!connected()||!ctrl.ready||!C.shape(project,shape).positions.length;
     }
     for(const id of ['new','export','save-shape','name','show-all','expression-name','add-expression','mode-calibration','mode-library'])$(id).disabled=blocked||(id==='show-all'&&C.shape(project,shape).posSize===0);
+    for(const input of $('unavailable-bindings').querySelectorAll('input'))input.disabled=blocked;
     $('save-draft').disabled=uiBusy;
     $('import').disabled=blocked;
     text('saved-state',C.saved(project).includes(shape)?'已保存到本次工作':'待保存');
@@ -137,7 +144,7 @@
       row.querySelector('input[type=checkbox]').disabled=blocked;
       for(const input of row.querySelectorAll('input[type=number],input[type=range]')){input.disabled=blocked||!entry||!valid;if(valid){input.min=l.min;input.max=l.max;}if(input.type==='number')input.classList.toggle('invalid',!!entry&&!!valid&&(entry.position<l.min||entry.position>l.max));}
       const button=row.querySelector('.trial'),move=row.querySelector('.move'),active=trialRun?.id===id,start=C.NEUTRAL,badStart=valid&&(start<l.min||start>l.max),badEnd=entry&&valid&&(entry.position<l.min||entry.position>l.max);
-      const activeCycle=active&&trialRun.kind==='cycle',activeMove=active&&trialRun.kind==='once',stopping=ctrl.phase==='stopping',unavailable=blocked||!entry||!valid||!connected()||!ctrl.ready||C.NECK.has(id)||badEnd;
+      const activeCycle=active&&trialRun.kind==='cycle',activeMove=active&&trialRun.kind==='once',stopping=ctrl.phase==='stopping',unavailable=blocked||!entry||!valid||!connected()||!ctrl.ready||badEnd;
       button.textContent=activeCycle?(stopping?'停止中…':'停止摆动'):'开始摆动';button.disabled=(activeCycle&&stopping)||(!activeCycle&&(unavailable||badStart));
       move.textContent=activeMove?(stopping?'停止中…':'停止'):'运动';move.disabled=(activeMove&&stopping)||(!activeMove&&unavailable);
       const feedback=row.querySelector('.feedback');if(l?.position!==undefined)feedback.textContent=`当前 ${l.position}`;

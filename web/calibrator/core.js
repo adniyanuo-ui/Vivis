@@ -4,8 +4,6 @@
   const SCHEMA = 'yinao-calibration-draft-2.0';
   const LIBRARY_SCHEMA = 'yinao-expression-library-1.0';
   const IDS = Array.from({length: 254}, (_, i) => i);
-  const DEFAULT_IDS = Array.from({length: 35}, (_, i) => i + 2);
-  const NECK = new Set([32, 33, 34]);
   const NEUTRAL = 2047;
   const clone = value => JSON.parse(JSON.stringify(value));
   const integer = (v, lo, hi, label) => {
@@ -164,13 +162,13 @@
     return clone(p.calibration);
   }
   function visibleIds(p, name, inventory, showAll, editingIds = []) {
-    const rows = shape(p,name).positions;
-    return (isLibrary(p) || showAll || rows.length === 0 ? [...new Set([...inventory,...rows.map(x => x.id)])] : [...new Set([...rows.map(x => x.id),...editingIds])]).sort((a,b) => a-b);
+    const rows=shape(p,name).positions,available=new Set(inventory);
+    return (isLibrary(p) || showAll || rows.length === 0 ? [...available] : [...new Set([...rows.map(x=>x.id),...editingIds])]).filter(id=>available.has(id)).sort((a,b)=>a-b);
   }
   function libraryFile(p) {
     if(!isLibrary(p))throw new Error('不是综合表情库');
     if(!p.name.trim())throw new Error('请先填写表情库文件名，例如“小翌表情库12.3”');
     return validate(p);
   }
-  globalThis.CalibratorCore = {SCHEMA,LIBRARY_SCHEMA,IDS,DEFAULT_IDS,NECK,NEUTRAL,clone,integer,parseJSON,names,blank,blankLibrary,isLibrary,entries,key,saved,rename,addExpression,validate,calibration,importData,shape,setEntry,boundsError,saveShape,runtime,visibleIds,libraryFile};
+  globalThis.CalibratorCore = {SCHEMA,LIBRARY_SCHEMA,IDS,NEUTRAL,clone,integer,parseJSON,names,blank,blankLibrary,isLibrary,entries,key,saved,rename,addExpression,validate,calibration,importData,shape,setEntry,boundsError,saveShape,runtime,visibleIds,libraryFile};
 })();

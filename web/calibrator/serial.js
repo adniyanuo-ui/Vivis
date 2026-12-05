@@ -3,6 +3,7 @@
   'use strict';
   const C = globalThis.CalibratorCore;
   const PREVIEW_SPEED=300;
+  const MAX_PARAMS=250,MAX_SYNC_AXES=Math.floor((MAX_PARAMS-2)/7);
   class Cancelled extends Error {}
   class SerialFault extends Error {}
   class ReadFailure extends SerialFault {}
@@ -11,7 +12,7 @@
   const bytes16 = v => [v & 255, v >> 8];
   function packet(id, instruction, params = []) {
     C.integer(id, 0, 254, '协议ID');
-    if (!Array.isArray(params) || params.length > 250 || params.some(v => !Number.isInteger(v) || v < 0 || v > 255)) throw new Error('协议参数无效');
+    if (!Array.isArray(params) || params.length > MAX_PARAMS || params.some(v => !Number.isInteger(v) || v < 0 || v > 255)) throw new Error('协议参数无效');
     const body = [id, params.length + 2, instruction, ...params];
     return Uint8Array.from([255, 255, ...body, (~body.reduce((a, b) => a + b, 0)) & 255]);
   }
@@ -22,7 +23,7 @@
     if (raw[4] !== 0x83 || raw[2] !== 254 || !C.IDS.includes(raw[7])) throw new Error('拒绝非白名单指令');
     const address = raw[5], count = raw[6];
     if (address === 40 && count === 1 && raw.length === 10 && [0, 1].includes(raw[8])) return;
-    if (address === 42 && count === 6 && raw.length >= 15 && (raw.length-8)%7===0 && (raw.length-8)/7<=35) {
+    if (address === 42 && count === 6 && raw.length >= 15 && (raw.length-8)%7===0 && (raw.length-8)/7<=MAX_SYNC_AXES) {
       const ids=new Set();
       for(let offset=7;offset<raw.length-1;offset+=7) {
         const id=raw[offset];
@@ -202,7 +203,8 @@
       }
     }
     async goals(targets,speed,permit) {
-      if(!(targets instanceof Map)||!targets.size||targets.size>35)throw new Error('同步舵机数量无效');
+      if(!(targets instanceof Map)||!targets.size)throw new Error('同步舵机数量无效');
+      if(targets.size>MAX_SYNC_AXES)throw new Error(`当前同步报文最多支持${MAX_SYNC_AXES}个舵机，请分组选取`);
       if(speed instanceof Map) {
         if(speed.size!==targets.size||[...speed.keys()].some(id=>!targets.has(id)))throw new Error('同步速度与舵机不匹配');
       } else C.integer(speed,1,PREVIEW_SPEED,'运动速度');
@@ -247,5 +249,5 @@
       const result = {confirmed: errors.length === 0, errors}; this.event('closed', result); return result;
     }
   }
-  globalThis.CalibratorIO = {Bus, Cancelled, SerialFault, packet, allowed, u16, bytes16,PREVIEW_SPEED};
+  globalThis.CalibratorIO = {Bus, Cancelled, SerialFault, packet, allowed, u16, bytes16,PREVIEW_SPEED,MAX_SYNC_AXES};
 })();
