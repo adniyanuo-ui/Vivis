@@ -13,6 +13,39 @@
       return this.positions.length===POLICY.arrivalSamples;
     }
   }
+  class GroupArrival {
+    constructor(targets){this.windows=new Map([...targets].map(([id,target])=>[id,new ArrivalWindow(target)]));}
+    push(states) {
+      // Update every axis, even while an earlier axis is not yet qualified.
+      const results=[...this.windows].map(([id,window])=>window.push(states.get(id).position));
+      return results.every(Boolean);
+    }
+    snapshot(){return [...this.windows].map(([id,w])=>({id,target:w.target,positions:[...w.positions]}));}
+  }
+  class SettledGroup {
+    constructor(ids){this.positions=new Map(ids.map(id=>[id,[]]));}
+    push(states,target=null) {
+      let settled=true;
+      for(const [id,points] of this.positions) {
+        const s=states.get(id);
+        if(s.moving===0&&s.measuredSpeedRaw===0&&(target===null||Math.abs(s.position-target)<=(s.positionTolerance??1))) {
+          points.push(s.position);if(points.length>POLICY.settleSamples)points.shift();
+        }else points.length=0;
+        if(points.length<POLICY.settleSamples||Math.max(...points)-Math.min(...points)>POLICY.settleSpread)settled=false;
+      }
+      return settled;
+    }
+    pending(){return [...this.positions].filter(([,p])=>p.length<POLICY.settleSamples||Math.max(...p)-Math.min(...p)>POLICY.settleSpread).map(([id])=>id);}
+  }
+  function posePlan(starts,targets) {
+    if(!(starts instanceof Map)||!(targets instanceof Map)||!targets.size||starts.size!==targets.size)throw new Error('联动起点与终点不匹配');
+    const distances=new Map([...targets].map(([id,p])=>{
+      C.integer(id,0,253,'ID');C.integer(p,0,4095,'联动终点');C.integer(starts.get(id),0,4095,'联动起点');
+      return [id,Math.abs(p-starts.get(id))];
+    }));
+    const seconds=Math.max(...distances.values())/POLICY.speed;
+    return {seconds,speeds:new Map([...distances].map(([id,d])=>[id,seconds?Math.max(1,Math.min(POLICY.speed,Math.ceil(d/seconds))):1]))};
+  }
   // Same common-duration quintic used by runtime/homing.py; endpoint mapping
   // remains authoritative in Python and is not reimplemented here.
   function homePath(start) {
@@ -64,9 +97,9 @@
         this.note(`连接未完成：${e.message}`);throw e;
       } finally { this.busy=false;this.changed(); }
     }
-    async feedback(id,permit,position=true) {
+    async feedback(id,permit,position=true,notify=true) {
       const s={...this.states.get(id),...await this.bus.feedback(id,permit)};
-      this.health(s,position);this.states.set(id,s);this.changed();return s;
+      this.health(s,position);this.states.set(id,s);if(notify)this.changed();return s;
     }
     observe(id) {
       if(this.busy||this.observation||!this.bus?.opened||this.bus.broken||!this.states.has(id))return Promise.resolve(null);
@@ -89,7 +122,7 @@
     preview(id,getTarget,held,action={}) {
       if (!(action.trusted || this.bus?.simulated)) return Promise.reject(new Error('请直接点击运动按钮'));
       if (this.busy || !this.ready) return Promise.reject(new Error(this.motionFault||'请先连接并读完物理限位'));
-      if (C.NECK.has(id)) return Promise.reject(new Error('颈部为耦合机构，本版仅记录端点，实际调试使用厂家工具'));
+      if (C.NECK.has(id)) return Promise.reject(new Error('颈部为耦合机构，不支持单轴运动；可在综合表情库同时选择ID32、33、34联动'));
       this.busy=true;this.cancelled=false;this.phase='preparing';const token=++this.epoch;
       const work=this.runPreview(id,getTarget,held,token,action).finally(()=>{this.busy=false;this.operation=null;if(this.phase!=='fault')this.phase='idle';this.changed();});
       this.operation=work;return work;
@@ -189,6 +222,110 @@
       report.outcome=failure?'failed':(!action.continuous&&report.atEndpoint)?'reached':'cancelled';report.finishedAt=new Date().toISOString();
       if(failure){report.error=failure.message;failure.motionReport=report;if(owner){this.ready=false;this.phase='fault';if(!this.motionFault)this.motionFault=`ID${id}运动未完成：${failure.message}；请检查后重连`;this.note(this.motionFault);}throw failure;}
     }
+    pose(entries,held,action={}) {
+      if(!(action.trusted||this.bus?.simulated))return Promise.reject(new Error('请直接点击联动按钮'));
+      if(this.busy||!this.ready)return Promise.reject(new Error(this.motionFault||'请先连接并读完物理限位'));
+      this.busy=true;this.cancelled=false;this.phase='preparing';const token=++this.epoch;
+      const work=this.runPose(entries,held,token,action).finally(()=>{this.busy=false;this.operation=null;if(this.phase!=='fault')this.phase='idle';this.changed();});
+      this.operation=work;return work;
+    }
+    async groupFeedback(ids,permit) {
+      const states=new Map();for(const id of ids)states.set(id,await this.feedback(id,permit,true,false));this.changed();return states;
+    }
+    async runPose(entries,held,token,action) {
+      const valid=this.valid(token),permit=()=>valid()&&!this.cancelled&&held(),owners=new Map();
+      let failure=null,taken=false,completed=false,ids=[],lastSample=null;
+      const report={schema:'yinao-motion-diagnostic-1.0',version:globalThis.CALIBRATOR_DATA?.version,createdAt:new Date().toISOString(),source:this.bus.simulated?'demo':'serial',mode:action.continuous?'pose_cycle':'pose_once',speedCap:POLICY.speed,samples:[],commands:[],arrivals:[],atEndpoint:false,outcome:'preparing',cleanup:null};
+      this.lastMotionReport=report;
+      const started=performance.now(),elapsed=()=>Math.round(performance.now()-started),positions=states=>new Map([...states].map(([id,s])=>[id,s.position]));
+      const add=(list,item)=>{list.push(item);if(list.length>400)list.shift();};
+      const command=async(targets,stage,permission,starts=null)=>{
+        const plan=starts?posePlan(starts,targets):{seconds:null,speeds:new Map([...targets.keys()].map(id=>[id,POLICY.speed]))};
+        const record={elapsedMs:elapsed(),stage,targets:[...targets],speeds:[...plan.speeds],nominalSeconds:plan.seconds,readbackConfirmed:false};add(report.commands,record);
+        for(const [id,speed] of plan.speeds)owners.get(id).temporarySpeed=speed;
+        taken=true;await this.bus.goals(targets,plan.speeds,permission);record.readbackConfirmed=true;
+        for(const [id,goal] of targets)this.states.set(id,{...this.states.get(id),goal,speed:plan.speeds.get(id)});
+        this.changed();
+      };
+      try {
+        if(!Array.isArray(entries)||!entries.length||entries.length>35)throw new Error('请先为当前表情勾选舵机并设置位置');
+        const endpoints=new Map();
+        for(const p of entries){C.integer(p.id,0,253,'ID');C.integer(p.position,0,4095,'表情位置');if(endpoints.has(p.id))throw new Error('联动舵机ID重复');endpoints.set(p.id,p.position);}
+        ids=[...endpoints.keys()].sort((a,b)=>a-b);report.ids=ids;report.endpoints=[...endpoints];
+        const neck=ids.filter(id=>C.NECK.has(id));
+        if(neck.length&&neck.length!==C.NECK.size)throw new Error('颈部联动需要同时勾选ID32、33、34');
+        if(action.continuous&&[...endpoints.values()].every(p=>p===C.NEUTRAL))throw new Error('所有端点都是2047，无需往返摆动');
+        this.note('正在核对联动舵机，请稍候。');
+        const snapshots=new Map();
+        for(const id of ids) {
+          if(!this.states.has(id))throw new Error(`ID${id}未连接，不能联动`);
+          const s=this.health(await this.bus.snapshot(id,permit));
+          C.integer(C.NEUTRAL,s.min,s.max,`ID${id}中位`);C.integer(endpoints.get(id),s.min,s.max,`ID${id}表情位置`);
+          if(!s.fineSpeed)throw new Error(`ID${id}速度设置未经确认，请先用厂家工具检查`);
+          if(s.moving||s.measuredSpeedRaw)throw new Error(`ID${id}还在移动，请稍后再试`);
+          this.states.set(id,s);snapshots.set(id,s);
+        }
+        await sleep(60);let states=await this.groupFeedback(ids,permit);
+        for(const [id,s] of states)if(s.moving||s.measuredSpeedRaw||Math.abs(s.position-snapshots.get(id).position)>3)throw new Error(`ID${id}还未停稳，请稍后再试`);
+        if(!permit())throw new I.Cancelled('联动已取消');
+        report.initial=[...snapshots.values()];
+        for(const s of snapshots.values())owners.set(s.id,this.rememberSpeed(s,POLICY.speed));
+        report.originalSpeeds=[...owners].map(([id,o])=>[id,o.speed]);
+        if([...states.values()].some(s=>s.torque===0)) {
+          // Prime the entire selected group before enabling any disabled axis.
+          await command(positions(states),'prime',permit);
+          for(const [id,s] of states)if(s.torque===0)await this.bus.torque(id,1,permit);
+        }
+        const neutral=new Map(ids.map(id=>[id,C.NEUTRAL]));
+        let target=neutral,stage='neutral',arrived=false,pauseUntil=null,arrival=new GroupArrival(target),settled=new SettledGroup(ids),nextSettleAt=0;
+        await command(target,stage,permit,positions(states));
+        this.phase='moving';this.note('联动准备：正在回到2047。');report.outcome='moving';
+        while(permit()) {
+          states=await this.groupFeedback(ids,permit);
+          lastSample={elapsedMs:elapsed(),stage,axes:[...states].map(([id,s])=>({id,position:s.position,target:target.get(id),goal:s.goal,moving:s.moving,measuredSpeedRaw:s.measuredSpeedRaw,temperature:s.temperature,status:s.status,load:s.load}))};
+          add(report.samples,lastSample);
+          const allArrived=arrival.push(states);report.atEndpoint=allArrived;
+          if(!allArrived){arrived=false;pauseUntil=null;settled=new SettledGroup(ids);nextSettleAt=0;}
+          else {
+            if(!arrived) {
+              arrived=true;add(report.arrivals,{elapsedMs:elapsed(),stage,axes:arrival.snapshot()});
+              if(stage==='expression'&&!action.continuous)this.note('全部舵机已到位，保持100%表情。');
+              else {pauseUntil=performance.now()+(action.continuous?POLICY.endpointPauseMs:0);this.note(action.continuous?'全部舵机已到位，停留1秒后折返。':'中性位已到位，正在联动到表情位置。');}
+            }
+            if(stage==='expression'&&!action.continuous) {
+              // Do not replace the 100% goals with encoder holds on success.
+              // Faster original speeds are restored only after all axes settle.
+              if(performance.now()>=nextSettleAt){nextSettleAt=performance.now()+POLICY.settleIntervalMs;if(settled.push(states)){completed=true;break;}}
+            }else if(pauseUntil!==null&&performance.now()>=pauseUntil&&permit()) {
+              stage=stage==='neutral'?'expression':'neutral';target=stage==='neutral'?neutral:endpoints;
+              await command(target,stage,permit,positions(states));
+              arrival=new GroupArrival(target);settled=new SettledGroup(ids);nextSettleAt=0;pauseUntil=null;arrived=false;report.atEndpoint=false;
+              this.note(stage==='expression'?'联动运动中，正在前往100%表情。':'联动摆动中，正在回到2047。');
+            }
+          }
+          await sleep(POLICY.pollMs);
+        }
+      }catch(e){if(!(e instanceof I.Cancelled))failure=e;}
+      finally {
+        report.beforeStop=lastSample;report.error=failure?.message??null;
+        if(taken&&valid()) {
+          this.phase='stopping';this.note(completed?'已保持最终表情，正在恢复原速度。':'正在停止全部联动舵机，请稍候。');
+          report.cleanup={stopped:false,speedRestored:false,keptEndpoint:completed};
+          try {
+            if(!completed){const states=await this.groupFeedback(ids,valid);await command(positions(states),'stop_hold',valid);await this.groupStopped(ids,valid);}
+            report.cleanup.stopped=true;
+            for(const [id,o] of owners){await this.bus.restoreSpeed(id,o.speed,valid);this.pendingRestores.get(this.bus.port)?.delete(id);}
+            report.cleanup.speedRestored=true;this.motionFault='';
+            this.note(completed?'联动完成，保持100%表情；原速度已恢复。':'联动已停止，保持当前位置；原速度已恢复。');
+          }catch(e) {
+            const remaining=[...owners].filter(([id])=>this.pendingRestores.get(this.bus.port)?.has(id)).map(([id,o])=>`ID${id}原速度${o.speed}`).join('、');
+            report.cleanup.error=e.message;failure=new Error(`${failure?failure.message+'；':''}联动停止／恢复速度未确认：${e.message}；${remaining}；请检查后重连`);
+          }
+        }
+      }
+      report.outcome=failure?'failed':completed?'reached':'cancelled';report.finishedAt=new Date().toISOString();
+      if(failure){report.error=failure.message;failure.motionReport=report;if(taken){this.ready=false;this.phase='fault';this.motionFault=failure.message;}this.note(failure.message);throw failure;}
+    }
     home(held,action={}) {
       if(!(action.trusted||this.bus?.simulated))return Promise.reject(new Error('请直接点击回中位'));
       if(this.busy||!this.ready)return Promise.reject(new Error(this.motionFault||'请先连接并读完物理限位'));
@@ -205,23 +342,16 @@
     async homeFeedback(ids,permit) {
       const states=new Map();for(const id of ids)states.set(id,this.homeHealth(await this.feedback(id,permit,false)));return states;
     }
-    async homeStopped(ids,permit,target=null) {
-      const samples=new Map(ids.map(id=>[id,[]])),started=performance.now(),deadline=POLICY.settleTimeoutMs+ids.length*150;
+    async groupStopped(ids,permit,{home=false,target=null}={}) {
+      const settled=new SettledGroup(ids),started=performance.now(),deadline=POLICY.settleTimeoutMs+ids.length*150;
       while(performance.now()-started<deadline) {
-        const states=await this.homeFeedback(ids,permit);let settled=true;
-        for(const [id,s] of states) {
-          const points=samples.get(id);
-          if(s.moving===0&&s.measuredSpeedRaw===0&&(target===null||Math.abs(s.position-target)<=(s.positionTolerance??1))) {
-            points.push(s.position);if(points.length>POLICY.settleSamples)points.shift();
-          } else points.length=0;
-          if(points.length<POLICY.settleSamples||Math.max(...points)-Math.min(...points)>POLICY.settleSpread)settled=false;
-        }
-        if(settled&&performance.now()-started<deadline)return states;
+        const states=home?await this.homeFeedback(ids,permit):await this.groupFeedback(ids,permit);
+        if(settled.push(states,target)&&performance.now()-started<deadline)return states;
         await sleep(POLICY.settleIntervalMs);
       }
-      const pending=ids.filter(id=>{const p=samples.get(id);return p.length<POLICY.settleSamples||Math.max(...p)-Math.min(...p)>POLICY.settleSpread;});
-      throw new Error(`回中停稳未确认：${(pending.length?pending:ids).map(id=>`ID${id}`).join('、')}`);
+      const pending=settled.pending();throw new Error(`${home?'回中':'联动'}停稳未确认：${(pending.length?pending:ids).map(id=>`ID${id}`).join('、')}`);
     }
+    homeStopped(ids,permit,target=null){return this.groupStopped(ids,permit,{home:true,target});}
     async runHome(held,token) {
       const valid=this.valid(token),permit=()=>valid()&&!this.cancelled&&held(),owners=new Map();let failure=null,reached=false,taken=false;
       const ids=[...this.states.keys()].filter(id=>!HOME.excluded.includes(id)).sort((a,b)=>a-b);
@@ -296,5 +426,5 @@
       this.note(closed.confirmed?'已断开；保持扭矩。':'已撤销新指令，串口关闭未确认，请检查USB。');
     }
   }
-  globalThis.CalibratorMotion={Controller,POLICY,HOME,homePath,ArrivalWindow};
+  globalThis.CalibratorMotion={Controller,POLICY,HOME,homePath,ArrivalWindow,GroupArrival,posePlan};
 })();

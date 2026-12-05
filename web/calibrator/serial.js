@@ -200,15 +200,18 @@
       }
     }
     async goals(targets,speed,permit) {
-      C.integer(speed,1,PREVIEW_SPEED,'运动速度');
       if(!(targets instanceof Map)||!targets.size||targets.size>35)throw new Error('同步舵机数量无效');
+      if(speed instanceof Map) {
+        if(speed.size!==targets.size||[...speed.keys()].some(id=>!targets.has(id)))throw new Error('同步速度与舵机不匹配');
+      } else C.integer(speed,1,PREVIEW_SPEED,'运动速度');
+      const speeds=new Map([...targets.keys()].map(id=>[id,C.integer(speed instanceof Map?speed.get(id):speed,1,PREVIEW_SPEED,'运动速度')]));
       const params=[42,6];
-      for(const [id,position] of targets){C.integer(id,0,253,'ID');C.integer(position,0,4095,'目标');params.push(id,...bytes16(position),0,0,...bytes16(speed));}
+      for(const [id,position] of targets){C.integer(id,0,253,'ID');C.integer(position,0,4095,'目标');params.push(id,...bytes16(position),0,0,...bytes16(speeds.get(id)));}
       const raw=packet(254,0x83,params);allowed(raw);
       await this.enqueue(()=>this.transmit(raw,permit),permit);
       for(const [id,position] of targets) {
         const data=await this.chunks(id,42,6,permit);
-        if(u16(data,0)!==position||u16(data,2)!==0||u16(data,4)!==speed) {
+        if(u16(data,0)!==position||u16(data,2)!==0||u16(data,4)!==speeds.get(id)) {
           const error=new SerialFault(`ID${id}同步位置／速度写入未能读回`);this.fail(error);throw error;
         }
       }

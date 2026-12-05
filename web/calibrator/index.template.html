@@ -4,12 +4,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';connect-src 'none';object-src 'none';base-uri 'none';form-action 'none'">
 <title>翌脑科技 · 表情标定</title><style>/*__STYLE__*/</style>
 </head><body>
-<header><div><h1>表情标定</h1><span>翌脑科技 · v0.2.7</span></div><button id="connect">连接串口</button><button id="home" disabled>回中位</button><button id="stop" class="stop" disabled>停止</button></header>
+<header><div><h1>表情标定</h1><span>翌脑科技 · v0.2.8</span></div><button id="connect">连接串口</button><button id="home" disabled>回中位</button><button id="stop" class="stop" disabled>停止</button></header>
 <div class="modes" aria-label="工作类型"><button id="mode-calibration" aria-pressed="true" class="active">52基础表情</button><button id="mode-library" aria-pressed="false">综合表情库</button></div>
 <div class="toolbar"><label>文件名 <input id="name" maxlength="100" aria-label="文件名"></label><button id="new">新建</button><label class="button">打开JSON<input id="import" type="file" accept=".json" hidden></label><button id="save-draft">保存草稿</button><button id="export" class="primary">导出JSON</button><span id="progress">已保存 0/52</span></div>
 <div id="status" role="status"></div><div id="error" role="alert" hidden></div>
 <main><aside><div class="aside-heading"><div id="aside-label" class="aside-label">52个基础表情</div><button id="add-expression" hidden>新增表情</button></div><nav id="shapes" aria-label="表情列表"></nav></aside>
-<section><div class="title"><div><h2 id="shape-name"></h2><input id="expression-name" aria-label="综合表情名称" maxlength="60" hidden><small id="shape-code"></small></div><label id="show-all-label" class="check"><input id="show-all" type="checkbox">显示全部舵机</label><button id="save-shape" class="primary">保存当前表情</button></div>
+<section><div class="title"><div><h2 id="shape-name"></h2><input id="expression-name" aria-label="综合表情名称" maxlength="60" hidden><small id="shape-code"></small></div><label id="show-all-label" class="check"><input id="show-all" type="checkbox">显示全部舵机</label><button id="pose-move" hidden disabled>联动运动</button><button id="pose-cycle" hidden disabled>联动摆动</button><button id="save-shape" class="primary">保存当前表情</button></div>
 <div class="hint"><span id="empty"></span><span id="saved-state"></span></div>
 <div id="telemetry" class="telemetry" aria-live="off"><strong id="telemetry-title">舵机状态</strong><span id="telemetry-values">连接后点击舵机行查看状态。</span></div>
 <table><thead><tr><th>参与</th><th>舵机ID</th><th>物理限位（只读）</th><th>中性起点（固定）</th><th id="position-heading">表情位置（100%）／试摆终点</th><th>运动／往返摆动</th></tr></thead><tbody id="axes"></tbody></table>

@@ -198,5 +198,25 @@
     const b=new M.ArrivalWindow(2200);eq([2170,2181,2190,2200].map(p=>b.push(p)),[false,false,false,true]);
     const c=new M.ArrivalWindow(2200);eq([2200,2200,2169,2200,2200,2200].map(p=>c.push(p)),[false,false,false,false,false,true]);
   });
+  await test('Group arrival checks every axis and requires simultaneous qualified windows',()=>{
+    const a=new M.GroupArrival(new Map([[2,2200],[3,2000]])),state=(x,y)=>new Map([[2,{position:x}],[3,{position:y}]]);
+    eq([a.push(state(2100,1990)),a.push(state(2100,1990)),a.push(state(2100,1990))],[false,false,false]);
+    eq(a.snapshot().find(s=>s.id===3).positions,[1990,1990,1990]);
+    eq([a.push(state(2190,1990)),a.push(state(2190,1990)),a.push(state(2190,1990))],[false,false,true]);
+    eq(a.push(state(2190,1969)),false);
+  });
+  await test('Linked speeds share a duration, never exceed 300, and preserve neutral endpoints',()=>{
+    const starts=new Map([[2,2047],[3,2047],[4,2047]]),targets=new Map([[2,2647],[3,1747],[4,2047]]),p=M.posePlan(starts,targets);
+    eq(p.seconds,2);eq([...p.speeds],[[2,300],[3,150],[4,1]]);eq([...targets],[[2,2647],[3,1747],[4,2047]]);
+    eq([...M.posePlan(starts,starts).speeds.values()],[1,1,1]);
+  });
+  await test('One group packet carries individual capped speeds and refuses incomplete or faster speed maps',async()=>{
+    const port=new CalibratorDemo.DemoPort({devices:D.filter(a=>[2,3].includes(a.id))}),bus=new I.Bus(port);await bus.open();
+    try{await bus.goals(new Map([[2,2100],[3,2000]]),new Map([[2,300],[3,150]]));
+      eq(port.writes.map(w=>[w.id,I.u16(w.values,0),I.u16(w.values,4)]),[[2,2100,300],[3,2000,150]]);
+      const n=port.writes.length;await rejects(()=>bus.goals(new Map([[2,2100],[3,2000]]),new Map([[2,300]])));
+      await rejects(()=>bus.goals(new Map([[2,2100]]),new Map([[2,301]])));eq(port.writes.length,n);
+    }finally{await bus.close();}
+  });
   return results;
 })();

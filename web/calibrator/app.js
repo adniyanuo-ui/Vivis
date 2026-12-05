@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const C=CalibratorCore, D=CALIBRATOR_DATA, $=id=>document.getElementById(id);
-  let project=C.blank(), shape=C.names()[0], showAll=false, editingIds=[], trialRun=null, homeRun=null, heartbeatAt=0, uiBusy=false, needsDownload=false;
+  let project=C.blank(), shape=C.names()[0], showAll=false, editingIds=[], trialRun=null, homeRun=null, poseRun=null, heartbeatAt=0, uiBusy=false, needsDownload=false;
   let mode='calibration',focusAxis=null,telemetryError='';const slots={};
   const ctrl=new CalibratorMotion.Controller(()=>renderStatus());
   const text=(id,value)=>{$(id).textContent=value;};
@@ -37,7 +37,7 @@
       downloadedReports.add(e.motionReport);
       const report={...e.motionReport,expression:shape,project:project.name};
       const stamp=report.createdAt.replace(/[^0-9]/g,'').slice(0,14);
-      download(`运动诊断_ID${report.id}_${stamp}.json`,report,{markSaved:false});
+      download(`运动诊断_${report.id===undefined?'联动':'ID'+report.id}_${stamp}.json`,report,{markSaved:false});
       $('error').append(document.createTextNode('；诊断文件已请求下载，请保留。'));
     }
   }
@@ -91,7 +91,7 @@
       const trial=node('td'),buttons=node('div',undefined,'motion-buttons'),move=node('button','运动','move'),button=node('button','开始摆动','trial');
       move.dataset.move=id;button.dataset.trial=id;
       move.disabled=button.disabled=!entry||!valid||!connected()||C.NECK.has(id);
-      if(C.NECK.has(id))move.title=button.title='颈部仅记录端点，实际调试使用厂家工具';
+      if(C.NECK.has(id))move.title=button.title='颈部不支持单轴运动；可在综合表情库同时选择ID32、33、34联动';
       const begin=(e,kind)=>{
         focus(id);
         if(trialRun?.id===id&&trialRun.kind===kind){stopTrial();return;}
@@ -116,6 +116,11 @@
     $('stop').disabled=!connected()||ctrl.phase==='stopping';
     $('home').disabled=!connected()||!ctrl.ready||uiBusy||ctrl.phase==='stopping';
     const blocked=uiBusy||ctrl.busy;
+    for(const kind of ['move','cycle']) {
+      const button=$(`pose-${kind}`),active=poseRun?.kind===kind,stopping=ctrl.phase==='stopping';
+      button.textContent=active?(stopping?'停止中…':kind==='move'?'停止联动':'停止摆动'):kind==='move'?'联动运动':'联动摆动';
+      button.disabled=active?stopping:blocked||!library||!connected()||!ctrl.ready||!C.shape(project,shape).positions.length;
+    }
     for(const id of ['new','export','save-shape','name','show-all','expression-name','add-expression','mode-calibration','mode-library'])$(id).disabled=blocked||(id==='show-all'&&C.shape(project,shape).posSize===0);
     $('save-draft').disabled=uiBusy;
     $('import').disabled=blocked;
@@ -137,13 +142,14 @@
     text('shape-name',library?s.name:D.translations[shape]||shape);text('shape-code',library?'手动设置 · 强度100%':shape);
     $('shape-name').hidden=library;$('expression-name').hidden=!library;$('expression-name').value=library?s.name:'';
     $('add-expression').hidden=!library;$('show-all-label').hidden=library;$('export').hidden=library;
+    $('pose-move').hidden=$('pose-cycle').hidden=!library;
     text('save-draft',library?'保存表情库':'保存草稿');text('aside-label',library?'综合表情库':'52个基础表情');
     text('position-heading','表情位置（100%）／试摆终点');
-    text('footnote',`固定速度${CalibratorMotion.POLICY.speed}计数/秒。“运动”一次发送端点，持续显示反馈；往返到位后停留1秒再折返。到位：距端点≤30，连续3次读数变化≤10。点击停止保持当前位置。`);
+    text('footnote',`单轴固定速度${CalibratorMotion.POLICY.speed}计数/秒。“运动”一次发送端点，持续显示反馈；往返到位后停留1秒再折返。${library?'联动最高300计数/秒，先回2047，各轴同步前往表情位置，全部到位才算完成。':''}到位：距端点≤30，连续3次读数变化≤10。点击停止保持当前位置。`);
     for(const m of ['calibration','library']){$(`mode-${m}`).classList.toggle('active',m===mode);$(`mode-${m}`).setAttribute('aria-pressed',String(m===mode));}
     renderNav();renderRows();renderStatus();
   }
-  function stopTrial() { if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;if(ctrl.operation||ctrl.busy)ctrl.stop().catch(fail); }
+  function stopTrial() { if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;if(poseRun)poseRun.active=false;if(ctrl.operation||ctrl.busy)ctrl.stop().catch(fail); }
   function cacheLimits() {
     if(connected())project.limits=[...ctrl.states.values()].filter(s=>!s.error).map(s=>({id:s.id,min:s.min,max:s.max}));
   }
@@ -178,6 +184,16 @@
   $('save-shape').onclick=()=>task(()=>{C.saveShape(project,shape,limits());needsDownload=true;editingIds=[];showAll=false;renderAll();text('saved-state',C.isLibrary(project)?'已保存到本次工作；退出前请保存表情库':'已保存到本次工作；退出前请保存草稿');});
   $('save-draft').onclick=()=>task(()=>{cacheLimits();if(C.isLibrary(project))download(`${filename()}.json`,C.libraryFile(project));else download(`${filename()}.草稿.json`,C.validate(project));});
   $('export').onclick=()=>task(()=>{download(`${filename()}.json`,C.runtime(project,limits()));});
+  for(const kind of ['move','cycle'])$(`pose-${kind}`).onclick=e=>{
+    if(poseRun?.kind===kind){stopTrial();return;}
+    if(uiBusy||ctrl.busy||poseRun||!C.isLibrary(project))return;
+    $('error').hidden=true;
+    const key={kind,project,shape,active:true};poseRun=key;let lastBeat=performance.now();
+    const held=()=>poseRun===key&&key.active&&project===key.project&&shape===key.shape&&document.visibilityState==='visible'&&performance.now()-lastBeat<350;
+    const beat=()=>{if(poseRun===key&&key.active){lastBeat=performance.now();requestAnimationFrame(beat);}};beat();
+    ctrl.pose(C.shape(project,shape).positions,held,{trusted:e.isTrusted,continuous:kind==='cycle'}).catch(fail).finally(()=>{key.active=false;if(poseRun===key)poseRun=null;renderStatus();});
+    renderStatus();
+  };
   $('connect').onclick=e=>task(async()=>{
     if(connected()){await ctrl.disconnect();renderAll();return;}
     if(!e.isTrusted)throw new Error('请直接点击连接串口');
@@ -199,7 +215,7 @@
   $('stop').onclick=stopTrial;
   window.addEventListener('blur',stopTrial);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')stopTrial();});
-  window.addEventListener('pagehide',()=>{if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;ctrl.cancelled=true;});
+  window.addEventListener('pagehide',()=>{if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;if(poseRun)poseRun.active=false;ctrl.cancelled=true;});
   window.addEventListener('beforeunload',e=>{if(needsDownload||Object.entries(slots).some(([m,s])=>m!==mode&&s.needsDownload)){e.preventDefault();e.returnValue='';}});
   globalThis.CalibratorApp={get project(){return project;},get shape(){return shape;},ctrl,limits};
   renderAll();
