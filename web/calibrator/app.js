@@ -7,7 +7,7 @@
   const text=(id,value)=>{$(id).textContent=value;};
   const node=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;if(cls)n.className=cls;return n;};
   const connected=()=>!!ctrl.bus?.opened&&!ctrl.bus.broken;
-  function focus(id){focusAxis=id;telemetryError='';renderTelemetry();}
+  function focus(id){focusAxis=id;ctrl.telemetryId=id;telemetryError='';renderTelemetry();}
   function renderTelemetry() {
     const s=ctrl.states.get(focusAxis),title=$('telemetry-title'),values=$('telemetry-values');
     title.textContent=focusAxis===null?'舵机状态':`ID${focusAxis} 状态`;
@@ -37,9 +37,10 @@
       downloadedReports.add(e.motionReport);
       const report={...e.motionReport,expression:shape,project:project.name};
       const stamp=report.createdAt.replace(/[^0-9]/g,'').slice(0,14);
-      download(`运动诊断_${report.id===undefined?'联动':'ID'+report.id}_${stamp}.json`,report,{markSaved:false});
+      download(`运动诊断_${report.mode==='home'?'回中':report.id===undefined?'联动':'ID'+report.id}_${stamp}.json`,report,{markSaved:false});
       $('error').append(document.createTextNode('；诊断文件已请求下载，请保留。'));
     }
+    renderStatus();
   }
   async function task(fn) {
     if(uiBusy)return;uiBusy=true;$('error').hidden=true;renderStatus();
@@ -61,6 +62,7 @@
     const table=$('axes');table.replaceChildren();const s=C.shape(project,shape), bounds=limits();
     const ids=C.visibleIds(project,shape,inventory(),showAll,editingIds);
     if(!ids.includes(focusAxis))focusAxis=ids[0]??null;
+    ctrl.telemetryId=focusAxis;
     $('show-all').checked=showAll||s.posSize===0;$('show-all').disabled=s.posSize===0;
     for(const id of ids) {
       const entry=s.positions.find(p=>p.id===id), l=bounds.get(id), valid=l&&!l.error;
@@ -111,7 +113,8 @@
     if(!project)return;
     renderTelemetry();
     const library=C.isLibrary(project);
-    text('status',ctrl.message);text('progress',library?`${project.expressions.length}个综合表情 · 100%姿态`:`已保存 ${project.savedShapes.length}/52`);
+    text('status',ctrl.message);$('status').hidden=!$('error').hidden&&!!ctrl.message&&($('error').textContent===ctrl.message||$('error').textContent.startsWith(ctrl.message+'；'));
+    text('progress',library?`${project.expressions.length}个综合表情 · 100%姿态`:`已保存 ${project.savedShapes.length}/52`);
     text('connect',connected()?'断开串口':'连接串口');$('connect').disabled=uiBusy||ctrl.busy;
     $('stop').disabled=!connected()||ctrl.phase==='stopping';
     $('home').disabled=!connected()||!ctrl.ready||uiBusy||ctrl.phase==='stopping';
@@ -127,8 +130,9 @@
     text('saved-state',C.saved(project).includes(shape)?'已保存到本次工作':'待保存');
     for(const row of $('axes').children) {
       const id=Number(row.dataset.id),l=limits().get(id),entry=C.shape(project,shape).positions.find(p=>p.id===id), valid=l&&!l.error;
+      row.querySelector('.bounds').textContent=valid?`${l.min} — ${l.max}`:l?.error?'读取异常':'未读取';
       row.querySelector('input[type=checkbox]').disabled=blocked;
-      for(const input of row.querySelectorAll('input[type=number],input[type=range]'))input.disabled=blocked||!entry||!valid;
+      for(const input of row.querySelectorAll('input[type=number],input[type=range]')){input.disabled=blocked||!entry||!valid;if(valid){input.min=l.min;input.max=l.max;}if(input.type==='number')input.classList.toggle('invalid',!!entry&&!!valid&&(entry.position<l.min||entry.position>l.max));}
       const button=row.querySelector('.trial'),move=row.querySelector('.move'),active=trialRun?.id===id,start=C.NEUTRAL,badStart=valid&&(start<l.min||start>l.max),badEnd=entry&&valid&&(entry.position<l.min||entry.position>l.max);
       const activeCycle=active&&trialRun.kind==='cycle',activeMove=active&&trialRun.kind==='once',stopping=ctrl.phase==='stopping',unavailable=blocked||!entry||!valid||!connected()||!ctrl.ready||C.NECK.has(id)||badEnd;
       button.textContent=activeCycle?(stopping?'停止中…':'停止摆动'):'开始摆动';button.disabled=(activeCycle&&stopping)||(!activeCycle&&(unavailable||badStart));
