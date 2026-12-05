@@ -166,25 +166,27 @@
   await test('Both reported axes ID2 and ID6 wait for settlement before restoring 1000',async()=>{
     const{port,c}=await homeFixture([2,6]);try{port.settleMs=300;for(const id of [2,6]){port.devices.get(id).b.set(I.bytes16(1000),46);await point(c,id,()=>2053,()=>true);eq(I.u16(port.devices.get(id).b,46),1000);}ok(c.ready);}finally{await c.disconnect();}
   });
-  await test('Home primes all axes before enabling, synchronizes neck, skips 9/24 and restores speeds',async()=>{
+  await test('Home primes before enabling, sends one full destination at 300, synchronizes neck and skips 9/24',async()=>{
     const{port,c}=await homeFixture();const before=[...port.devices].map(([id,d])=>[id,[...d.b.slice(0,40),d.b[41]]]);
     for(const[id,d]of port.devices){if([9,24].includes(id))continue;d.position=id===33?2039:2055;d.b.set(I.bytes16(d.position),56);d.b.set(I.bytes16(1000),46);}
     try{await c.home(()=>true);ok(c.ready);for(const[id,d]of port.devices){if([9,24].includes(id)){ok(!port.writes.some(w=>w.id===id));continue;}ok(Math.abs(I.u16(d.b,56)-C.NEUTRAL)<=1);eq(I.u16(d.b,46),1000);}
       eq([...port.devices].map(([id,d])=>[id,[...d.b.slice(0,40),d.b[41]]]),before);
       const enabled=port.writes.findIndex(w=>w.address===40);eq(port.writes.slice(0,enabled).filter(w=>w.address===42).length,5);
-      for(const tx of port.tx.filter(p=>p[4]===131&&p[5]===42)){const ids=[];for(let k=7;k<tx.length-1;k+=7)ids.push(tx[k]);eq(ids.filter(id=>C.NECK.has(id)),[32,33,34]);}
+      const packets=port.tx.filter(p=>p[4]===131&&p[5]===42);eq(packets.length,2);eq(c.lastMotionReport.commands.map(w=>w.stage),['prime','endpoint']);ok(c.lastMotionReport.commands.every(w=>w.readbackConfirmed));eq(M.HOME.speed,300);
+      for(const tx of packets){const ids=[];for(let k=7;k<tx.length-1;k+=7){ids.push(tx[k]);eq(I.u16(tx,k+5),300);}eq(ids.filter(id=>C.NECK.has(id)),[32,33,34]);}
+      for(let k=7;k<packets[1].length-1;k+=7)eq(I.u16(packets[1],k+1),2047);
     }finally{await c.disconnect();}
   });
   await test('Home preflight rejects missing neck axis, invalid neutral, uncommissioned speed or moving axis without writes',async()=>{
     for(const type of ['neck','neutral','phase','moving','invalid_encoder']){const{port,c}=await homeFixture(type==='neck'?[2,32,33]:[2]);try{const d=port.devices.get(2);if(type==='neutral')d.b.set(I.bytes16(2060),9);if(type==='phase')d.b[18]=0;if(type==='moving'){d.b[40]=1;d.b.set(I.bytes16(2200),42);}if(type==='invalid_encoder'){d.position=5000;d.b.set(I.bytes16(5000),56);}await rejects(()=>c.home(()=>true));eq(port.writes.length,0);}finally{await c.disconnect();}}
   });
-  await test('Stopping home cancels all future trajectory segments and restores only after all axes stop',async()=>{
+  await test('Stopping home never resends the neutral destination and restores only after all axes stop',async()=>{
     const{port,c}=await homeFixture([2,6]);for(const d of port.devices.values()){d.position=2100;d.b.set(I.bytes16(2100),56);}
     try{const work=c.home(()=>true);for(let i=0;i<300&&c.phase!=='moving';i++)await sleep(10);ok(c.phase==='moving');await c.stop();await work;ok(c.ready);const count=port.writes.length;await sleep(180);eq(port.writes.length,count);for(const d of port.devices.values())eq(I.u16(d.b,46),600);ok(!c.message.includes('已回中位'));}finally{await c.disconnect();}
   });
   await test('One unsettled home axis prevents restoration of every faster original speed',async()=>{
     const{port,c}=await homeFixture([2,6]);port.settleMs=5000;for(const d of port.devices.values())d.b.set(I.bytes16(1000),46);
-    try{const work=c.home(()=>true);for(let i=0;i<300&&c.phase!=='moving';i++)await sleep(10);ok(c.phase==='moving');await c.stop();await rejects(()=>work);ok(!c.ready);ok(c.motionFault.includes('ID2')&&c.motionFault.includes('ID6'));ok(!port.writes.some(w=>w.address===46));for(const d of port.devices.values())eq(I.u16(d.b,46),60);}finally{await c.disconnect();}
+    try{const work=c.home(()=>true);for(let i=0;i<300&&c.phase!=='moving';i++)await sleep(10);ok(c.phase==='moving');await c.stop();await rejects(()=>work);ok(!c.ready);ok(c.motionFault.includes('ID2')&&c.motionFault.includes('ID6'));ok(!port.writes.some(w=>w.address===46));for(const d of port.devices.values())eq(I.u16(d.b,46),300);}finally{await c.disconnect();}
   });
   await test('Home groups reject duplicate IDs, nonzero time and excessive speed, including long echoed packets',async()=>{
     const entry=id=>[id,...I.bytes16(2047),0,0,...I.bytes16(60)];

@@ -3,7 +3,7 @@
   'use strict';
   const C = CalibratorCore, I = CalibratorIO, sleep = ms => new Promise(r => setTimeout(r,ms));
   const POLICY=Object.freeze({speed:I.PREVIEW_SPEED,pollMs:20,warningThreshold:30,arrivalComparisons:5,arrivalChange:10,arrivalIntervalMs:200,settleTimeoutMs:3000,settleIntervalMs:200,endpointPauseMs:1000});
-  const HOME=Object.freeze({speed:60,maxSegmentSeconds:.1,excluded:Object.freeze([9,24])});
+  const HOME=Object.freeze({speed:POLICY.speed,excluded:Object.freeze([9,24])});
   class ArrivalWindow {
     constructor(target){this.target=target;this.reset();}
     reset(){this.positions=[];this.times=[];this.ready=false;}
@@ -47,12 +47,6 @@
     }));
     const seconds=Math.max(...distances.values())/POLICY.speed;
     return {seconds,speeds:new Map([...distances].map(([id,d])=>[id,seconds?Math.max(1,Math.min(POLICY.speed,Math.ceil(d/seconds))):1]))};
-  }
-  // Same common-duration quintic used by runtime/homing.py; endpoint mapping
-  // remains authoritative in Python and is not reimplemented here.
-  function homePath(start) {
-    const duration=Math.max(1,1.875*Math.max(...[...start.values()].map(p=>Math.abs(C.NEUTRAL-p)))/HOME.speed);
-    return {duration,at:elapsed=>{const u=Math.max(0,Math.min(1,elapsed/duration)),blend=u*u*u*(10+u*(-15+6*u));return new Map([...start].map(([id,p])=>[id,Math.round(p+(C.NEUTRAL-p)*blend)]));}};
   }
   class Controller {
     constructor(changed = () => {}, options = {}) {
@@ -381,12 +375,12 @@
     async runHome(held,token) {
       const valid=this.valid(token),permit=()=>valid()&&!this.cancelled&&held(),owners=new Map();let failure=null,reached=false,taken=false;
       const ids=[...this.states.keys()].filter(id=>!HOME.excluded.includes(id)).sort((a,b)=>a-b);
-      const report={schema:'yinao-motion-diagnostic-1.0',version:globalThis.CALIBRATOR_DATA?.version,mode:'home',createdAt:new Date().toISOString(),source:this.bus.simulated?'demo':'serial',ids,excluded:[...HOME.excluded],speed:HOME.speed,maxStep:Math.ceil(HOME.speed*HOME.maxSegmentSeconds),reference:'previous_command',initial:[],commands:[],samples:[],arrivals:[],warnings:[],cleanup:null,outcome:'preparing'};
+      const report={schema:'yinao-motion-diagnostic-1.0',version:globalThis.CALIBRATOR_DATA?.version,mode:'home',createdAt:new Date().toISOString(),source:this.bus.simulated?'demo':'serial',ids,excluded:[...HOME.excluded],speed:HOME.speed,reference:'verified_endpoint',initial:[],commands:[],samples:[],arrivals:[],warnings:[],cleanup:null,outcome:'preparing'};
       this.lastMotionReport=report;
       const startedAt=performance.now(),elapsedMs=()=>Math.round(performance.now()-startedAt),add=(list,item)=>{list.push(item);if(list.length>400)list.shift();};
       let lastSample=null,lastGoals=null;
-      const sample=(states,pathGoals)=>{
-        lastSample={elapsedMs:elapsedMs(),axes:[...states].map(([id,s])=>({id,position:s.position,goal:s.goal,pathGoal:pathGoals?.get(id),moving:s.moving,measuredSpeedRaw:s.measuredSpeedRaw,temperature:s.temperature,status:s.status,torqueLimit:s.torqueLimit}))};
+      const sample=states=>{
+        lastSample={elapsedMs:elapsedMs(),axes:[...states].map(([id,s])=>({id,position:s.position,goal:s.goal,target:C.NEUTRAL,moving:s.moving,measuredSpeedRaw:s.measuredSpeedRaw,temperature:s.temperature,status:s.status,torqueLimit:s.torqueLimit}))};
         add(report.samples,lastSample);
       };
       const command=async(targets,stage,permission,feedback)=>{
@@ -413,39 +407,27 @@
         }
         if(!permit())throw new I.Cancelled('回中已取消');
         for(const s of snapshots.values())owners.set(s.id,this.rememberSpeed(s,HOME.speed));
-        // Prime ALL goals and read them back before enabling a disabled axis.
-        // The three neck axes always share one synchronized trajectory packet.
+        // Prime only when an axis needs enabling; never execute a stale goal.
+        // Every new destination is sent once, then independently read back.
+        // Neck axes share the same packet as the rest of the selected group.
         report.originalSpeeds=[...owners].map(([id,o])=>[id,o.speed]);
-        taken=true;await command(start,'prime',permit,states);
-        for(const [id,s] of states)if(s.torque===0)await this.bus.torque(id,1,permit);
+        taken=true;
+        if([...states.values()].some(s=>s.torque===0)) {
+          await command(start,'prime',permit,states);
+          for(const [id,s] of states)if(s.torque===0)await this.bus.torque(id,1,permit);
+        }
         this.phase='moving';this.note('正在回中位，点击停止可结束。');
-        const path=homePath(start),motionStarted=performance.now(),step=report.maxStep,neutral=new Map(ids.map(id=>[id,C.NEUTRAL]));
-        let elapsed=0,neutralSent=[...start.values()].every(p=>p===C.NEUTRAL),arrival=new GroupArrival(neutral),terminalSettled=new SettledGroup(ids);
+        const neutral=new Map(ids.map(id=>[id,C.NEUTRAL])),arrival=new GroupArrival(neutral),terminalSettled=new SettledGroup(ids);
+        await command(neutral,'endpoint',permit,states);
         report.outcome='moving';
         while(permit()) {
           const current=await this.homeFeedback(ids,permit);
-          sample(current,path.at(elapsed));
-          if(neutralSent) {
-            const stable=arrival.push(current),stopped=terminalSettled.push(current);
-            if(stable) {
-              this.stableWarnings(current,report);
-              if(stopped){add(report.arrivals,{elapsedMs:elapsedMs(),axes:arrival.snapshot()});reached=true;break;}
-            }
-            await sleep(POLICY.pollMs);continue;
+          sample(current);
+          const stable=arrival.push(current),stopped=terminalSettled.push(current);
+          if(stable) {
+            this.stableWarnings(current,report);
+            if(stopped){add(report.arrivals,{elapsedMs:elapsedMs(),axes:arrival.snapshot()});reached=true;break;}
           }
-          let next=Math.min(path.duration,Math.max(elapsed,(performance.now()-motionStarted)/1000)),targets=path.at(next);
-          // Bound changes in COMMAND space. Stable encoder offsets never
-          // rebase, pause or cancel the common trajectory.
-          const safe=goals=>[...goals].every(([id,p])=>Math.abs(p-lastGoals.get(id))<=step);
-          if(!safe(targets)) {
-            let lo=elapsed,hi=next;
-            for(let i=0;i<16;i++){const mid=(lo+hi)/2;if(safe(path.at(mid)))lo=mid;else hi=mid;}
-            next=lo;targets=path.at(next);
-            if(!safe(targets))throw new Error('回中目标规划无效，已停止');
-          }
-          if([...targets].some(([id,p])=>p!==lastGoals.get(id)))await command(targets,'segment',permit,current);
-          elapsed=next;neutralSent=[...lastGoals.values()].every(p=>p===C.NEUTRAL);
-          if(neutralSent){arrival=new GroupArrival(neutral);terminalSettled=new SettledGroup(ids);}
           await sleep(POLICY.pollMs);
         }
       } catch(e) {if(!(e instanceof I.Cancelled)){failure=e;report.failureDevice=e.servoState??null;report.failureTrace=this.bus.history.slice(-120);}}
@@ -482,5 +464,5 @@
       this.note(closed.confirmed?'已断开；保持扭矩。':'已撤销新指令，串口关闭未确认，请检查USB。');
     }
   }
-  globalThis.CalibratorMotion={Controller,POLICY,HOME,homePath,ArrivalWindow,GroupArrival,posePlan};
+  globalThis.CalibratorMotion={Controller,POLICY,HOME,ArrivalWindow,GroupArrival,posePlan};
 })();

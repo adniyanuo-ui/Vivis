@@ -191,6 +191,8 @@
       allowed(raw, restore);
       return this.enqueue(() => this.transmit(raw, permit, restore), permit);
     }
+    // New destinations are written once; READ verifies receipt separately.
+    // Corrupt READ retries never replay a position write.
     async goal(id, position, speed, permit) {
       C.integer(position, 0, 4095, '目标'); C.integer(speed, 1, PREVIEW_SPEED, '试摆速度');
       await this.sync(id, 42, [...bytes16(position), 0, 0, ...bytes16(speed)], permit);

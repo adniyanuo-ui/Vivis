@@ -49,14 +49,16 @@
   }
   function changed() { needsDownload=true;renderNav();renderStatus(); }
   function renderNav() {
-    const nav=$('shapes');nav.replaceChildren();
+    const nav=$('shapes'),library=C.isLibrary(project),query=library?'':$('shape-search').value.trim().toLowerCase();nav.replaceChildren();
     for(const s of C.entries(project)) {
-      const id=C.key(s),library=C.isLibrary(project);
+      const id=C.key(s);
+      if(query&&!`${D.translations[id]||''} ${id}`.toLowerCase().includes(query))continue;
       const b=node('button',undefined,id===shape?'active':'');b.type='button';b.dataset.shape=id;
       const label=node('span');label.append(node('strong',library?s.name:D.translations[id]||id));if(!library)label.append(node('small',id));
       b.append(label,node('b',`${s.posSize}${C.saved(project).includes(id)?' ✓':''}`));
       b.onclick=()=>task(async()=>{await ctrl.stop();shape=id;showAll=false;editingIds=[];renderAll();});nav.append(b);
     }
+    if(!nav.children.length)nav.append(node('p','未找到匹配表情','search-empty'));
   }
   function renderRows() {
     const table=$('axes');table.replaceChildren();const s=C.shape(project,shape), bounds=limits();
@@ -148,6 +150,7 @@
     $('shape-name').hidden=library;$('expression-name').hidden=!library;$('expression-name').value=library?s.name:'';
     $('add-expression').hidden=!library;$('show-all-label').hidden=library;$('export').hidden=library;
     $('pose-move').hidden=$('pose-cycle').hidden=!library;
+    $('shape-search').hidden=library;
     text('save-draft',library?'保存表情库':'保存草稿');text('aside-label',library?'综合表情库':'52个基础表情');
     text('position-heading','表情位置（100%）／试摆终点');
     text('footnote',`单轴固定速度${CalibratorMotion.POLICY.speed}计数/秒；往返稳定后停留1秒再折返。${library?'联动最高300计数/秒，全部参与轴均稳定才算完成。':''}稳定：连续5次相邻读数差<10计数。位置偏差>30计数仅提示，不停止。点击停止保持当前位置。`);
@@ -172,8 +175,9 @@
   }
   async function replace(next) {
     next=C.validate(next);const target=C.isLibrary(next)?'library':'calibration';
-    await ctrl.stop();if(target!==mode)stash();mode=target;project=next;shape=C.key(C.entries(project)[0]);showAll=false;editingIds=[];needsDownload=false;cacheLimits();renderAll();
+    await ctrl.stop();if(target!==mode)stash();mode=target;project=next;shape=C.key(C.entries(project)[0]);showAll=false;editingIds=[];needsDownload=false;$('shape-search').value='';cacheLimits();renderAll();
   }
+  $('shape-search').oninput=$('shape-search').onsearch=renderNav;
   for(const m of ['calibration','library'])$(`mode-${m}`).onclick=()=>task(()=>activate(m));
   $('new').onclick=()=>task(async()=>{if(mayReplace())await replace(C.isLibrary(project)?C.blankLibrary():C.blank());});
   $('import').onchange=()=>task(async()=>{

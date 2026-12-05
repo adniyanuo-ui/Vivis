@@ -7,3 +7,4 @@
 
 .telemetry{display:flex;flex-wrap:wrap;gap:7px 14px;padding:11px 13px;margin:0 0 14px;background:#e7f1ef;border:1px solid #d3e3de;border-radius:5px;font-size:12px}.telemetry strong{color:#14634f}#telemetry-values{font-variant-numeric:tabular-nums}
 #warning{padding:10px 28px;background:#fff4d5;color:#805b00;border-bottom:1px solid #e8d49a;white-space:pre-line}
+#shape-search{display:block;width:100%;padding:8px;border:1px solid #cfdbdc;border-radius:4px;margin:0 0 12px;font-size:12px}#shape-search:focus{outline:2px solid #087f8055;outline-offset:1px}.search-empty{margin:9px;color:var(--muted);font-size:12px}nav{max-height:calc(100vh - 355px)}@media(max-width:760px){nav{max-height:160px}}
