@@ -5,4 +5,4 @@
 
 .neutral{white-space:nowrap;color:#526079;font-variant-numeric:tabular-nums}
 
-.telemetry{display:flex;flex-wrap:wrap;gap:7px 14px;padding:11px 13px;margin:0 0 14px;background:#e7f1ef;border:1px solid #d3e3de;border-radius:5px;font-size:12px}.telemetry strong{color:#14634f}.telemetry small{flex-basis:100%;font-size:11px;color:var(--muted)}#telemetry-values{font-variant-numeric:tabular-nums}
+.telemetry{display:flex;flex-wrap:wrap;gap:7px 14px;padding:11px 13px;margin:0 0 14px;background:#e7f1ef;border:1px solid #d3e3de;border-radius:5px;font-size:12px}.telemetry strong{color:#14634f}#telemetry-values{font-variant-numeric:tabular-nums}

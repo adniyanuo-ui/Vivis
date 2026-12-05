@@ -29,7 +29,7 @@ from vivis.runtime.robot import Robot
 class WebCalibratorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.folder=ROOT/'outputs/calibration_tests/endpoint_0_2_3';cls.folder.mkdir(parents=True,exist_ok=True)
+        cls.folder=ROOT/'outputs/calibration_tests/endpoint_0_2_4';cls.folder.mkdir(parents=True,exist_ok=True)
         cls.package=cls.folder/'client';cls.archive=build(cls.package);cls.browser=Browser(cls.folder)
         cls.rows=json.loads((ROOT/'web/calibrator/examples/模拟设备范围.json').read_text())['axes']
         cls.rows=[dict(a,id=45) if a['id']==36 else a for a in cls.rows]
@@ -397,6 +397,21 @@ class WebCalibratorTests(unittest.TestCase):
           const values=await Promise.all([observation,motion]);const result={cancelledObservation:values[0]===null,ready:c.ready,broken:c.bus.broken,position:c.states.get(5).position,torque:c.states.get(5).torque,originalSpeed:CalibratorIO.u16(port.devices.get(5).b,46)};await c.disconnect();return result;
         })()""")
         self.assertTrue(result['cancelledObservation']);self.assertTrue(result['ready']);self.assertFalse(result['broken']);self.assertLessEqual(abs(result['position']-2053),1);self.assertEqual(result['torque'],1);self.assertEqual(result['originalSpeed'],600)
+
+    def test_21_point_with_static_offset_remains_active_past_30_seconds_until_manual_stop(self):
+        self.open();b=self.browser
+        result=b.evaluate("""(async()=>{
+          const pause=ms=>new Promise(r=>setTimeout(r,ms)),I=CalibratorIO;
+          const port=new CalibratorDemo.DemoPort({devices:[{id:5,model:521,min:1987,max:2277}]}),c=new CalibratorMotion.Controller(()=>{},{probeTimeoutMs:2}),d=port.devices.get(5);
+          d.position=2156;d.b.set(I.bytes16(2156),42);d.b.set(I.bytes16(2156),56);d.b.set(I.bytes16(1000),46);
+          port.update=d=>{d.last=performance.now();d.b.set(I.bytes16(2156),56);d.b[66]=0;d.b.set([0,0],58);d.b.set(I.bytes16(40),60);};
+          await c.connect(port);let failure=null;const work=c.preview(5,()=>2167,()=>true).catch(e=>{failure=e.message;});
+          for(let i=0;i<200&&c.phase!=='moving';i++)await pause(10);const started=performance.now();
+          await pause(31000);const running=c.phase==='moving'&&!!c.operation&&c.ready,goal=I.u16(d.b,42),position=I.u16(d.b,56),elapsed=performance.now()-started;
+          await c.stop();await work;const report=c.lastMotionReport,restored=I.u16(d.b,46);await c.disconnect();return {running,goal,position,elapsed,failure,report,restored};
+        })()""")
+        self.assertTrue(result['running']);self.assertEqual(result['goal'],2167);self.assertEqual(result['position'],2156);self.assertGreaterEqual(result['elapsed'],30000);self.assertIsNone(result['failure']);self.assertEqual(result['restored'],1000)
+        self.assertEqual(result['report']['outcome'],'cancelled');self.assertTrue(result['report']['cleanup']['stopped']);self.assertLessEqual(len(result['report']['samples']),400);self.assertLessEqual(len(result['report']['commands']),400)
 
 
 if __name__=='__main__':unittest.main()

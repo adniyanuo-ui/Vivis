@@ -128,9 +128,9 @@
         await command(second.position,'prime',permit);
         if (s.torque===0) await this.bus.torque(id,1,permit);
         let target=action.continuous?start:end;
-        const started=performance.now();this.phase='moving';this.note(action.continuous?`ID${id}往返摆动中，点击停止摆动结束。`:`ID${id}正在运动到表情位置。`);
+        this.phase='moving';this.note(action.continuous?`ID${id}往返摆动中，点击停止摆动结束。`:`ID${id}点控中，未到位时可点击停止结束。`);
         report.outcome='moving';
-        while (permit() && (action.continuous||performance.now()-started<30000)) {
+        while (permit()) {
           const state=await this.feedback(id,permit);C.integer(target,state.min,state.max,'端点');
           sample(state,target);
           if (lastGoal===target&&Math.abs(target-state.position)<=(state.positionTolerance??1)&&!state.moving&&state.measuredSpeedRaw===0) {
@@ -144,7 +144,6 @@
           }
           await sleep(POLICY.pollMs);
         }
-        if(!action.continuous&&!reached&&permit())throw new Error(`ID${id}运动达到30秒时限，未到达表情位置；目标${target}，最后指令${lastGoal}，反馈${lastSample?.position??'未知'}，相差${lastSample?.remaining??'未知'}计数`);
       } catch(e) {
         if (!(e instanceof I.Cancelled)) { failure=e;this.note(e.message); }
       } finally {
