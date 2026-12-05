@@ -5,6 +5,13 @@
   const eq=(a,b)=>ok(JSON.stringify(a)===JSON.stringify(b),`${JSON.stringify(a)} != ${JSON.stringify(b)}`);
   const rejects=async fn=>{let failed=false;try{await fn();}catch(_){failed=true;}ok(failed,'expected rejection');};
   async function test(name,fn){console.debug('标定自检',name);try{await fn();results.push({name,ok:true});}catch(e){results.push({name,ok:false,error:e.stack||String(e)});}}
+  async function point(c,id,getTarget,held=()=>true,action={}) {
+    let failure=null;const work=c.preview(id,getTarget,held,action).catch(e=>{failure=e;});
+    try{for(let i=0;i<500&&c.operation&&!c.lastMotionReport?.atEndpoint&&!failure;i++)await sleep(20);
+      if(c.operation&&!c.lastMotionReport?.atEndpoint&&!failure)throw new Error('Point did not reach the endpoint');
+    }finally{await c.stop();await work;}
+    if(failure)throw failure;
+  }
   const known=new Map(D.map(a=>[a.id,a]));
   const ready=(p)=>{for(const s of p.calibration.blendShapes)C.saveShape(p,s.shape,known);return p;};
   async function fixture(){const port=new CalibratorDemo.DemoPort(),c=new M.Controller(()=>{},{probeTimeoutMs:2});await c.connect(port);return{port,c};}
@@ -27,10 +34,10 @@
   await test('Absent PING is expected; two failed reads still fault the link',async()=>{const p=new CalibratorDemo.DemoPort(),b=new I.Bus(p,{probeTimeoutMs:2,timeoutMs:15});await b.open();try{eq(await b.probe(200),null);ok(!b.broken);p.dropReads=2;await rejects(()=>b.read(2,9,2));ok(b.broken);eq(p.writes.length,0);}finally{await b.close();}});
   await test('Discover every actual ID, including non-default 45, using only read/PING',async()=>{const{port,c}=await fixture();try{eq(c.states.size,D.length);ok(c.states.has(45));ok(!c.states.has(36));eq(port.writes.length,0);eq(port.tx.filter(p=>p[4]===1).length,254);ok(port.tx.every(p=>[1,2].includes(p[4])));}finally{await c.disconnect();}});
   await test('EEPROM bounds and reported ID are read from each actual servo',async()=>{const{port,c}=await fixture();try{for(const[id,s]of c.states){eq(s.deviceId,id);eq(s.min,known.get(id).min);eq(s.max,known.get(id).max);}}finally{await c.disconnect();}});
-  await test('No oral confirmation stage; explicit oral single-axis preview works',async()=>{const{port,c}=await fixture();try{await c.preview(31,()=>2046,()=>true);ok(port.writes.some(w=>w.id===31&&w.address===42));ok(!port.writes.some(w=>w.id!==31));}finally{await c.disconnect();}});
-  await test('Release before takeover cannot enable or move an axis',async()=>{const{port,c}=await fixture();try{await c.preview(2,()=>2100,()=>false);eq(port.writes.length,0);}finally{await c.disconnect();}});
+  await test('No oral confirmation stage; explicit oral single-axis preview works',async()=>{const{port,c}=await fixture();try{await point(c,31,()=>2046,()=>true);ok(port.writes.some(w=>w.id===31&&w.address===42));ok(!port.writes.some(w=>w.id!==31));}finally{await c.disconnect();}});
+  await test('Release before takeover cannot enable or move an axis',async()=>{const{port,c}=await fixture();try{await point(c,2,()=>2100,()=>false);eq(port.writes.length,0);}finally{await c.disconnect();}});
   await test('Stop cancels future segments and restores exact original zero RAM speed',async()=>{const{port,c}=await fixture();try{port.devices.get(2).b.set([0,0],46);let held=true;const op=c.preview(2,()=>2200,()=>held);await sleep(350);held=false;await c.stop();await op;eq(I.u16(port.devices.get(2).b,46),0);const count=port.writes.length;await sleep(150);eq(port.writes.length,count);ok(I.u16(port.devices.get(2).b,56)<2200);}finally{await c.disconnect();}});
-  await test('Single-axis trial does not alter EEPROM, acceleration or other axes',async()=>{const{port,c}=await fixture();try{const before=[...port.devices.values()].map(d=>[...d.b.slice(0,40),d.b[41]]);await c.preview(2,()=>2048,()=>true);eq([...port.devices.values()].map(d=>[...d.b.slice(0,40),d.b[41]]),before);ok(port.writes.every(w=>w.id===2&&[40,42,46].includes(w.address)));}finally{await c.disconnect();}});
+  await test('Single-axis trial does not alter EEPROM, acceleration or other axes',async()=>{const{port,c}=await fixture();try{const before=[...port.devices.values()].map(d=>[...d.b.slice(0,40),d.b[41]]);await point(c,2,()=>2048,()=>true);eq([...port.devices.values()].map(d=>[...d.b.slice(0,40),d.b[41]]),before);ok(port.writes.every(w=>w.id===2&&[40,42,46].includes(w.address)));}finally{await c.disconnect();}});
   await test('Out-of-bounds target, unsupported model, alarms and coupled neck cannot trial',async()=>{const{port,c}=await fixture();try{await rejects(()=>c.preview(2,()=>3000,()=>true));await rejects(()=>c.preview(32,()=>2048,()=>true));const d=port.devices.get(2);d.b[3]=0;await rejects(()=>c.preview(2,()=>2048,()=>true));d.b[3]=9;d.b[65]=4;await rejects(()=>c.preview(2,()=>2048,()=>true));eq(port.writes.length,0);}finally{await c.disconnect();}});
   await test('Repeated corruption and disconnect never replay targets on a new connection',async()=>{const{port,c}=await fixture();try{port.corruptReads=2;await rejects(()=>c.preview(2,()=>2100,()=>true));ok(c.bus.broken);const next=new CalibratorDemo.DemoPort();await c.connect(next);eq(next.writes.length,0);}finally{await c.disconnect();}});
   await test('A failed connection closes the port; reconnect starts with reads only',async()=>{
@@ -101,7 +108,7 @@
     finally{await c.close();}
   });
   await test('All controller reads stay short, including feedback and goal readback',async()=>{
-    const{port,c}=await fixture();try{await c.preview(2,()=>2048,()=>true);ok(port.tx.filter(p=>p[4]===2).every(p=>p[6]<=2));}
+    const{port,c}=await fixture();try{await point(c,2,()=>2048,()=>true);ok(port.tx.filter(p=>p[4]===2).every(p=>p[6]<=2));}
     finally{await c.disconnect();}
   });
   async function smallFixture(options={}){const port=new CalibratorDemo.DemoPort({devices:[D.find(a=>a.id===2)],...options}),c=new M.Controller(()=>{},{probeTimeoutMs:2});await c.connect(port);return{port,c};}
@@ -121,7 +128,7 @@
   await test('Reconnect is read-only; the same port/axis can finish a recorded speed restoration',async()=>{
     const{port,c}=await smallFixture({settleMs:5000});port.devices.get(2).b.set(I.bytes16(1000),46);
     try{const work=c.preview(2,()=>2200,()=>true);await waitForTakeover(c,port);await c.stop();await rejects(()=>work);port.settleMs=0;port.devices.get(2).settleUntil=0;
-      const n=port.writes.length;await c.connect(port);eq(port.writes.length,n);await c.preview(2,()=>2048,()=>true);eq(I.u16(port.devices.get(2).b,46),1000);}
+      const n=port.writes.length;await c.connect(port);eq(port.writes.length,n);await point(c,2,()=>2048,()=>true);eq(I.u16(port.devices.get(2).b,46),1000);}
     finally{await c.disconnect();}
   });
   await test('Stationary-position drift or nonzero measured speed never passes stop confirmation',async()=>{
@@ -144,20 +151,20 @@
   await test('Neutral is fixed at 2047 and is not a second editable/exported endpoint',()=>{
     eq(C.NEUTRAL,2047);ok(!C.setPreviewStart);for(const p of [C.blank(),C.blankLibrary()]){const name=C.key(C.entries(p)[0]);C.setEntry(p,name,2,true,2100);const copy=C.importData(JSON.stringify(p),'partial.json');eq(C.shape(copy,name).positions,[{id:2,position:2100}]);ok(!copy.previewStarts);}
   });
-  await test('Preview commands use 300 with finite 0.1 second segments; 301 and arbitrary writes are refused',async()=>{
-    eq(M.POLICY.speed,300);const{port,c}=await smallFixture();try{await c.preview(2,()=>2100,()=>true);const goals=port.writes.filter(w=>w.address===42);ok(goals.every(w=>I.u16(w.values,4)===300));
-      await rejects(()=>I.allowed(I.packet(254,131,[42,6,2,...I.bytes16(2100),0,0,...I.bytes16(301)])));ok(M.POLICY.speed*M.POLICY.maxSegmentSeconds<=30);}
+  await test('Point sends its full endpoint once at 300; 301 and arbitrary writes are refused',async()=>{
+    eq(M.POLICY.speed,300);const{port,c}=await smallFixture();try{await point(c,2,()=>2100,()=>true);const goals=port.writes.filter(w=>w.address===42);ok(goals.every(w=>I.u16(w.values,4)===300));
+      await rejects(()=>I.allowed(I.packet(254,131,[42,6,2,...I.bytes16(2100),0,0,...I.bytes16(301)])));eq(c.lastMotionReport.commands.filter(w=>w.stage==='endpoint'&&w.position===2100).length,1);ok(!c.lastMotionReport.commands.some(w=>w.stage==='segment'));}
     finally{await c.disconnect();}
   });
   await test('A new port never inherits an old device speed recovery record',async()=>{
     const{port,c}=await smallFixture();c.pendingRestores.set(port,new Map([[2,{id:2,speed:1000,temporarySpeed:300,model:521,min:known.get(2).min,max:known.get(2).max}]]));
     const next=new CalibratorDemo.DemoPort({devices:[D.find(a=>a.id===2)]});next.devices.get(2).b.set(I.bytes16(300),46);
-    try{await c.connect(next);await c.preview(2,()=>2048,()=>true);eq(I.u16(next.devices.get(2).b,46),300);}
+    try{await c.connect(next);await point(c,2,()=>2048,()=>true);eq(I.u16(next.devices.get(2).b,46),300);}
     finally{await c.disconnect();}
   });
   async function homeFixture(ids=[2,6,9,24,32,33,34]){const port=new CalibratorDemo.DemoPort({devices:D.filter(a=>ids.includes(a.id))}),c=new M.Controller(()=>{},{probeTimeoutMs:2});await c.connect(port);return{port,c};}
   await test('Both reported axes ID2 and ID6 wait for settlement before restoring 1000',async()=>{
-    const{port,c}=await homeFixture([2,6]);try{port.settleMs=300;for(const id of [2,6]){port.devices.get(id).b.set(I.bytes16(1000),46);await c.preview(id,()=>2053,()=>true);eq(I.u16(port.devices.get(id).b,46),1000);}ok(c.ready);}finally{await c.disconnect();}
+    const{port,c}=await homeFixture([2,6]);try{port.settleMs=300;for(const id of [2,6]){port.devices.get(id).b.set(I.bytes16(1000),46);await point(c,id,()=>2053,()=>true);eq(I.u16(port.devices.get(id).b,46),1000);}ok(c.ready);}finally{await c.disconnect();}
   });
   await test('Home primes all axes before enabling, synchronizes neck, skips 9/24 and restores speeds',async()=>{
     const{port,c}=await homeFixture();const before=[...port.devices].map(([id,d])=>[id,[...d.b.slice(0,40),d.b[41]]]);
@@ -185,6 +192,11 @@
     const wrong=entry(2);wrong[3]=1;await rejects(()=>I.allowed(I.packet(254,131,[42,6,...wrong])));
     const port=new CalibratorDemo.DemoPort(),bus=new I.Bus(port);await bus.open();
     try{const targets=new Map(D.map(d=>[d.id,2047]));await bus.goals(targets,60);ok(!bus.broken);ok(port.tx.some(p=>p.length>32));await rejects(()=>bus.goals(targets,301));}finally{await bus.close();}
+  });
+  await test('Arrival accepts inclusive 30-count error and 10-count adjacent change across three consecutive readings',()=>{
+    const a=new M.ArrivalWindow(2200);eq([2170,2180,2190].map(p=>a.push(p)),[false,false,true]);
+    const b=new M.ArrivalWindow(2200);eq([2170,2181,2190,2200].map(p=>b.push(p)),[false,false,false,true]);
+    const c=new M.ArrivalWindow(2200);eq([2200,2200,2169,2200,2200,2200].map(p=>c.push(p)),[false,false,false,false,false,true]);
   });
   return results;
 })();

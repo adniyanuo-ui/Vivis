@@ -139,7 +139,7 @@
     $('add-expression').hidden=!library;$('show-all-label').hidden=library;$('export').hidden=library;
     text('save-draft',library?'保存表情库':'保存草稿');text('aside-label',library?'综合表情库':'52个基础表情');
     text('position-heading','表情位置（100%）／试摆终点');
-    text('footnote',`固定速度${CalibratorMotion.POLICY.speed}计数/秒。“运动”到终点后结束；“开始摆动”在固定中位2047与终点之间往返。点击停止后等待停稳。`);
+    text('footnote',`固定速度${CalibratorMotion.POLICY.speed}计数/秒。“运动”一次发送端点，持续显示反馈；往返到位后停留1秒再折返。到位：距端点≤30，连续3次读数变化≤10。点击停止保持当前位置。`);
     for(const m of ['calibration','library']){$(`mode-${m}`).classList.toggle('active',m===mode);$(`mode-${m}`).setAttribute('aria-pressed',String(m===mode));}
     renderNav();renderRows();renderStatus();
   }
