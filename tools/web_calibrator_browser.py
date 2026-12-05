@@ -69,10 +69,13 @@ class Browser:
         return value.get('result', {}).get('value')
 
     def open(self, url):
+        # A navigation reply can precede the old page's context being replaced.
+        # Never install virtual-device hooks into that old context by mistake.
+        self.evaluate('delete globalThis.CalibratorApp')
         self.call('Page.navigate', dict(url=url))
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
-            if self.evaluate("document.readyState === 'complete' && !!globalThis.CalibratorApp"):
+            if self.evaluate("document.readyState === 'complete' && !!globalThis.CalibratorApp && location.href === " + json.dumps(url)):
                 return
             time.sleep(.05)
         raise RuntimeError('Page did not initialize')

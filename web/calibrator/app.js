@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const C=CalibratorCore, D=CALIBRATOR_DATA, $=id=>document.getElementById(id);
-  let project=C.blank(), shape=C.names()[0], showAll=false, editingIds=[], pointer=null, heartbeatAt=0, uiBusy=false, needsDownload=false;
+  let project=C.blank(), shape=C.names()[0], showAll=false, editingIds=[], trialRun=null, homeRun=null, heartbeatAt=0, uiBusy=false, needsDownload=false;
   let mode='calibration';const slots={};
   const ctrl=new CalibratorMotion.Controller(()=>renderStatus());
   const text=(id,value)=>{$(id).textContent=value;};
@@ -46,6 +46,7 @@
       });cell.append(check);tr.append(cell);
       const name=node('td');name.append(node('strong',`ID ${id}`),node('small',D.roles.find(a=>a.id===id)?.name||'舵机'));tr.append(name);
       const range=node('td',valid?`${l.min} — ${l.max}`:l?.error?'读取异常':'未读取','bounds');tr.append(range);
+      const startCell=node('td',`${C.NEUTRAL}（固定）`,'neutral');startCell.dataset.start=id;tr.append(startCell);
       const value=node('td'), number=node('input'), slider=node('input');number.type='number';slider.type='range';number.step=slider.step='1';
       number.dataset.position=id;slider.dataset.slider=id;number.setAttribute('aria-label',`ID${id}端点`);slider.setAttribute('aria-label',`ID${id}端点滑杆`);
       number.min=slider.min=valid?l.min:0;number.max=slider.max=valid?l.max:4095;number.value=entry?.position??2047;slider.value=number.value;
@@ -57,17 +58,21 @@
       number.onchange=()=>{try{if(number.value==='')throw new Error('端点不能为空');update(Number(number.value));}catch(e){fail(e);number.value=C.shape(project,shape).positions.find(p=>p.id===id).position;slider.value=number.value;}};
       slider.oninput=()=>{try{update(Number(slider.value));}catch(e){fail(e);}};
       value.append(number,slider);tr.append(value);
-      const trial=node('td'), button=node('button','按住试摆','trial');button.dataset.trial=id;button.disabled=!entry||!valid||!connected()||C.NECK.has(id);
-      if(C.NECK.has(id))button.title='颈部仅记录端点，实际调试使用厂家工具';
-      button.onpointerdown=e=>{
-        if(e.button!==0||ctrl.busy||uiBusy||pointer)return;e.preventDefault();$('error').hidden=true;
-        const key={pointer:e.pointerId,id,shape};pointer=key;heartbeatAt=performance.now();button.setPointerCapture(e.pointerId);
-        const beat=()=>{if(pointer===key){heartbeatAt=performance.now();requestAnimationFrame(beat);}};beat();
-        const held=()=>pointer===key&&shape===key.shape&&document.visibilityState==='visible'&&performance.now()-heartbeatAt<350;
-        ctrl.preview(id,()=>C.shape(project,key.shape).positions.find(p=>p.id===id)?.position,held,{trusted:e.isTrusted}).catch(fail).finally(()=>{if(pointer===key)pointer=null;renderStatus();});
+      const trial=node('td'),buttons=node('div',undefined,'motion-buttons'),move=node('button','运动','move'),button=node('button','开始摆动','trial');
+      move.dataset.move=id;button.dataset.trial=id;
+      move.disabled=button.disabled=!entry||!valid||!connected()||C.NECK.has(id);
+      if(C.NECK.has(id))move.title=button.title='颈部仅记录端点，实际调试使用厂家工具';
+      const begin=(e,kind)=>{
+        if(trialRun?.id===id&&trialRun.kind===kind){stopTrial();return;}
+        if(ctrl.busy||uiBusy||trialRun)return;$('error').hidden=true;
+        const key={id,shape,project,kind,active:true};trialRun=key;heartbeatAt=performance.now();
+        const beat=()=>{if(trialRun===key&&key.active){heartbeatAt=performance.now();requestAnimationFrame(beat);}};beat();
+        const held=()=>trialRun===key&&key.active&&project===key.project&&shape===key.shape&&document.visibilityState==='visible'&&performance.now()-heartbeatAt<350;
+        ctrl.preview(id,()=>C.shape(project,key.shape).positions.find(p=>p.id===id)?.position,held,{trusted:e.isTrusted,continuous:kind==='cycle'}).catch(fail).finally(()=>{if(trialRun===key)trialRun=null;renderStatus();});
+        renderStatus();
       };
-      for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,stopTrial);
-      trial.append(button,node('small',valid&&l.position!==undefined?`当前 ${l.position}`:'','feedback'));tr.append(trial);table.append(tr);
+      move.onclick=e=>begin(e,'once');button.onclick=e=>begin(e,'cycle');buttons.append(move,button);
+      trial.append(buttons,node('small',valid&&l.position!==undefined?`当前 ${l.position}`:'','feedback'));tr.append(trial);table.append(tr);
     }
     text('empty',s.posSize===0?'当前表情无参与舵机，请从全部ID中勾选。':`当前表情参与 ${s.posSize} 个舵机。`);
   }
@@ -76,7 +81,8 @@
     const library=C.isLibrary(project);
     text('status',ctrl.message);text('progress',library?`${project.expressions.length}个综合表情 · 100%姿态`:`已保存 ${project.savedShapes.length}/52`);
     text('connect',connected()?'断开串口':'连接串口');$('connect').disabled=uiBusy||ctrl.busy;
-    $('stop').disabled=!connected();
+    $('stop').disabled=!connected()||ctrl.phase==='stopping';
+    $('home').disabled=!connected()||!ctrl.ready||uiBusy||ctrl.phase==='stopping';
     const blocked=uiBusy||ctrl.busy;
     for(const id of ['new','export','save-shape','name','show-all','expression-name','add-expression','mode-calibration','mode-library'])$(id).disabled=blocked||(id==='show-all'&&C.shape(project,shape).posSize===0);
     $('save-draft').disabled=uiBusy;
@@ -86,7 +92,10 @@
       const id=Number(row.dataset.id),l=limits().get(id),entry=C.shape(project,shape).positions.find(p=>p.id===id), valid=l&&!l.error;
       row.querySelector('input[type=checkbox]').disabled=blocked;
       for(const input of row.querySelectorAll('input[type=number],input[type=range]'))input.disabled=blocked||!entry||!valid;
-      const button=row.querySelector('.trial');button.disabled=(!pointer||pointer.id!==id)&&(blocked||!entry||!valid||!connected()||!ctrl.ready||C.NECK.has(id)||(entry&&valid&&(entry.position<l.min||entry.position>l.max)));
+      const button=row.querySelector('.trial'),move=row.querySelector('.move'),active=trialRun?.id===id,start=C.NEUTRAL,badStart=valid&&(start<l.min||start>l.max),badEnd=entry&&valid&&(entry.position<l.min||entry.position>l.max);
+      const activeCycle=active&&trialRun.kind==='cycle',activeMove=active&&trialRun.kind==='once',stopping=ctrl.phase==='stopping',unavailable=blocked||!entry||!valid||!connected()||!ctrl.ready||C.NECK.has(id)||badEnd;
+      button.textContent=activeCycle?(stopping?'停止中…':'停止摆动'):'开始摆动';button.disabled=(activeCycle&&stopping)||(!activeCycle&&(unavailable||badStart));
+      move.textContent=activeMove?(stopping?'停止中…':'停止'):'运动';move.disabled=(activeMove&&stopping)||(!activeMove&&unavailable);
       const feedback=row.querySelector('.feedback');if(l?.position!==undefined)feedback.textContent=`当前 ${l.position}`;
     }
   }
@@ -97,12 +106,12 @@
     $('shape-name').hidden=library;$('expression-name').hidden=!library;$('expression-name').value=library?s.name:'';
     $('add-expression').hidden=!library;$('show-all-label').hidden=library;$('export').hidden=library;
     text('save-draft',library?'保存表情库':'保存草稿');text('aside-label',library?'综合表情库':'52个基础表情');
-    text('position-heading',library?'固定位置':'端点位置');
-    text('footnote',library?'设置位置后保存当前表情；退出前请保存表情库。':'设置位置后保存当前表情；退出前请保存草稿。不会修改机器头的物理限位。');
+    text('position-heading','表情位置（100%）／试摆终点');
+    text('footnote',`固定速度${CalibratorMotion.POLICY.speed}计数/秒。“运动”到终点后结束；“开始摆动”在固定中位2047与终点之间往返。点击停止后等待停稳。`);
     for(const m of ['calibration','library']){$(`mode-${m}`).classList.toggle('active',m===mode);$(`mode-${m}`).setAttribute('aria-pressed',String(m===mode));}
     renderNav();renderRows();renderStatus();
   }
-  function stopTrial() { const active=pointer||ctrl.operation;pointer=null;if(active)ctrl.stop().catch(fail); }
+  function stopTrial() { if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;if(ctrl.operation||ctrl.busy)ctrl.stop().catch(fail); }
   function cacheLimits() {
     if(connected())project.limits=[...ctrl.states.values()].filter(s=>!s.error).map(s=>({id:s.id,min:s.min,max:s.max}));
   }
@@ -144,10 +153,21 @@
     // The operator chooses the USB adapter; no device is selected automatically.
     const port=await navigator.serial.requestPort();await ctrl.connect(port);cacheLimits();renderAll();
   });
-  $('stop').onclick=()=>{pointer=null;ctrl.stop().catch(fail);};
-  window.addEventListener('pointerup',stopTrial);window.addEventListener('blur',stopTrial);
+  $('home').onclick=e=>task(async()=>{
+    const key={active:true};homeRun=key;let lastBeat=performance.now();
+    const held=()=>homeRun===key&&key.active&&document.visibilityState==='visible'&&performance.now()-lastBeat<350;
+    const beat=()=>{if(homeRun===key&&key.active){lastBeat=performance.now();requestAnimationFrame(beat);}};beat();
+    try{
+      if(trialRun)trialRun.active=false;await ctrl.stop();
+      if(!held()){ctrl.note('回中已取消。');return;}
+      if(!ctrl.ready)throw new Error(ctrl.motionFault||'请先连接并读完物理限位');
+      await ctrl.home(held,{trusted:e.isTrusted});
+    }finally{key.active=false;if(homeRun===key)homeRun=null;}
+  });
+  $('stop').onclick=stopTrial;
+  window.addEventListener('blur',stopTrial);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')stopTrial();});
-  window.addEventListener('pagehide',()=>{pointer=null;ctrl.cancelled=true;});
+  window.addEventListener('pagehide',()=>{if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;ctrl.cancelled=true;});
   window.addEventListener('beforeunload',e=>{if(needsDownload||Object.entries(slots).some(([m,s])=>m!==mode&&s.needsDownload)){e.preventDefault();e.returnValue='';}});
   globalThis.CalibratorApp={get project(){return project;},get shape(){return shape;},ctrl,limits};
   renderAll();

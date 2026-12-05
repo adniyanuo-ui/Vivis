@@ -29,7 +29,7 @@ from vivis.runtime.robot import Robot
 class WebCalibratorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.folder=ROOT/'outputs/calibration_tests/endpoint_0_2_1';cls.folder.mkdir(parents=True,exist_ok=True)
+        cls.folder=ROOT/'outputs/calibration_tests/endpoint_0_2_2';cls.folder.mkdir(parents=True,exist_ok=True)
         cls.package=cls.folder/'client';cls.archive=build(cls.package);cls.browser=Browser(cls.folder)
         cls.rows=json.loads((ROOT/'web/calibrator/examples/模拟设备范围.json').read_text())['axes']
         cls.rows=[dict(a,id=45) if a['id']==36 else a for a in cls.rows]
@@ -47,7 +47,7 @@ class WebCalibratorTests(unittest.TestCase):
     def test_01_data_protocol_and_manual_motion(self):
         results=self.browser.evaluate((ROOT/'web/calibrator/tests.js').read_text())
         (self.folder/'javascript_results.json').write_text(json.dumps(results,ensure_ascii=False,indent=2))
-        self.assertGreaterEqual(len(results),33)
+        self.assertGreaterEqual(len(results),48)
         for r in results:
             with self.subTest(case=r['name']):self.assertTrue(r['ok'],r.get('error'))
 
@@ -86,7 +86,7 @@ class WebCalibratorTests(unittest.TestCase):
         screenshot=b.call('Page.captureScreenshot',dict(format='png',captureBeyondViewport=False));(self.folder/'client.png').write_bytes(base64.b64decode(screenshot['data']))
 
     def test_04_packet_parity_and_zip_contains_only_required_files(self):
-        records=self.browser.evaluate("(()=>{const rows=[];for(const id of [0,2,31,45,253])for(const position of [0,2047,4095])for(const speed of [1,30,60])rows.push({id,position,speed,raw:[...CalibratorIO.packet(254,131,[42,6,id,...CalibratorIO.bytes16(position),0,0,...CalibratorIO.bytes16(speed)])]});return rows})()")
+        records=self.browser.evaluate("(()=>{const rows=[];for(const id of [0,2,31,45,253])for(const position of [0,2047,4095])for(const speed of [1,30,60,300])rows.push({id,position,speed,raw:[...CalibratorIO.packet(254,131,[42,6,id,...CalibratorIO.bytes16(position),0,0,...CalibratorIO.bytes16(speed)])]});return rows})()")
         for r in records:self.assertEqual(r['raw'],list(goal_packet({r['id']:r['position']},{r['id']:r['speed']})))
         with zipfile.ZipFile(self.archive) as z:
             names=z.namelist();self.assertEqual(len(names),5)
@@ -160,7 +160,7 @@ class WebCalibratorTests(unittest.TestCase):
         finally:server.shutdown();server.server_close();thread.join(timeout=3)
         self.assertFalse([e for e in self.browser.events if e.get('method')=='Runtime.exceptionThrown'])
 
-    def test_09_real_pointer_preview_is_explicit_and_stops_on_release(self):
+    def test_09_real_click_cycles_until_second_click_stops(self):
         self.open();b=self.browser
         b.evaluate('CalibratorApp.ctrl.options.probeTimeoutMs=2;globalThis.testPort=new CalibratorDemo.DemoPort();navigator.serial.requestPort=async()=>testPort')
         def click(selector,hold=0):
@@ -169,18 +169,28 @@ class WebCalibratorTests(unittest.TestCase):
             if hold:time.sleep(hold)
             b.call('Input.dispatchMouseEvent',dict(type='mouseReleased',button='left',clickCount=1,**point))
         click('#connect')
-        end=time.monotonic()+10
+        end=time.monotonic()+20
         while not b.evaluate('CalibratorApp.ctrl.ready&&!CalibratorApp.ctrl.busy') and time.monotonic()<end:time.sleep(.05)
-        self.assertTrue(b.evaluate('CalibratorApp.ctrl.ready'));self.assertEqual(b.evaluate('testPort.writes.length'),0)
+        self.assertTrue(b.evaluate('CalibratorApp.ctrl.ready'),b.evaluate('({ready:CalibratorApp.ctrl.ready,busy:CalibratorApp.ctrl.busy,message:CalibratorApp.ctrl.message,error:document.getElementById("error").textContent})'));self.assertEqual(b.evaluate('testPort.writes.length'),0)
         b.evaluate("document.querySelector('tr[data-id=\"2\"] input[type=checkbox]').click()")
         time.sleep(.03)
-        b.evaluate("const endpoint=document.querySelector('input[data-position=\"2\"]');endpoint.value=2200;endpoint.dispatchEvent(new Event('change'))")
+        b.evaluate("const endpoint=document.querySelector('input[data-position=\"2\"]');endpoint.value=2053;endpoint.dispatchEvent(new Event('change'))")
         self.assertEqual(b.evaluate('testPort.writes.length'),0)
-        click('[data-trial="2"]',hold=.7)
+        self.assertEqual(b.evaluate("document.querySelector('[data-start=\"2\"]').textContent"),'2047（固定）')
+        click('[data-trial="2"]')
+        end=time.monotonic()+6
+        while time.monotonic()<end:
+            reversed_=b.evaluate("(()=>{const goals=testPort.writes.filter(w=>w.address===42).map(w=>CalibratorIO.u16(w.values,0));const end=goals.indexOf(2053);return end>=0&&goals.slice(end+1).includes(2047)})()")
+            if reversed_:break
+            time.sleep(.05)
+        self.assertTrue(reversed_,'Expected 2047→2053→2047, not a one-shot movement')
+        self.assertTrue(b.evaluate('!!CalibratorApp.ctrl.operation'))
+        self.assertEqual(b.evaluate("document.querySelector('[data-trial=\"2\"]').textContent"),'停止摆动')
+        click('[data-trial="2"]')
         end=time.monotonic()+5
         while b.evaluate('!!CalibratorApp.ctrl.operation') and time.monotonic()<end:time.sleep(.03)
         result=b.evaluate('({position:CalibratorIO.u16(testPort.devices.get(2).b,56),speed:CalibratorIO.u16(testPort.devices.get(2).b,46),writes:testPort.writes.length,eeprom:testPort.writes.some(w=>w.address<40),other:testPort.writes.some(w=>w.id!==2)})')
-        self.assertGreater(result['position'],2047);self.assertLess(result['position'],2200);self.assertEqual(result['speed'],600)
+        self.assertGreaterEqual(result['position'],2047);self.assertLessEqual(result['position'],2053);self.assertEqual(result['speed'],600)
         self.assertFalse(result['eeprom']);self.assertFalse(result['other'])
         time.sleep(.2);self.assertEqual(b.evaluate('testPort.writes.length'),result['writes'])
         b.evaluate('CalibratorApp.ctrl.disconnect()')
@@ -233,6 +243,79 @@ class WebCalibratorTests(unittest.TestCase):
         self.assertEqual(edited['remaining'],[dict(id=2,position=2100)]);self.assertEqual(edited['length'],7)
         self.assertEqual(edited['images'],0);self.assertEqual(edited['serial'],0);self.assertIsNone(edited['error'])
         screenshot=b.call('Page.captureScreenshot',dict(format='png',captureBeyondViewport=False));(self.folder/'library.png').write_bytes(base64.b64decode(screenshot['data']))
+
+    def test_11_move_precedes_cycle_and_automatically_finishes_at_endpoint(self):
+        self.open();b=self.browser
+        result=b.evaluate("""(async()=>{
+          const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms));
+          CalibratorApp.ctrl.options.probeTimeoutMs=2;const port=new CalibratorDemo.DemoPort();await CalibratorApp.ctrl.connect(port);$('new').click();await pause(20);
+          document.querySelector('tr[data-id="2"] input[type=checkbox]').click();await pause(20);
+          const end=document.querySelector('input[data-position="2"]');end.value=2060;end.dispatchEvent(new Event('change'));
+          const move=document.querySelector('[data-move="2"]'),cycle=document.querySelector('[data-trial="2"]'),a=move.getBoundingClientRect(),b=cycle.getBoundingClientRect();
+          const layout=a.right<=b.left&&Math.abs(a.y-b.y)<1&&move.parentElement.children[0]===move;
+          move.click();await pause(5);const running=move.textContent==='停止'&&cycle.disabled;
+          for(let i=0;i<100&&CalibratorApp.ctrl.operation;i++)await pause(30);
+          return {layout,running,finished:!CalibratorApp.ctrl.operation,text:move.textContent,position:CalibratorIO.u16(port.devices.get(2).b,56),speed:CalibratorIO.u16(port.devices.get(2).b,46),error:$('error').hidden?null:$('error').textContent,goals:port.writes.filter(w=>w.address===42).map(w=>CalibratorIO.u16(w.values,4))};
+        })()""")
+        self.assertTrue(result['layout']);self.assertTrue(result['running']);self.assertTrue(result['finished']);self.assertEqual(result['text'],'运动')
+        self.assertLessEqual(abs(result['position']-2060),1);self.assertEqual(result['speed'],600);self.assertIsNone(result['error'])
+        self.assertTrue(result['goals']);self.assertEqual(set(result['goals']),{300})
+
+    def test_12_losing_focus_cancels_cycle_and_neutral_is_not_editable(self):
+        self.open();b=self.browser
+        result=b.evaluate("""(async()=>{
+          const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms));
+          CalibratorApp.ctrl.options.probeTimeoutMs=2;const port=new CalibratorDemo.DemoPort();await CalibratorApp.ctrl.connect(port);$('new').click();await pause(20);
+          document.querySelector('tr[data-id="2"] input[type=checkbox]').click();await pause(20);
+          const start=document.querySelector('[data-start="2"]'),end=document.querySelector('input[data-position="2"]');const fixed=start.textContent==='2047（固定）'&&!start.querySelector('input');end.value=2100;end.dispatchEvent(new Event('change'));
+          const reopened=CalibratorCore.importData(JSON.stringify(CalibratorApp.project),'draft.json'),savedStart=reopened.previewStarts??null;
+          document.querySelector('[data-trial="2"]').click();for(let i=0;i<80&&!port.writes.length;i++)await pause(10);
+          window.dispatchEvent(new Event('blur'));for(let i=0;i<100&&CalibratorApp.ctrl.operation;i++)await pause(30);
+          const count=port.writes.length;await pause(150);
+          return {fixed,savedStart,stopped:!CalibratorApp.ctrl.operation,speed:CalibratorIO.u16(port.devices.get(2).b,46),unchanged:count===port.writes.length,error:$('error').hidden?null:$('error').textContent};
+        })()""")
+        self.assertEqual(result,dict(fixed=True,savedStart=None,stopped=True,speed=600,unchanged=True,error=None))
+
+    def test_13_home_header_is_shared_and_stops_current_action_before_homing(self):
+        self.open();b=self.browser
+        result=b.evaluate("""(async()=>{
+          const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms));
+          CalibratorApp.ctrl.options.probeTimeoutMs=2;const port=new CalibratorDemo.DemoPort({devices:CALIBRATOR_TEST_DEVICES.filter(d=>d.id===2)});await CalibratorApp.ctrl.connect(port);$('new').click();await pause(20);
+          const connect=$('connect'),home=$('home'),stop=$('stop'),r=home.getBoundingClientRect();
+          const layout=connect.nextElementSibling===home&&home.nextElementSibling===stop&&Math.abs(r.y-connect.getBoundingClientRect().y)<1;
+          document.querySelector('tr[data-id="2"] input[type=checkbox]').click();await pause(20);
+          const end=document.querySelector('input[data-position="2"]');end.value=2100;end.dispatchEvent(new Event('change'));
+          document.querySelector('[data-trial="2"]').click();for(let i=0;i<200&&CalibratorApp.ctrl.phase!=='moving';i++)await pause(10);
+          home.click();for(let i=0;i<800&&(CalibratorApp.ctrl.operation||CalibratorApp.ctrl.busy||home.disabled);i++)await pause(20);
+          const homed=CalibratorApp.ctrl.message.includes('已回中位'),position=CalibratorIO.u16(port.devices.get(2).b,56),speed=CalibratorIO.u16(port.devices.get(2).b,46),error=$('error').hidden?null:$('error').textContent;
+          $('mode-library').click();await pause(30);const shared=!home.disabled&&document.querySelectorAll('#home').length===1;
+          return {layout,homed,position,speed,shared,error};
+        })()""")
+        self.assertEqual(result,dict(layout=True,homed=True,position=2047,speed=600,shared=True,error=None))
+
+    def test_14_home_quintic_matches_authoritative_runtime(self):
+        from vivis.runtime.homing import smooth_home_targets
+        starts={2:2547,32:1900,33:2123,34:2300};duration,at=smooth_home_targets(starts,{sid:2047 for sid in starts},60)
+        times=[0,.1,1,duration/2,duration,duration+1]
+        result=self.browser.evaluate("(()=>{const p=CalibratorMotion.homePath(new Map("+json.dumps(list(starts.items()))+"));return {duration:p.duration,targets:"+json.dumps(times)+".map(t=>Object.fromEntries(p.at(t)))};})()")
+        self.assertAlmostEqual(result['duration'],duration)
+        for t,row in zip(times,result['targets']):
+            expected=at(t)
+            for sid,position in row.items():self.assertLessEqual(abs(position-expected[int(sid)]),.5)
+
+    def test_15_focus_loss_during_stop_does_not_start_a_delayed_home(self):
+        self.open();b=self.browser
+        result=b.evaluate("""(async()=>{
+          const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms));
+          CalibratorApp.ctrl.options.probeTimeoutMs=2;const port=new CalibratorDemo.DemoPort({devices:CALIBRATOR_TEST_DEVICES.filter(d=>d.id===2),settleMs:200});await CalibratorApp.ctrl.connect(port);$('new').click();await pause(20);
+          document.querySelector('tr[data-id="2"] input[type=checkbox]').click();await pause(20);
+          const end=document.querySelector('input[data-position="2"]');end.value=2100;end.dispatchEvent(new Event('change'));
+          document.querySelector('[data-trial="2"]').click();for(let i=0;i<200&&CalibratorApp.ctrl.phase!=='moving';i++)await pause(10);
+          $('home').click();window.dispatchEvent(new Event('blur'));await pause(1000);
+          for(let i=0;i<100&&CalibratorApp.ctrl.operation;i++)await pause(20);
+          return {homing:port.writes.some(w=>w.address===42&&CalibratorIO.u16(w.values,4)===60),cancelled:CalibratorApp.ctrl.message.includes('回中已取消'),stopped:!CalibratorApp.ctrl.operation,error:$('error').hidden?null:$('error').textContent};
+        })()""")
+        self.assertEqual(result,dict(homing=False,cancelled=True,stopped=True,error=None))
 
 
 if __name__=='__main__':unittest.main()

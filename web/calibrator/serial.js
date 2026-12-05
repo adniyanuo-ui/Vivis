@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const C = globalThis.CalibratorCore;
+  const PREVIEW_SPEED=300;
   class Cancelled extends Error {}
   class SerialFault extends Error {}
   class ReadFailure extends SerialFault {}
@@ -21,7 +22,15 @@
     if (raw[4] !== 0x83 || raw[2] !== 254 || !C.IDS.includes(raw[7])) throw new Error('拒绝非白名单指令');
     const address = raw[5], count = raw[6];
     if (address === 40 && count === 1 && raw.length === 10 && [0, 1].includes(raw[8])) return;
-    if (address === 42 && count === 6 && raw.length === 15 && u16(raw, 8) <= 4095 && u16(raw, 10) === 0 && u16(raw, 12) >= 1 && u16(raw, 12) <= 60) return;
+    if (address === 42 && count === 6 && raw.length >= 15 && (raw.length-8)%7===0 && (raw.length-8)/7<=35) {
+      const ids=new Set();
+      for(let offset=7;offset<raw.length-1;offset+=7) {
+        const id=raw[offset];
+        if(!C.IDS.includes(id)||ids.has(id)||u16(raw,offset+1)>4095||u16(raw,offset+3)!==0||u16(raw,offset+5)<1||u16(raw,offset+5)>PREVIEW_SPEED)throw new Error('拒绝无效的同步位置指令');
+        ids.add(id);
+      }
+      return;
+    }
     if (address === 46 && count === 2 && raw.length === 11 && restore?.id === raw[7] && restore?.speed === u16(raw, 8)) return;
     throw new Error('拒绝EEPROM或未核验的RAM写入');
   }
@@ -62,7 +71,7 @@
         if (this.buffer[0] !== 255 || this.buffer[1] !== 255) { this.buffer.shift(); continue; }
         if (this.buffer.length < 4) return;
         const length = this.buffer[3] + 4;
-        if (length < 6 || length > 32) {
+        if (length < 6 || length > 253) {
           const p=this.pending;
           if(p&&!p.probe&&this.buffer[2]===p.id)return this.rejectRead(new ReadFailure(`舵机通信异常（ID${p.id}），请重新连接`),{received:this.buffer.slice(),command:[...p.command]});
           return this.fail(new SerialFault('串口数据异常，请重新连接'));
@@ -166,15 +175,15 @@
     async snapshot(id, permit = null) {
       const config = await this.chunks(id, 0, 40, permit), ram = await this.chunks(id, 40, 31, permit);
       return {id, deviceId: config[5], model: u16(config, 3), mode: config[33], min: u16(config, 9), max: u16(config, 11),
-        maxTemperature: config[13], maxVoltage: config[14], minVoltage: config[15],
+        maxTemperature: config[13], maxVoltage: config[14], minVoltage: config[15], fineSpeed:!!(config[18]&4),
         torque: ram[0], acceleration: ram[1], goal: u16(ram, 2), speed: u16(ram, 6),
-        position: u16(ram, 16), load: u16(ram, 20), voltage: ram[22], temperature: ram[23],
+        position: u16(ram, 16), measuredSpeedRaw:u16(ram,18)&32767, positionTolerance:Math.min(5,Math.max(1,config[26],config[27])), load: u16(ram, 20), voltage: ram[22], temperature: ram[23],
         status: ram[25], moving: ram[26], current: u16(ram, 29),
         source: this.simulated ? 'demo' : 'serial', readAt: new Date().toISOString(), stamp: performance.now()};
     }
     async feedback(id, permit = null) {
       const a = await this.chunks(id, 56, 8, permit), b = await this.read(id, 65, 2, permit);
-      return {position: u16(a, 0), load: u16(a, 4), voltage: a[6], temperature: a[7], status: b[0], moving: b[1], stamp: performance.now()};
+      return {position: u16(a, 0), measuredSpeedRaw:u16(a,2)&32767, load: u16(a, 4), voltage: a[6], temperature: a[7], status: b[0], moving: b[1], stamp: performance.now()};
     }
     async sync(id, address, values, permit, restore = null) {
       const raw = packet(254, 0x83, [address, values.length, id, ...values]);
@@ -182,11 +191,25 @@
       return this.enqueue(() => this.transmit(raw, permit, restore), permit);
     }
     async goal(id, position, speed, permit) {
-      C.integer(position, 0, 4095, '目标'); C.integer(speed, 1, 60, '临时低速');
+      C.integer(position, 0, 4095, '目标'); C.integer(speed, 1, PREVIEW_SPEED, '试摆速度');
       await this.sync(id, 42, [...bytes16(position), 0, 0, ...bytes16(speed)], permit);
       const data = await this.chunks(id, 42, 6, permit);
       if (u16(data, 0) !== position || u16(data, 2) !== 0 || u16(data, 4) !== speed) {
         const error = new SerialFault('位置／速度写入未能独立读回，停止本次控制'); this.fail(error); throw error;
+      }
+    }
+    async goals(targets,speed,permit) {
+      C.integer(speed,1,PREVIEW_SPEED,'运动速度');
+      if(!(targets instanceof Map)||!targets.size||targets.size>35)throw new Error('同步舵机数量无效');
+      const params=[42,6];
+      for(const [id,position] of targets){C.integer(id,0,253,'ID');C.integer(position,0,4095,'目标');params.push(id,...bytes16(position),0,0,...bytes16(speed));}
+      const raw=packet(254,0x83,params);allowed(raw);
+      await this.enqueue(()=>this.transmit(raw,permit),permit);
+      for(const [id,position] of targets) {
+        const data=await this.chunks(id,42,6,permit);
+        if(u16(data,0)!==position||u16(data,2)!==0||u16(data,4)!==speed) {
+          const error=new SerialFault(`ID${id}同步位置／速度写入未能读回`);this.fail(error);throw error;
+        }
       }
     }
     async torque(id, value, permit) {
@@ -218,5 +241,5 @@
       const result = {confirmed: errors.length === 0, errors}; this.event('closed', result); return result;
     }
   }
-  globalThis.CalibratorIO = {Bus, Cancelled, SerialFault, packet, allowed, u16, bytes16};
+  globalThis.CalibratorIO = {Bus, Cancelled, SerialFault, packet, allowed, u16, bytes16,PREVIEW_SPEED};
 })();

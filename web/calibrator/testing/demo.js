@@ -3,16 +3,17 @@
   'use strict';
   const I = globalThis.CalibratorIO;
   class DemoPort {
-    constructor({delayMs = 1, echo = true, devices = globalThis.CALIBRATOR_TEST_DEVICES} = {}) {
+    constructor({delayMs = 1, echo = true, settleMs = 0, devices = globalThis.CALIBRATOR_TEST_DEVICES} = {}) {
       this.simulated = true; this.delayMs = delayMs; this.echo = echo; this.tx = []; this.writes = [];
       this.devices = new Map(); this.closed = true; this.dropNext = false; this.corruptNext = false; this.wrongIdNext = false;
       this.dropReads=0;this.corruptReads=0;
+      this.settleMs=settleMs;
       for (const row of devices) {
         const b = new Uint8Array(71); const set = (i, v) => b.set(I.bytes16(v), i);
         set(3, row.model); b[5] = row.id; b[6] = 0; b[8] = 1; set(9, row.min); set(11, row.max);
-        b[13] = 80; b[14] = 90; b[15] = 40; b[33] = 0; b[40] = 0; b[41] = row.id === 32 ? 128 : 0;
+        b[13] = 80; b[14] = 90; b[15] = 40; b[18]=4; b[33] = 0; b[40] = 0; b[41] = row.id === 32 ? 128 : 0;
         set(42, 2047); set(46, 600); b[55] = 1; set(56, 2047); b[62] = 72; b[63] = 28;
-        this.devices.set(row.id, {b, position: 2047, last: performance.now()});
+        this.devices.set(row.id, {b, position: 2047, last: performance.now(),settleUntil:0});
       }
     }
     async open() {
@@ -25,16 +26,22 @@
       const now = performance.now(), dt = Math.max(0, (now - d.last) / 1000); d.last = now;
       const goal = I.u16(d.b, 42), step = Math.max(1, I.u16(d.b, 46)) * dt;
       if (d.b[40]) d.position += Math.sign(goal - d.position) * Math.min(Math.abs(goal - d.position), step);
-      d.b.set(I.bytes16(Math.round(d.position)), 56); d.b[66] = d.b[40] && Math.abs(goal - d.position) > 1 ? 1 : 0;
+      d.b.set(I.bytes16(Math.round(d.position)), 56); d.b[66] = d.b[40] && (Math.abs(goal - d.position) > 1 || now<d.settleUntil) ? 1 : 0;
+      const velocity=d.b[40]&&Math.abs(goal-d.position)>1?Math.max(1,I.u16(d.b,46)):0;
+      d.b.set(I.bytes16(velocity|(velocity&&goal<d.position?32768:0)),58);
     }
     async command(input) {
       const raw = Uint8Array.from(input); this.tx.push([...raw]);
       if ((raw.slice(2).reduce((a, b) => a + b, 0) & 255) !== 255) throw new Error('虚拟设备收到损坏报文');
       if (raw[4] === 0x83) {
-        const address = raw[5], count = raw[6], id = raw[7], d = this.devices.get(id);
-        if (!d || ![40, 42, 46].includes(address)) throw new Error('虚拟设备拒绝未知写入');
-        this.update(d); d.b.set(raw.slice(8, 8 + count), address);
-        this.writes.push({id, address, values: [...raw.slice(8, 8 + count)]});
+        const address = raw[5], count = raw[6];
+        for(let offset=7;offset<raw.length-1;offset+=count+1) {
+          const id=raw[offset],d=this.devices.get(id);
+          if (!d || ![40, 42, 46].includes(address)) throw new Error('虚拟设备拒绝未知写入');
+          this.update(d); d.b.set(raw.slice(offset+1,offset+1+count), address);
+          if(address===42)d.settleUntil=performance.now()+this.settleMs;
+          this.writes.push({id, address, values: [...raw.slice(offset+1,offset+1+count)]});
+        }
         if (this.echo) setTimeout(() => { if (!this.closed && this.rx) this.rx.enqueue(raw); }, this.delayMs);
         return;
       }

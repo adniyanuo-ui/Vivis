@@ -6,6 +6,7 @@
   const IDS = Array.from({length: 254}, (_, i) => i);
   const DEFAULT_IDS = Array.from({length: 35}, (_, i) => i + 2);
   const NECK = new Set([32, 33, 34]);
+  const NEUTRAL = 2047;
   const clone = value => JSON.parse(JSON.stringify(value));
   const integer = (v, lo, hi, label) => {
     if (!Number.isInteger(v) || v < lo || v > hi) throw new Error(`${label}必须是${lo}—${hi}的整数`);
@@ -171,5 +172,5 @@
     if(!p.name.trim())throw new Error('请先填写表情库文件名，例如“小翌表情库12.3”');
     return validate(p);
   }
-  globalThis.CalibratorCore = {SCHEMA,LIBRARY_SCHEMA,IDS,DEFAULT_IDS,NECK,clone,integer,parseJSON,names,blank,blankLibrary,isLibrary,entries,key,saved,rename,addExpression,validate,calibration,importData,shape,setEntry,boundsError,saveShape,runtime,visibleIds,libraryFile};
+  globalThis.CalibratorCore = {SCHEMA,LIBRARY_SCHEMA,IDS,DEFAULT_IDS,NECK,NEUTRAL,clone,integer,parseJSON,names,blank,blankLibrary,isLibrary,entries,key,saved,rename,addExpression,validate,calibration,importData,shape,setEntry,boundsError,saveShape,runtime,visibleIds,libraryFile};
 })();

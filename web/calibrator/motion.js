@@ -1,11 +1,20 @@
-/* One explicitly held single-axis preview; no EEPROM or pose automation. */
+/* User-started endpoint motion and guarded neutral return; RAM writes only. */
 (() => {
   'use strict';
   const C = CalibratorCore, I = CalibratorIO, sleep = ms => new Promise(r => setTimeout(r,ms));
+  const POLICY=Object.freeze({speed:I.PREVIEW_SPEED,maxSegmentSeconds:.1,pollMs:20,settleTimeoutMs:1500,settleIntervalMs:90,settleSamples:3,settleSpread:2,endpointPauseMs:250,progressTimeoutMs:2500});
+  const HOME=Object.freeze({speed:60,excluded:Object.freeze([9,24]),nearNeutralTolerance:5});
+  // Same common-duration quintic used by runtime/homing.py; endpoint mapping
+  // remains authoritative in Python and is not reimplemented here.
+  function homePath(start) {
+    const duration=Math.max(1,1.875*Math.max(...[...start.values()].map(p=>Math.abs(C.NEUTRAL-p)))/HOME.speed);
+    return {duration,at:elapsed=>{const u=Math.max(0,Math.min(1,elapsed/duration)),blend=u*u*u*(10+u*(-15+6*u));return new Map([...start].map(([id,p])=>[id,Math.round(p+(C.NEUTRAL-p)*blend)]));}};
+  }
   class Controller {
     constructor(changed = () => {}, options = {}) {
       this.changed=changed; this.options=options; this.bus=null; this.states=new Map();
       this.busy=false; this.epoch=0; this.operation=null; this.cancelled=false; this.ready=false;
+      this.phase='idle';this.motionFault='';this.pendingRestores=new Map();
       this.message='请连接机器头，读取舵机ID和物理限位。';
     }
     note(message) { this.message=message; this.changed(); }
@@ -19,7 +28,7 @@
     }
     async connect(port) {
       await this.disconnect(); this.states.clear(); this.ready=false; this.busy=true; const token=++this.epoch;
-      this.bus=new I.Bus(port,{...this.options,onFault:e=>{this.epoch++;this.ready=false;this.cancelled=true;this.note(`串口异常：${e.message}，请重新连接`);}});
+      this.bus=new I.Bus(port,{...this.options,onFault:e=>{this.epoch++;this.ready=false;this.cancelled=true;this.phase='fault';this.note(`串口异常：${e.message}，请重新连接`);}});
       try {
         await this.bus.open(); const permit=this.valid(token), found=[];
         for (const id of C.IDS) {
@@ -36,6 +45,7 @@
           this.note(`正在读取物理限位 ${this.states.size}/${found.length}…`);
         }
         this.ready=[...this.states.values()].some(s=>!s.error);
+        this.motionFault='';this.phase='idle';
         this.note(`已读取${this.states.size}个舵机；连接只读，没有发送运动指令。`);
       } catch(e) {
         this.ready=false;this.epoch++;
@@ -45,58 +55,189 @@
         this.note(`连接未完成：${e.message}`);throw e;
       } finally { this.busy=false;this.changed(); }
     }
-    async feedback(id,permit) {
+    async feedback(id,permit,position=true) {
       const s={...this.states.get(id),...await this.bus.feedback(id,permit)};
-      this.health(s);this.states.set(id,s);this.changed();return s;
+      this.health(s,position);this.states.set(id,s);this.changed();return s;
     }
-    preview(id,getTarget,held,action) {
-      if (!(action?.trusted || this.bus?.simulated)) return Promise.reject(new Error('请直接按住试摆按钮'));
-      if (this.busy || !this.ready) return Promise.reject(new Error('请先连接并读完物理限位'));
+    rememberSpeed(s,temporarySpeed) {
+      let records=this.pendingRestores.get(this.bus.port);if(!records){records=new Map();this.pendingRestores.set(this.bus.port,records);}
+      const pending=records.get(s.id),same=pending&&pending.model===s.model&&pending.min===s.min&&pending.max===s.max&&s.speed===pending.temporarySpeed;
+      const owner={id:s.id,speed:same?pending.speed:s.speed,temporarySpeed,model:s.model,min:s.min,max:s.max};
+      records.set(s.id,owner);this.bus.originalSpeeds.set(s.id,owner.speed);return owner;
+    }
+    preview(id,getTarget,held,action={}) {
+      if (!(action.trusted || this.bus?.simulated)) return Promise.reject(new Error('请直接点击运动按钮'));
+      if (this.busy || !this.ready) return Promise.reject(new Error(this.motionFault||'请先连接并读完物理限位'));
       if (C.NECK.has(id)) return Promise.reject(new Error('颈部为耦合机构，本版仅记录端点，实际调试使用厂家工具'));
-      this.busy=true;this.cancelled=false;const token=++this.epoch;
-      const work=this.runPreview(id,getTarget,held,token).finally(()=>{this.busy=false;this.operation=null;this.changed();});
+      this.busy=true;this.cancelled=false;this.phase='preparing';const token=++this.epoch;
+      const work=this.runPreview(id,getTarget,held,token,action).finally(()=>{this.busy=false;this.operation=null;if(this.phase!=='fault')this.phase='idle';this.changed();});
       this.operation=work;return work;
     }
-    async runPreview(id,getTarget,held,token) {
-      const valid=this.valid(token), permit=()=>valid()&&!this.cancelled&&held(); let owner=null;
+    async waitForStop(id,permit,target=null) {
+      const started=performance.now(),positions=[];
+      while(performance.now()-started<POLICY.settleTimeoutMs) {
+        if(!permit())throw new I.Cancelled('旧请求已撤销');
+        const s=await this.feedback(id,permit);
+        this.bus.event('settle_sample',{id,position:s.position,moving:s.moving,measured_speed_raw:s.measuredSpeedRaw,elapsed_ms:Math.round(performance.now()-started)});
+        if(performance.now()-started>=POLICY.settleTimeoutMs)break;
+        if(s.moving===0&&s.measuredSpeedRaw===0&&(target===null||Math.abs(s.position-target)<=(s.positionTolerance??1))) {
+          positions.push(s.position);if(positions.length>POLICY.settleSamples)positions.shift();
+          if(positions.length===POLICY.settleSamples&&Math.max(...positions)-Math.min(...positions)<=POLICY.settleSpread)return s;
+        } else positions.length=0;
+        await sleep(POLICY.settleIntervalMs);
+      }
+      throw new Error(`ID${id}仍未确认停稳`);
+    }
+    async runPreview(id,getTarget,held,token,action) {
+      const valid=this.valid(token), permit=()=>valid()&&!this.cancelled&&held();let owner=null,failure=null,reached=false;
       try {
         const s=await this.bus.snapshot(id,permit);this.health(s);this.states.set(id,s);
+        if(!s.fineSpeed)throw new Error(`ID${id}速度设置未经确认，请先用厂家工具检查`);
         await sleep(60);const second=await this.feedback(id,permit);
-        if (s.moving || second.moving || Math.abs(s.position-second.position)>3) throw new Error('舵机还在移动，请稍后再试');
-        C.integer(getTarget(),s.min,s.max,'端点');
+        if (s.moving || second.moving || s.measuredSpeedRaw || second.measuredSpeedRaw || Math.abs(s.position-second.position)>3) throw new Error(`ID${id}还在移动，请稍后再试`);
+        const end=C.integer(getTarget(),s.min,s.max,'表情位置'),start=action.continuous?C.integer(C.NEUTRAL,s.min,s.max,'固定中位'):second.position;
+        if(action.continuous&&start===end)throw new Error('试摆起点与表情位置相同，请调整后再开始');
         if (!permit()) throw new I.Cancelled('试摆已取消');
-        owner={id,speed:s.speed};this.bus.originalSpeeds.set(id,s.speed);
-        await this.bus.goal(id,second.position,30,permit);
+        owner=this.rememberSpeed(s,POLICY.speed);
+        await this.bus.goal(id,second.position,POLICY.speed,permit);
         if (s.torque===0) await this.bus.torque(id,1,permit);
-        let lastGoal=second.position;
-        const started=performance.now();this.note(`ID${id}低速试摆中，松手即停。`);
-        while (permit() && performance.now()-started<30000) {
-          const state=await this.feedback(id,permit),target=getTarget();C.integer(target,state.min,state.max,'端点');
-          if (lastGoal===target&&Math.abs(target-state.position)<=1&&!state.moving) break;
+        let lastGoal=second.position,target=action.continuous?start:end,lastProgress=performance.now(),bestDistance=Math.abs((action.continuous?start:end)-second.position);
+        const started=performance.now();this.phase='moving';this.note(action.continuous?`ID${id}往返摆动中，点击停止摆动结束。`:`ID${id}正在运动到表情位置。`);
+        while (permit() && (action.continuous||performance.now()-started<30000)) {
+          const state=await this.feedback(id,permit);C.integer(target,state.min,state.max,'端点');
+          if (lastGoal===target&&Math.abs(target-state.position)<=(state.positionTolerance??1)&&!state.moving&&state.measuredSpeedRaw===0) {
+            if(!action.continuous){reached=true;break;}
+            await this.waitForStop(id,permit,target);await sleep(POLICY.endpointPauseMs);if(!permit())break;
+            target=target===start?end:start;lastProgress=performance.now();bestDistance=Math.abs(target-state.position);continue;
+          }
+          if(Math.abs(target-state.position)<bestDistance){bestDistance=Math.abs(target-state.position);lastProgress=performance.now();}
+          if(performance.now()-lastProgress>POLICY.progressTimeoutMs)throw new Error(`ID${id}未继续移动，已结束试摆，请检查`);
           if (!state.moving) {
-            const next=state.position+Math.sign(target-state.position)*Math.min(6,Math.abs(target-state.position));
-            await this.bus.goal(id,next,30,permit);
+            const next=state.position+Math.sign(target-state.position)*Math.min(Math.ceil(POLICY.speed*POLICY.maxSegmentSeconds),Math.abs(target-state.position));
+            await this.bus.goal(id,next,POLICY.speed,permit);
             lastGoal=next;
           }
-          await sleep(60);
+          await sleep(POLICY.pollMs);
         }
+        if(!action.continuous&&!reached&&permit())throw new Error(`ID${id}运动超时，未到达表情位置`);
       } catch(e) {
-        if (!(e instanceof I.Cancelled)) { this.note(e.message);throw e; }
+        if (!(e instanceof I.Cancelled)) { failure=e;this.note(e.message); }
       } finally {
         if (owner && valid()) {
+          this.phase='stopping';this.note(`ID${id}正在停止，请稍候。`);
           try {
-            const s=await this.feedback(id,valid);await this.bus.goal(id,s.position,30,valid);
-            const a=await this.feedback(id,valid);await sleep(90);const b=await this.feedback(id,valid);
-            if (a.moving||b.moving||Math.abs(a.position-b.position)>2) throw new Error('尚未确认停稳');
+            const s=await this.feedback(id,valid);await this.bus.goal(id,s.position,POLICY.speed,valid);
+            await this.waitForStop(id,valid);
             await this.bus.restoreSpeed(id,owner.speed,valid);
-            this.note(`ID${id}试摆结束，保持扭矩，原速度已恢复。`);
-          } catch(e) { this.ready=false;this.note(`停止／恢复速度未能确认：${e.message}；原速度${owner.speed}，请检查后重连`); }
+            this.pendingRestores.get(this.bus.port)?.delete(id);this.motionFault='';
+            this.note(reached?`ID${id}已到达表情位置，原速度已恢复。`:`ID${id}已停止，原速度已恢复。`);
+          } catch(e) {
+            this.ready=false;this.phase='fault';this.motionFault=`ID${id}停止／恢复速度未确认：${e.message}；原速度${owner.speed}，请检查后重连`;
+            failure=new Error(failure?`${failure.message}；${this.motionFault}`:this.motionFault);this.note(this.motionFault);
+          }
         }
       }
+      if(failure){if(owner){this.ready=false;this.phase='fault';if(!this.motionFault)this.motionFault=`ID${id}运动未完成：${failure.message}；请检查后重连`;this.note(this.motionFault);}throw failure;}
+    }
+    home(held,action={}) {
+      if(!(action.trusted||this.bus?.simulated))return Promise.reject(new Error('请直接点击回中位'));
+      if(this.busy||!this.ready)return Promise.reject(new Error(this.motionFault||'请先连接并读完物理限位'));
+      this.busy=true;this.cancelled=false;this.phase='preparing';const token=++this.epoch;
+      const work=this.runHome(held,token).finally(()=>{this.busy=false;this.operation=null;if(this.phase!=='fault')this.phase='idle';this.changed();});
+      this.operation=work;return work;
+    }
+    homeHealth(s) {
+      this.health(s,false);C.integer(C.NEUTRAL,s.min,s.max,`ID${s.id}中位`);
+      // Encoder deadband near neutral is accepted, never an out-of-range goal.
+      if((s.position<s.min||s.position>s.max)&&Math.abs(s.position-C.NEUTRAL)>HOME.nearNeutralTolerance)throw new Error(`ID${s.id}当前位置超限，请先用厂家工具恢复`);
+      return s;
+    }
+    async homeFeedback(ids,permit) {
+      const states=new Map();for(const id of ids)states.set(id,this.homeHealth(await this.feedback(id,permit,false)));return states;
+    }
+    async homeStopped(ids,permit,target=null) {
+      const samples=new Map(ids.map(id=>[id,[]])),started=performance.now(),deadline=POLICY.settleTimeoutMs+ids.length*150;
+      while(performance.now()-started<deadline) {
+        const states=await this.homeFeedback(ids,permit);let settled=true;
+        for(const [id,s] of states) {
+          const points=samples.get(id);
+          if(s.moving===0&&s.measuredSpeedRaw===0&&(target===null||Math.abs(s.position-target)<=(s.positionTolerance??1))) {
+            points.push(s.position);if(points.length>POLICY.settleSamples)points.shift();
+          } else points.length=0;
+          if(points.length<POLICY.settleSamples||Math.max(...points)-Math.min(...points)>POLICY.settleSpread)settled=false;
+        }
+        if(settled&&performance.now()-started<deadline)return states;
+        await sleep(POLICY.settleIntervalMs);
+      }
+      const pending=ids.filter(id=>{const p=samples.get(id);return p.length<POLICY.settleSamples||Math.max(...p)-Math.min(...p)>POLICY.settleSpread;});
+      throw new Error(`回中停稳未确认：${(pending.length?pending:ids).map(id=>`ID${id}`).join('、')}`);
+    }
+    async runHome(held,token) {
+      const valid=this.valid(token),permit=()=>valid()&&!this.cancelled&&held(),owners=new Map();let failure=null,reached=false,taken=false;
+      const ids=[...this.states.keys()].filter(id=>!HOME.excluded.includes(id)).sort((a,b)=>a-b);
+      try {
+        if(!ids.length||ids.length>35)throw new Error('没有可回中的舵机，或数量超过支持范围');
+        const neck=ids.filter(id=>C.NECK.has(id));if(neck.length&&neck.length!==C.NECK.size)throw new Error('颈部舵机未全部连接，无法回中');
+        this.note('正在核对回中状态，请稍候。');
+        const snapshots=new Map();
+        for(const id of ids) {
+          const s=this.homeHealth(await this.bus.snapshot(id,permit));
+          if(!s.fineSpeed)throw new Error(`ID${id}速度设置不支持回中，请先用厂家工具检查`);
+          if(s.moving||s.measuredSpeedRaw)throw new Error(`ID${id}还在移动，请稍后回中`);
+          this.states.set(id,s);snapshots.set(id,s);
+        }
+        const states=await this.homeFeedback(ids,permit),start=new Map();
+        for(const [id,s] of states) {
+          if(s.moving||s.measuredSpeedRaw||Math.abs(s.position-snapshots.get(id).position)>3)throw new Error(`ID${id}还未停稳，请稍后回中`);
+          start.set(id,Math.max(s.min,Math.min(s.max,s.position)));
+        }
+        if(!permit())throw new I.Cancelled('回中已取消');
+        for(const s of snapshots.values())owners.set(s.id,this.rememberSpeed(s,HOME.speed));
+        // Prime ALL goals and read them back before enabling a disabled axis.
+        // The three neck axes always share one synchronized trajectory packet.
+        taken=true;await this.bus.goals(start,HOME.speed,permit);
+        for(const [id,s] of states)if(s.torque===0)await this.bus.torque(id,1,permit);
+        this.phase='moving';this.note('正在回中位，点击停止可结束。');
+        const path=homePath(start),deadline=performance.now()+Math.max(30000,(path.duration*20+10)*1000),step=Math.ceil(HOME.speed*POLICY.maxSegmentSeconds);
+        let elapsed=0,lastProgress=performance.now(),best=Infinity,neutralSent=[...start.values()].every(p=>p===C.NEUTRAL);
+        while(permit()&&performance.now()<deadline) {
+          const current=await this.homeFeedback(ids,permit),distance=Math.max(...[...current.values()].map(s=>Math.abs(C.NEUTRAL-s.position)));
+          if(distance<best){best=distance;lastProgress=performance.now();}
+          if(neutralSent&&[...current.values()].every(s=>!s.moving&&!s.measuredSpeedRaw&&Math.abs(C.NEUTRAL-s.position)<=(s.positionTolerance??1))) {await this.homeStopped(ids,permit,C.NEUTRAL);reached=true;break;}
+          if(performance.now()-lastProgress>15000)throw new Error('回中位置未继续变化，请检查机器头');
+          if([...current.values()].some(s=>s.moving||s.measuredSpeedRaw)){await sleep(POLICY.pollMs);continue;}
+          let next=Math.min(path.duration,elapsed+.1),targets=path.at(next);
+          const safe=goals=>[...goals].every(([id,p])=>Math.abs(p-current.get(id).position)<=step);
+          if(!safe(targets)) {
+            let lo=elapsed,hi=next;
+            for(let i=0;i<16;i++){const mid=(lo+hi)/2;if(safe(path.at(mid)))lo=mid;else hi=mid;}
+            next=lo;targets=path.at(next);
+            if(!safe(targets))throw new Error('回中反馈偏离预定路径，已停止');
+          }
+          await this.bus.goals(targets,HOME.speed,permit);elapsed=next;neutralSent=elapsed===path.duration;
+          await sleep(POLICY.pollMs);
+        }
+        if(!reached&&permit())throw new Error('回中超时，未确认到达中位');
+      } catch(e) {if(!(e instanceof I.Cancelled))failure=e;}
+      finally {
+        if(taken&&valid()) {
+          this.phase='stopping';this.note('正在确认停稳，请稍候。');
+          try {
+            const current=await this.homeFeedback(ids,valid);
+            if(!reached)await this.bus.goals(new Map([...current].map(([id,s])=>[id,Math.max(s.min,Math.min(s.max,s.position))])),HOME.speed,valid);
+            await this.homeStopped(ids,valid,reached?C.NEUTRAL:null);
+            for(const [id,owner] of owners){await this.bus.restoreSpeed(id,owner.speed,valid);this.pendingRestores.get(this.bus.port)?.delete(id);}
+            this.motionFault='';this.note(reached?'已回中位；原速度已恢复。':'回中已停止；原速度已恢复。');
+          } catch(e) {
+            failure=new Error(`回中停止／恢复速度未确认：${e.message}；${[...owners].filter(([id])=>this.pendingRestores.get(this.bus.port)?.has(id)).map(([id,o])=>`ID${id}原速度${o.speed}`).join('、')}；请检查后重连`);
+          }
+        }
+      }
+      if(failure){if(taken){this.ready=false;this.phase='fault';this.motionFault=failure.message;}this.note(failure.message);throw failure;}
     }
     async stop() {
       this.cancelled=true;
-      if (this.operation) await this.operation.catch(()=>{});
+      if (this.operation) {if(this.phase!=='fault'){this.phase='stopping';this.note('正在停止，请稍候。');}await this.operation.catch(()=>{});}
       else if (this.busy) { this.epoch++;this.ready=false; }
     }
     async disconnect() {
@@ -105,5 +246,5 @@
       this.note(closed.confirmed?'已断开；保持扭矩。':'已撤销新指令，串口关闭未确认，请检查USB。');
     }
   }
-  globalThis.CalibratorMotion={Controller};
+  globalThis.CalibratorMotion={Controller,POLICY,HOME,homePath};
 })();
