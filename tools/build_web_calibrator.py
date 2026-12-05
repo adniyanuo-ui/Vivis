@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'web/calibrator'
-VERSION = '0.2.4'
+VERSION = '0.2.5'
 
 
 def data():
