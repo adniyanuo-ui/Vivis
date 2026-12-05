@@ -82,7 +82,7 @@
   const key = s => s.id ?? s.shape;
   const saved = p => isLibrary(p) ? p.savedExpressions : p.savedShapes;
   function blankLibrary() {
-    return {schema:LIBRARY_SCHEMA,version:'1.0.0',name:'',expressions:['微笑','大笑','悲伤','生气','担忧'].map((name,i)=>({id:`pose_${i+1}`,name,intensity:1.0,posSize:0,positions:[]})),savedExpressions:[],limits:[]};
+    return {schema:LIBRARY_SCHEMA,version:'1.0.0',name:'',expressions:['微笑','大笑','悲伤','生气','担忧'].map((name,i)=>({id:`pose_${i+1}`,name,posSize:0,positions:[]})),savedExpressions:[],limits:[]};
   }
   function expressionName(value) {
     if (typeof value !== 'string' || !value.trim() || value.trim().length > 60) throw new Error('表情名称应为1—60字');
@@ -100,7 +100,7 @@
     if(p.expressions.some(s=>s.name===name))throw new Error('已有同名表情');
     if(p.expressions.length>=256)throw new Error('一个表情库最多256个表情');
     let i=1;while(p.expressions.some(s=>s.id===`pose_${i}`))i++;
-    const s={id:`pose_${i}`,name,intensity:1.0,posSize:0,positions:[]};p.expressions.push(s);return s.id;
+    const s={id:`pose_${i}`,name,posSize:0,positions:[]};p.expressions.push(s);return s.id;
   }
   function validate(raw) {
     if (!raw || ![SCHEMA,LIBRARY_SCHEMA].includes(raw.schema) || typeof raw.name !== 'string' || (!isLibrary(raw)&&!raw.name.trim()) || raw.name.length > 100) throw new Error('草稿或文件名称不正确');
@@ -111,7 +111,8 @@
       for(const s of p.expressions) {
         if(!s||typeof s.id!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(s.id)||ids.has(s.id))throw new Error('综合表情ID重复或无效');
         ids.add(s.id);s.name=expressionName(s.name);if(labels.has(s.name))throw new Error('综合表情名称重复');labels.add(s.name);
-        if(s.intensity!==1||!Array.isArray(s.positions)||s.positions.length>254||s.posSize!==s.positions.length)throw new Error('综合表情须保存100%姿态，posSize必须与参与舵机数一致');
+        if(Object.keys(s).some(k=>!['id','name','posSize','positions'].includes(k)))throw new Error('综合表情包含未定义字段');
+        if(!Array.isArray(s.positions)||s.positions.length>254||s.posSize!==s.positions.length)throw new Error('posSize必须与参与舵机数一致');
         const axes=new Set();
         for(const a of s.positions){if(!a||axes.has(a.id))throw new Error('综合表情中有重复舵机');integer(a.id,0,253,'舵机ID');integer(a.position,0,4095,'位置');axes.add(a.id);}
         s.positions.sort((a,b)=>a.id-b.id);
