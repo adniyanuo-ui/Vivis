@@ -1,0 +1,39 @@
+{
+  "source": "2026-12-05现场回中预检诊断，发送目标前；仅作离线回放",
+  "state": {
+    "id": 31,
+    "deviceId": 31,
+    "model": 11272,
+    "mode": 0,
+    "min": 1850,
+    "max": 2050,
+    "maxTemperature": 80,
+    "maxVoltage": 254,
+    "minVoltage": 90,
+    "maximumTorque": 1000,
+    "fineSpeed": true,
+    "pid": {
+      "p": 32,
+      "d": 32,
+      "i": 0
+    },
+    "deadband": {
+      "positive": 1,
+      "negative": 1
+    },
+    "torque": 0,
+    "acceleration": 0,
+    "goal": 0,
+    "speed": 0,
+    "torqueLimit": 1000,
+    "position": 2033,
+    "measuredSpeedRaw": 0,
+    "positionTolerance": 1,
+    "load": 0,
+    "voltage": 239,
+    "temperature": 41,
+    "status": 0,
+    "moving": 0,
+    "current": 0
+  }
+}

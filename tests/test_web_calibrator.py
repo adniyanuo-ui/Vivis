@@ -29,7 +29,7 @@ from vivis.runtime.robot import Robot
 class WebCalibratorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.folder=ROOT/'outputs/calibration_tests/endpoint_0_2_12';cls.folder.mkdir(parents=True,exist_ok=True)
+        cls.folder=ROOT/'outputs/calibration_tests/endpoint_0_2_13';cls.folder.mkdir(parents=True,exist_ok=True)
         cls.package=cls.folder/'client';cls.archive=build(cls.package);cls.browser=Browser(cls.folder)
         cls.rows=json.loads((ROOT/'web/calibrator/examples/模拟设备范围.json').read_text())['axes']
         cls.rows=[dict(a,id=45) if a['id']==36 else a for a in cls.rows]
@@ -815,6 +815,43 @@ class WebCalibratorTests(unittest.TestCase):
                 self.assertEqual(r['rows'],[4,31] if library else [31]);self.assertEqual(r['unavailable'],[99]);self.assertEqual(r['labels'],[f'ID {i}' for i in r['rows']]);self.assertIn('ID99',r['error']);self.assertEqual(r['writes'],0);self.assertTrue(r['preserved']);self.assertTrue(r['ready']);self.assertIsNone(r['uiError']);self.assertEqual(r['remaining'],0);self.assertEqual(r['positions'],[dict(id=31,position=2120)])
             self.assertEqual(json.loads(path.read_text()),source);evidence.append(r)
         (self.folder/'historical_bindings_live_inventory.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2))
+
+    def test_55_observed_11272_state_and_mixed_model_home_point_and_pose(self):
+        self.open();state=json.loads((ROOT/'web/calibrator/testing/ID31_11272状态.json').read_text())['state']
+        r=self.browser.evaluate("""(async()=>{
+          const observed=STATE,I=CalibratorIO,pause=ms=>new Promise(r=>setTimeout(r,ms)),ids=Array.from({length:33},(_,i)=>i+2),p=new CalibratorDemo.DemoPort({devices:ids.map(id=>({id,model:id<31?521:11272,min:id===31?observed.min:1900,max:id===31?observed.max:2500}))}),c=new CalibratorMotion.Controller(()=>{},{probeTimeoutMs:2});
+          c.health(observed);c.health({...observed,id:77,deviceId:77});
+          for(const [id,d]of p.devices)if(id>=31){d.b[13]=observed.maxTemperature;d.b[14]=observed.maxVoltage;d.b[15]=observed.minVoltage;d.b[62]=observed.voltage;}
+          const d=p.devices.get(31);d.position=observed.position;d.b.set(I.bytes16(observed.position),56);d.b.set(I.bytes16(observed.goal),42);d.b.set(I.bytes16(observed.speed),46);d.b[63]=observed.temperature;d.b.set([observed.pid.p,observed.pid.d,observed.pid.i],21);d.b[26]=observed.deadband.positive;d.b[27]=observed.deadband.negative;
+          await c.connect(p);const connected=[...c.states].map(([id,s])=>({id,model:s.model,error:s.error})),before=[...p.devices].map(([id,d])=>[id,[...d.b.slice(0,40),d.b[41]]]);console.debug('mixed model home');await c.home(()=>true);const home=structuredClone(c.lastMotionReport);
+          console.debug('11272 point');let error=null;const work=c.preview(31,()=>2000,()=>true).catch(e=>error=e.message);for(let i=0;i<500&&!c.lastMotionReport.atEndpoint&&!error;i++)await pause(10);const pointArrived=c.lastMotionReport.atEndpoint;await c.stop();await work;const point=structuredClone(c.lastMotionReport);
+          console.debug('mixed model pose');await c.pose([{id:2,position:2110},{id:31,position:2010}],()=>true);const result={connected,home,pointArrived,point,error,pose:c.lastMotionReport,ready:c.ready,originalSpeedRestored:I.u16(d.b,46),unchanged:JSON.stringify(before)===JSON.stringify([...p.devices].map(([id,d])=>[id,[...d.b.slice(0,40),d.b[41]]])),addresses:[...new Set(p.writes.map(w=>w.address))]};await c.disconnect();return result;
+        })()""".replace('STATE',json.dumps(state)))
+        self.assertTrue(r['ready']);self.assertIsNone(r['error']);self.assertTrue(r['unchanged']);self.assertTrue(all(not s.get('error') for s in r['connected']));self.assertEqual({s['model'] for s in r['connected']},{521,11272})
+        self.assertEqual(r['home']['outcome'],'reached');self.assertEqual(r['home']['ids'],list(range(2,35)));self.assertEqual(r['home']['initial'][29]['model'],11272);self.assertEqual([w['stage'] for w in r['home']['commands']],['prime','endpoint'])
+        self.assertTrue(r['pointArrived']);self.assertEqual(r['point']['outcome'],'reached');self.assertEqual(r['pose']['outcome'],'reached');self.assertEqual(r['originalSpeedRestored'],state['speed']);self.assertTrue(set(r['addresses'])<=set([40,42,46]))
+        (self.folder/'mixed_model_11272.json').write_text(json.dumps(r,ensure_ascii=False,indent=2))
+
+    def test_56_11272_support_preserves_model_id_mode_range_and_alarm_guards(self):
+        self.open();state=json.loads((ROOT/'web/calibrator/testing/ID31_11272状态.json').read_text())['state']
+        r=self.browser.evaluate("""(()=>{
+          const base=STATE,c=new CalibratorMotion.Controller(),results=[];
+          for(const [kind,patch]of [['unknown',{model:11273}],['mode',{mode:1}],['id',{deviceId:30}],['range',{min:2100,max:2000}],['alarm',{status:1}],['hot',{temperature:81}],['voltage',{voltage:80}],['encoder',{position:5000}]]){let error=null;try{c.health({...base,...patch});}catch(e){error=e.message;}results.push({kind,error});}return {results,bus:c.bus,ready:c.ready};
+        })()""".replace('STATE',json.dumps(state)))
+        self.assertTrue(all(item['error'] for item in r['results']));self.assertEqual(len(r['results']),8);self.assertIsNone(r['bus']);self.assertFalse(r['ready'])
+
+    def test_57_current_eeprom_limits_override_an_imported_draft_for_the_same_id(self):
+        self.open();b=self.browser
+        source=b.evaluate("""(()=>{const C=CalibratorCore,p=C.blank('旧标定');C.setEntry(p,C.names()[0],31,true,2200);p.limits=[{id:31,min:1500,max:2600}];p.savedShapes=[C.names()[0]];return p;})()""")
+        path=self.folder/'draft_with_other_head_limits.json';path.write_text(json.dumps(source,ensure_ascii=False,indent=2))
+        b.evaluate("""(async()=>{CalibratorApp.ctrl.options.probeTimeoutMs=2;await CalibratorApp.ctrl.connect(new CalibratorDemo.DemoPort({devices:[{id:31,model:11272,min:1850,max:2050}]}));document.getElementById('new').click();await new Promise(r=>setTimeout(r,30));})()""")
+        doc=b.call('DOM.getDocument')['root']['nodeId'];field=b.call('DOM.querySelector',dict(nodeId=doc,selector='#import'))['nodeId'];b.call('DOM.setFileInputFiles',dict(nodeId=field,files=[str(path)]));time.sleep(.15)
+        r=b.evaluate("""(async()=>{
+          const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms)),n=document.querySelector('[data-position="31"]'),slider=document.querySelector('[data-slider="31"]'),row=n.closest('tr'),before={bounds:row.querySelector('.bounds').textContent,min:Number(n.min),max:Number(n.max),sliderMin:Number(slider.min),sliderMax:Number(slider.max),value:Number(n.value),invalid:n.classList.contains('invalid'),motionDisabled:row.querySelector('[data-move]').disabled};
+          $('save-shape').click();await pause(30);const rejected=$('error').textContent.includes('1850—2050');n.value=2040;n.dispatchEvent(new Event('change'));$('save-shape').click();await pause(30);const p=CalibratorApp.ctrl.bus.port,I=CalibratorIO,d=p.devices.get(31),result={before,rejected,cachedLimits:CalibratorApp.project.limits,actualLimits:[I.u16(d.b,9),I.u16(d.b,11)],positions:CalibratorCore.shape(CalibratorApp.project,CalibratorApp.shape).positions,writes:p.writes.length,error:$('error').hidden?null:$('error').textContent};await CalibratorApp.ctrl.disconnect();return result;
+        })()""")
+        self.assertEqual(r['before'],dict(bounds='1850 — 2050',min=1850,max=2050,sliderMin=1850,sliderMax=2050,value=2200,invalid=True,motionDisabled=True));self.assertTrue(r['rejected']);self.assertEqual(r['cachedLimits'],[dict(id=31,min=1850,max=2050)]);self.assertEqual(r['actualLimits'],[1850,2050]);self.assertEqual(r['positions'],[dict(id=31,position=2040)]);self.assertEqual(r['writes'],0);self.assertIsNone(r['error']);self.assertEqual(json.loads(path.read_text()),source)
+        (self.folder/'actual_limits_over_import.json').write_text(json.dumps(r,ensure_ascii=False,indent=2))
 
 
 if __name__=='__main__':unittest.main()

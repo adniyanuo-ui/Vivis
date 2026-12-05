@@ -77,7 +77,8 @@
       if(s.error)reject(s.error);
       const invalid=[];
       if(s.deviceId!==s.id)invalid.push(`回读ID=${s.deviceId}（应为${s.id}）`);
-      if(![521,10760].includes(s.model))invalid.push(`型号=${s.model}（未支持）`);
+      // Same verified SMS/STS model codes as runtime/startup.py; no ID-to-model assumptions.
+      if(![521,10760,11272].includes(s.model))invalid.push(`型号=${s.model}（未支持）`);
       if(s.mode!==0)invalid.push(`位置模式=${s.mode}（应为0）`);
       if(invalid.length)reject(`${label}状态核验未通过：${invalid.join('；')}；请检查连接和舵机设置`);
       if (!(s.min>=0 && s.min<s.max && s.max<=4095) || ![0,1].includes(s.torque))reject(`${label}物理限位或扭矩状态无效`);

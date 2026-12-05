@@ -1,4 +1,4 @@
-# Windows独立表情标定工具 v0.2.12
+# Windows独立表情标定工具 v0.2.13
 
 包含52基础表情端点标定、手动综合表情库两个工作页。目标电脑：Windows 10专业版22H2，Edge158（64位）。交付后不需要Orin、Python、Codex或联网。
 
@@ -57,7 +57,7 @@
 .venv/bin/python -m unittest discover -s tests -p 'test_web_calibrator.py' -v
 ```
 
-产物：`outputs/releases/yinao-calibrator-0.2.12.zip`，仅网页、简短说明、本机启动脚本和校验清单。旧交付包保留。
+产物：`outputs/releases/yinao-calibrator-0.2.13.zip`，仅网页、简短说明、本机启动脚本和校验清单。旧交付包保留。
 
 离线自测使用Linux Chromium与虚拟串口，不打开真实设备。Windows驱动、串口权限、真实低速和机械效果仍待现场验收。建议依次测试：连接仅读限位；新建空52项、增删轴和草稿续编；导入历史文件和越限拦截；建立／改名／保存／重开综合表情库；最后单轴小范围点控、往返、停止和回中位（先检查机构空间）；不要以离线结果代替真实速度及停机验收。物理限位和EEPROM由厂家工具管理。
 
@@ -201,3 +201,14 @@
 仅给`/var/lib/snapd/apparmor/profiles/snap.chromium.chromium`补充`/dev/ttyCH343USB1 rwk,`，保留旧USB0规则和原有强制隔离。先备份原配置并编译核验，再替换并重载成功；未修改驱动、全局设备权限或关闭隔离。证据在`outputs/diagnostics/chromium_serial_usb1_20261205/`，含原配置、SHA、permission_fix和browser_verification。
 
 独立Chromium设备日志已确认新增USB1的Serial device added及准确序列号，旧USB0同时保留。首次设备日志读取未取得ShadowRoot文本，修正采集后验证通过；不把该空文本当作设备故障。没有选择或打开真实串口、发送舵机指令、读取EEPROM或执行运动，不将枚举成功当作新头通信／运动已验收。用户重新打开浏览器，在标定页选择USB1继续连接。软件仍用0.2.12，不因本机环境修复重打Windows包；Snap更新仍可能重生成本机规则。
+
+
+## v0.2.13：补齐11272兼容编号，核对导入限位来源（2026-12-05）
+
+新USB1头现场18:52:39回中诊断的ID31实读型号11272，ID31／位置模式0／报警0／温度41℃正常，EEPROM限位1850—2050，编码器2033。0.2.12只接受521、10760，故在预检停止，commands为空、cleanup为空，没有发送该次回中运动。原始诊断及旧版离线复现见`outputs/diagnostics/calibrator_usb1_id31_11272_20261205/`。
+
+现有[启动核验](../../src/vivis/runtime/startup.py)早已接受521／10760／11272；[小帅硬件记录](../../configs/robots/xiaoshuai/hardware.json)和[历史确认](../../configs/robots/xiaoshuai/calibration_comparison.json)有用户确认、SMS/STS布局及RAM42—47读回依据。本轮仅把11272补入网页同样的已验证兼容列表，不按舵机ID猜型号，不因这一个编号被公开资料使用其他商品名而推断所有产品都通用。没有放开未知型号、位置模式、速度单位、实读限位或硬件报警检查。
+
+用户同时询问导入JSON后的物理限位来源：连接状态下limits直接取当前ctrl.states，导入时cacheLimits也取当前实读值，文件不能覆盖当前限位。实测数据回放测试以当前1850—2050、旧草稿1500—2600验证：页面上下限1850／2050，旧端点2200标红并禁止运动／保存，改为2040可保存；零硬件写入、原文件字节不变。断开后离线可使用草稿上次实读缓存，重新连接后当前实读优先。
+
+10项针对性浏览器验证分7＋3全部通过：本次ID31完整状态回放、33轴521/11272混合模拟回中／点控／多轴表情、原521/10760回归、未知型号11273及ID／模式／限位／温度／电压／编码器负例仍拒绝、偏差只警告、实时状态和未检测绑定不运动。60报文与Python一致，4份JSON各309帧导入导出换算保持；原始SDK／主线／硬件参数不变。没有重跑无关主服务整库；Windows和这台新头实际运动待用户验收。本轮未打开被用户浏览器占用的USB1，也未发送实机运动或EEPROM写入。日志`model_11272_0_2_13.log`、`model_11272_0_2_13_limits.log`，证据`endpoint_0_2_13`；演示夹具`web/calibrator/testing/ID31_11272状态.json`不打入交付包。
