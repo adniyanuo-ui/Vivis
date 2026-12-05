@@ -45,3 +45,11 @@
 产物：`outputs/releases/yinao-calibrator-0.2.0.zip`，仅网页、简短说明、本机启动脚本和校验清单。旧交付包保留。
 
 离线自测使用Linux Chromium与虚拟串口，不打开真实设备。Windows驱动、串口权限、真实低速和机械效果仍待现场验收。建议依次测试：连接仅读限位；新建空52项、增删轴和草稿续编；导入历史文件和越限拦截；建立／改名／保存／重开综合表情库；最后单轴小步试摆、松手与停止。物理限位和EEPROM由厂家工具管理。
+
+## Orin本机Chromium现场兼容（2026-12-05）
+
+用户在Snap版Chromium157打开file页面，串口选择器为空。系统实际已有CH340 `/dev/ttyUSB0`与CH343 `/dev/ttyCH343USB0`，james属于dialout，P1已停止且未发现串口占用。网页requestPort未设置设备过滤，file页面具备安全上下文和Web Serial。
+
+已连接`chromium:raw-usb`，并为本机仍在强制执行的AppArmor配置增加单一规则`/dev/ttyCH343USB0 rwk,`：通用raw-usb仅包含ttyUSB/ttyACM，此专用驱动节点需要补充。未开启全局devmode、未关闭Snap隔离、未改驱动或EEPROM。生成配置的原件与SHA、变更记录及Chromium设备日志在`outputs/diagnostics/chromium_serial_20261205/`。该局部规则可能被Snap更新重新生成，遇到复发时重新核对，不能假设永久保留。
+
+新开的独立Chromium已记录两个USB串口的`Serial device added`，CH343的VID:PID为1a86:55d3、序列号5B79076834；未选择／打开端口，未读取真实舵机或发送运动。用户保存草稿、完全退出并重开浏览器后，选择USB Single Serial（ttyCH343USB0），由用户继续现场读取／运动验收。不将枚举成功当作总线或真机运动通过。此处只处理Orin浏览器环境，不改Windows交付包和标定数据。

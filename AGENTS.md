@@ -1,5 +1,9 @@
 # Repository Guidelines
 
+## Orin Chromium串口枚举现场修复（2026-12-05，最新）
+
+用户停止P1后在本机Snap Chromium157测试，file串口选择器为空。系统CH340 ttyUSB0、CH343 ttyCH343USB0均在线，james已在dialout且无占用。补连chromium:raw-usb，并仅在本机AppArmor强制配置增加`/dev/ttyCH343USB0 rwk,`，保存原件并重载；未关闭隔离、未改驱动／舵机／EEPROM。独立Chromium设备日志已确认两USB串口枚举，真实端口未选择／打开，实际读舵机和运动仍待用户重开浏览器测试。P1保持inactive/MainPID0，未关闭用户现有浏览器或更改开发工具／Windows包。证据outputs/diagnostics/chromium_serial_20261205，详细记录见WEB_CALIBRATION_CLIENT末节；Snap更新可能重生成局部配置，复发须重新核对。
+
 ## 0.2.0简化标定与手动综合表情库（2026-12-04，最新）
 
 按用户最新要求，仅在本工作树实现两个入口：52基础表情端点、手动综合表情库。新标定52项全部posSize0；已有N项默认仅显示N轴，0项或主动展开显示全部，ID升序。增删参与轴、受物理限位约束的端点编辑、当前表情保存、草稿下载续编及52项完成后的原格式导出保留。AFS导入、示例／模拟入口、报表、口舌确认和独立接管页面已移除；原始AFS及JSON测试素材字节不变，不打入交付包。
