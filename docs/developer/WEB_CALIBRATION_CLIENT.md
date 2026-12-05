@@ -192,3 +192,12 @@
 
 
 离线验证分批执行：4项针对性＋其余49项回归（含53个JS用例通过）；用户追加“实读为准”后重建，相关10项复测通过，合并覆盖54项不同浏览器集成。33／35轴、非连续ID、基础／综合编辑、全部实读轴回中、旧缓存不能造设备、旧绑定不改值且不运动、人工移除、搜索与状态均有模拟证据。60协议向量和4份JSON各309帧自身导入导出映射保持，3示例--check、diff和Python语法检查通过。tools发现0项不计通过，没有重跑无关主服务整库；日志`generic_0_2_12_targeted.log`、`generic_0_2_12_regression.log`、`generic_0_2_12_live_inventory.log`及`endpoint_0_2_12`。本轮不打开真实串口，不写硬件参数，不把模拟结果当作Windows或实机已验收。
+
+
+## 新增CH343 USB1的本机浏览器权限（2026-12-05）
+
+新增机器头枚举为`/dev/ttyCH343USB1`，VID:PID为1a86:55d3，序列号`5C84287249`；原USB0为`5B79076834`。系统节点root:dialout、james已在dialout，USB1无占用，P1保持inactive。原本机Snap Chromium规则只有`/dev/ttyCH343USB0 rwk,`，未包含USB1。
+
+仅给`/var/lib/snapd/apparmor/profiles/snap.chromium.chromium`补充`/dev/ttyCH343USB1 rwk,`，保留旧USB0规则和原有强制隔离。先备份原配置并编译核验，再替换并重载成功；未修改驱动、全局设备权限或关闭隔离。证据在`outputs/diagnostics/chromium_serial_usb1_20261205/`，含原配置、SHA、permission_fix和browser_verification。
+
+独立Chromium设备日志已确认新增USB1的Serial device added及准确序列号，旧USB0同时保留。首次设备日志读取未取得ShadowRoot文本，修正采集后验证通过；不把该空文本当作设备故障。没有选择或打开真实串口、发送舵机指令、读取EEPROM或执行运动，不将枚举成功当作新头通信／运动已验收。用户重新打开浏览器，在标定页选择USB1继续连接。软件仍用0.2.12，不因本机环境修复重打Windows包；Snap更新仍可能重生成本机规则。
