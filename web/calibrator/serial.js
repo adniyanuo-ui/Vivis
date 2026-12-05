@@ -220,6 +220,13 @@
         }
       }
     }
+    async streamGoals(targets,speed,permit) {
+      if(!(targets instanceof Map)||!targets.size||targets.size>MAX_SYNC_AXES)throw new Error('实时舵机数量无效');
+      C.integer(speed,1,PREVIEW_SPEED,'实时速度');const params=[42,6];
+      for(const [id,p] of targets){C.integer(id,0,253,'ID');C.integer(p,0,4095,'目标');params.push(id,...bytes16(p),0,0,...bytes16(speed));}
+      const raw=packet(254,0x83,params);allowed(raw);
+      return this.enqueue(()=>this.transmit(raw,permit),permit);
+    }
     async torque(id, value, permit) {
       C.integer(value, 0, 1, '扭矩开关'); await this.sync(id, 40, [value], permit);
       if ((await this.read(id, 40, 1, permit))[0] !== value) {

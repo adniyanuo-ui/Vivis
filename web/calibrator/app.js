@@ -2,6 +2,7 @@
   'use strict';
   const C=CalibratorCore, D=CALIBRATOR_DATA, $=id=>document.getElementById(id);
   let project=C.blank(), shape=C.names()[0], showAll=false, editingIds=[], trialRun=null, homeRun=null, poseRun=null, heartbeatAt=0, uiBusy=false, needsDownload=false;
+  let verificationActive=false;
   let mode='calibration',focusAxis=null,telemetryError='';const slots={};
   const ctrl=new CalibratorMotion.Controller(()=>renderStatus());
   const text=(id,value)=>{$(id).textContent=value;};
@@ -133,7 +134,8 @@
       button.textContent=active?(stopping?'停止中…':kind==='move'?'停止联动':'停止摆动'):kind==='move'?'联动运动':'联动摆动';
       button.disabled=active?stopping:blocked||!library||!connected()||!ctrl.ready||!C.shape(project,shape).positions.length;
     }
-    for(const id of ['new','export','save-shape','name','show-all','expression-name','add-expression','mode-calibration','mode-library'])$(id).disabled=blocked||(id==='show-all'&&C.shape(project,shape).posSize===0);
+    for(const id of ['new','export','save-shape','name','show-all','expression-name','add-expression','mode-calibration','mode-library','mode-verification'])$(id).disabled=blocked||(id==='show-all'&&C.shape(project,shape).posSize===0);
+    if(verificationActive)for(const m of ['calibration','library','verification'])$(`mode-${m}`).disabled=uiBusy;
     for(const input of $('unavailable-bindings').querySelectorAll('input'))input.disabled=blocked;
     $('save-draft').disabled=uiBusy;
     $('import').disabled=blocked;
@@ -161,10 +163,10 @@
     text('save-draft',library?'保存表情库':'保存草稿');text('aside-label',library?'综合表情库':'52个基础表情');
     text('position-heading','表情位置（100%）／试摆终点');
     text('footnote',`单轴固定速度${CalibratorMotion.POLICY.speed}计数/秒；往返稳定后停留1秒再折返。${library?'联动最高300计数/秒，全部参与轴均稳定才算完成。':''}稳定：连续5次相邻读数差<10计数。位置偏差>30计数仅提示，不停止。点击停止保持当前位置。`);
-    for(const m of ['calibration','library']){$(`mode-${m}`).classList.toggle('active',m===mode);$(`mode-${m}`).setAttribute('aria-pressed',String(m===mode));}
+    for(const m of ['calibration','library']){$(`mode-${m}`).classList.toggle('active',!verificationActive&&m===mode);$(`mode-${m}`).setAttribute('aria-pressed',String(!verificationActive&&m===mode));}
     renderNav();renderRows();renderStatus();
   }
-  function stopTrial() { if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;if(poseRun)poseRun.active=false;if(ctrl.operation||ctrl.busy)ctrl.stop().catch(fail); }
+  function stopTrial() { globalThis.CalibratorVerification?.cancelPending?.(); if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;if(poseRun)poseRun.active=false;if(ctrl.operation||ctrl.busy)ctrl.stop().catch(fail); }
   function cacheLimits() {
     if(connected())project.limits=[...ctrl.states.values()].filter(s=>!s.error).map(s=>({id:s.id,min:s.min,max:s.max}));
   }
@@ -176,6 +178,7 @@
   function stash() { slots[mode]={project,shape,showAll,editingIds,needsDownload}; }
   function mayReplace(dirty=needsDownload) { return !dirty||window.confirm('有尚未下载的修改。仍要新建或打开其他文件吗？'); }
   async function activate(nextMode) {
+    await globalThis.CalibratorVerification?.leave();verificationActive=false;$('verification-page').hidden=true;$('editor-toolbar').hidden=false;$('editor-main').hidden=false;$('mode-verification').classList.remove('active');$('mode-verification').setAttribute('aria-pressed','false');
     await ctrl.stop();stash();mode=nextMode;
     const state=slots[mode]||{project:mode==='library'?C.blankLibrary():C.blank(),shape:mode==='library'?'pose_1':C.names()[0],showAll:false,editingIds:[],needsDownload:false};
     ({project,shape,showAll,editingIds,needsDownload}=state);cacheLimits();renderAll();
@@ -186,6 +189,7 @@
   }
   $('shape-search').oninput=$('shape-search').onsearch=renderNav;
   for(const m of ['calibration','library'])$(`mode-${m}`).onclick=()=>task(()=>activate(m));
+  $('mode-verification').onclick=()=>task(async()=>{await ctrl.stop();verificationActive=true;$('editor-toolbar').hidden=true;$('editor-main').hidden=true;$('verification-page').hidden=false;for(const m of ['calibration','library']){$(`mode-${m}`).classList.remove('active');$(`mode-${m}`).setAttribute('aria-pressed','false');}$('mode-verification').classList.add('active');$('mode-verification').setAttribute('aria-pressed','true');CalibratorVerification.enter();});
   $('new').onclick=()=>task(async()=>{if(mayReplace())await replace(C.isLibrary(project)?C.blankLibrary():C.blank());});
   $('import').onchange=()=>task(async()=>{
     try { const file=$('import').files[0];if(!file)return;if(!/\.json$/i.test(file.name))throw new Error('只支持标定JSON、草稿或表情库JSON');
@@ -233,6 +237,6 @@
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')stopTrial();});
   window.addEventListener('pagehide',()=>{if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;if(poseRun)poseRun.active=false;ctrl.cancelled=true;});
   window.addEventListener('beforeunload',e=>{if(needsDownload||Object.entries(slots).some(([m,s])=>m!==mode&&s.needsDownload)){e.preventDefault();e.returnValue='';}});
-  globalThis.CalibratorApp={get project(){return project;},get shape(){return shape;},ctrl,limits};
+  globalThis.CalibratorApp={get project(){return project;},get shape(){return shape;},ctrl,limits,reportFailure:fail};
   renderAll();
 })();

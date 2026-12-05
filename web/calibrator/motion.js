@@ -88,7 +88,7 @@
     }
     async connect(port) {
       await this.disconnect(); this.states.clear();this.clearWarnings(); this.ready=false; this.busy=true; const token=++this.epoch;
-      this.bus=new I.Bus(port,{...this.options,onFault:e=>{this.epoch++;this.ready=false;this.cancelled=true;this.phase='fault';this.note(`串口异常：${e.message}，请重新连接`);}});
+      this.bus=new I.Bus(port,{...this.options,onFault:e=>{this.cancelOutput?.();this.epoch++;this.ready=false;this.cancelled=true;this.phase='fault';this.note(`串口异常：${e.message}，请重新连接`);}});
       try {
         await this.bus.open(); const permit=this.valid(token), found=[];
         for (const id of C.IDS) {
@@ -361,8 +361,8 @@
     async homeFeedback(ids,permit) {
       const states=new Map();for(const id of ids)states.set(id,this.homeHealth(await this.feedback(id,permit,false)));return states;
     }
-    async groupStopped(ids,permit,{home=false,target=null}={}) {
-      const settled=new SettledGroup(ids),started=performance.now(),deadline=POLICY.settleTimeoutMs+ids.length*150;
+    async groupStopped(ids,permit,{home=false,target=null,measuredPassMs=0}={}) {
+      const settled=new SettledGroup(ids),started=performance.now(),deadline=Math.max(POLICY.settleTimeoutMs+ids.length*150,(measuredPassMs>0?(POLICY.arrivalComparisons+2)*(measuredPassMs+POLICY.settleIntervalMs)+POLICY.settleTimeoutMs:0));
       while(performance.now()-started<deadline) {
         const states=home?await this.homeFeedback(ids,permit):await this.groupFeedback(ids,permit);
         if(settled.push(states)&&performance.now()-started<deadline)return states;
@@ -453,7 +453,7 @@
       if(failure){report.error=failure.message;failure.motionReport=report;if(taken){this.ready=false;this.phase='fault';this.motionFault=failure.message;}this.note(failure.message);throw failure;}
     }
     async stop() {
-      this.cancelled=true;
+      this.cancelOutput?.();this.cancelled=true;
       if (this.operation) {if(this.phase!=='fault'){this.phase='stopping';this.note('正在停止，请稍候。');}await this.operation.catch(()=>{});}
       else if (this.busy) { this.epoch++;this.ready=false; }
     }

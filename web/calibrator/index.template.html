@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';connect-src 'none';object-src 'none';base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:;worker-src blob:;style-src 'unsafe-inline';connect-src blob:;media-src blob:;object-src 'none';base-uri 'none';form-action 'none'">
 <title>翌脑科技 · 表情标定</title><style>/*__STYLE__*/</style>
 </head><body>
-<header><div><h1>表情标定</h1><span>翌脑科技 · v0.2.14</span></div><button id="connect">连接串口</button><button id="home" disabled>回中位</button><button id="stop" class="stop" disabled>停止</button></header>
-<div class="modes" aria-label="工作类型"><button id="mode-calibration" aria-pressed="true" class="active">52基础表情</button><button id="mode-library" aria-pressed="false">综合表情库</button></div>
-<div class="toolbar"><label>文件名 <input id="name" maxlength="100" aria-label="文件名"></label><button id="new">新建</button><label class="button">打开JSON<input id="import" type="file" accept=".json" hidden></label><button id="save-draft">保存草稿</button><button id="export" class="primary">导出JSON</button><span id="progress">已保存 0/52</span></div>
+<header><div><h1>表情标定</h1><span>翌脑科技 · v0.3.0</span></div><button id="connect">连接串口</button><button id="home" disabled>回中位</button><button id="stop" class="stop" disabled>停止</button></header>
+<div class="modes" aria-label="工作类型"><button id="mode-calibration" aria-pressed="true" class="active">52基础表情</button><button id="mode-library" aria-pressed="false">综合表情库</button><button id="mode-verification" aria-pressed="false">效果验证</button></div>
+<div class="toolbar" id="editor-toolbar"><label>文件名 <input id="name" maxlength="100" aria-label="文件名"></label><button id="new">新建</button><label class="button">打开JSON<input id="import" type="file" accept=".json" hidden></label><button id="save-draft">保存草稿</button><button id="export" class="primary">导出JSON</button><span id="progress">已保存 0/52</span></div>
 <div id="status" role="status"></div><div id="error" role="alert" hidden></div><div id="warning" role="status" aria-live="polite" hidden></div>
-<main><aside><div class="aside-heading"><div id="aside-label" class="aside-label">52个基础表情</div><button id="add-expression" hidden>新增表情</button></div><input id="shape-search" type="search" aria-label="搜索基础表情" placeholder="搜索表情（中文 / 英文）" autocomplete="off"><nav id="shapes" aria-label="表情列表"></nav></aside>
+<main id="editor-main"><aside><div class="aside-heading"><div id="aside-label" class="aside-label">52个基础表情</div><button id="add-expression" hidden>新增表情</button></div><input id="shape-search" type="search" aria-label="搜索基础表情" placeholder="搜索表情（中文 / 英文）" autocomplete="off"><nav id="shapes" aria-label="表情列表"></nav></aside>
 <section><div class="title"><div><h2 id="shape-name"></h2><input id="expression-name" aria-label="综合表情名称" maxlength="60" hidden><small id="shape-code"></small></div><label id="show-all-label" class="check"><input id="show-all" type="checkbox">显示全部舵机</label><button id="pose-move" hidden disabled>联动运动</button><button id="pose-cycle" hidden disabled>联动摆动</button><button id="save-shape" class="primary">保存当前表情</button></div>
 <div class="hint"><span id="empty"></span><span id="saved-state"></span></div>
 <div id="unavailable-bindings" class="unavailable-bindings" hidden></div>
@@ -16,5 +16,24 @@
 <table><thead><tr><th>参与</th><th>舵机ID</th><th>物理限位（只读）</th><th>中性起点（固定）</th><th id="position-heading">表情位置（100%）／试摆终点</th><th>运动／往返摆动</th></tr></thead><tbody id="axes"></tbody></table>
 <p id="footnote" class="footnote">设置位置后保存当前表情；退出前请保存草稿。不会修改机器头的物理限位。</p>
 </section></main>
-<script>/*__DATA__*/</script><script>/*__CORE__*/</script><script>/*__SERIAL__*/</script><script>/*__MOTION__*/</script><script>/*__APP__*/</script>
+
+<section id="verification-page" hidden>
+<p class="footnote">先用厂家工具完成中位2047与安全限位，再标定52表情，最后在此验证。不会改写物理限位。</p>
+<div class="verify-cal"><label class="button">选择标定JSON<input id="verify-calibration" type="file" accept=".json" hidden></label><span id="calibration-label">尚未选择</span></div>
+<div class="verify-grid"><section class="verify-card"><h2>节目验证</h2>
+<div id="programme-choices"><label><input type="checkbox" value="wz2" checked>宇飞剧本</label><label><input type="checkbox" value="0001" checked>白骨夫人</label><label><input type="checkbox" value="li_jian_gei_ni" checked>李健《给你》</label></div>
+<button id="make-works" class="primary" disabled>制作并保存</button>
+<p>首次先制作。作品保存在当前浏览器；下次打开同一网页可直接播放。</p>
+<select id="work-list" aria-label="已有作品" size="4"></select>
+<div class="verify-actions"><button id="play-work" disabled>播放</button><button id="stop-work" disabled>停止播放</button><button id="backup-work" disabled>下载作品备份</button><label class="button">导入作品<input id="import-works" type="file" accept=".json" hidden></label><button id="delete-work" disabled>删除作品</button></div>
+<progress id="work-progress" value="0" max="1"></progress>
+<p class="footnote">音量在电脑上调整。只演示JSON绑定的舵机，不附加转头。运动最高300计数/秒，快速动作可能受速度限制。</p>
+</section><section class="verify-card"><h2>摄像头表情跟随</h2>
+<select id="camera-select" aria-label="选择摄像头"></select><button id="camera-open">打开摄像头</button><button id="follow-start" class="primary" disabled>开始跟随</button>
+<div class="camera-frame"><video id="camera-video" autoplay muted playsinline></video><canvas id="camera-overlay" width="640" height="480"></canvas></div>
+<p id="camera-info">摄像头未打开</p><p class="footnote">默认选择标有“左”的摄像头；未标注左右时请按画面选择。只跟随一张脸；左右按本人方向，不作镜像交换。此模型不支持伸舌，伸舌通道保持0。</p>
+</section></div><p id="verify-message" role="status"></p>
+</section>
+<script id="verification-resources" type="application/json">/*__RESOURCES__*/</script>
+<script>/*__DATA__*/</script><script>/*__CORE__*/</script><script>/*__SERIAL__*/</script><script>/*__MOTION__*/</script><script id="verification-math">/*__VERIFICATION_MATH__*/</script><script>/*__STREAM__*/</script><script>/*__APP__*/</script><script>/*__VERIFICATION__*/</script>
 </body></html>

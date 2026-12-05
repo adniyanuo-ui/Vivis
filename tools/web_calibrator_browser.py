@@ -13,11 +13,15 @@ from urllib.request import urlopen
 
 
 class Browser:
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, profile: Path | None = None):
         import websocket
         self.counter = 0
         self.events = []
-        self.profile = Path(tempfile.mkdtemp(prefix='chrome-profile-', dir=folder))
+        self.owns_profile = profile is None
+        self.profile = profile or Path(tempfile.mkdtemp(prefix='chrome-profile-', dir=folder))
+        self.profile.mkdir(parents=True, exist_ok=True)
+        # A reused, closed test profile still has the previous debug port file.
+        (self.profile / 'DevToolsActivePort').unlink(missing_ok=True)
         self.stderr = (folder / 'chrome.log').open('w')
         binary = shutil.which('chromium') or shutil.which('google-chrome')
         if not binary:
@@ -94,5 +98,5 @@ class Browser:
                 self.process.kill(); self.process.wait(timeout=5)
         if getattr(self, 'stderr', None):
             self.stderr.close()
-        if getattr(self, 'profile', None):
+        if getattr(self, 'profile', None) and self.owns_profile:
             shutil.rmtree(self.profile, ignore_errors=True)

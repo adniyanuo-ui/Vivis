@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble the standalone client; no hardware, server or model dependencies."""
+"""Assemble the offline client with pinned programme media and camera model."""
 from __future__ import annotations
 
 import argparse
@@ -9,10 +9,11 @@ import json
 from pathlib import Path
 import subprocess
 import zipfile
+from calibrator_resources import resources
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'web/calibrator'
-VERSION = '0.2.14'
+VERSION = '0.3.0'
 
 
 def data():
@@ -47,20 +48,24 @@ def build(destination: Path):
     encoded = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
     html = (SOURCE / 'index.template.html').read_text()
     replacements = {'STYLE': (SOURCE / 'style.css').read_text(), 'DATA': 'globalThis.CALIBRATOR_DATA = ' + encoded + ';'}
-    replacements.update({k.upper(): (SOURCE / f'{k}.js').read_text() for k in ('core', 'serial', 'motion', 'app')})
+    replacements.update({k.upper(): (SOURCE / f'{k}.js').read_text() for k in ('core', 'serial', 'motion', 'verification_math', 'stream', 'app', 'verification')})
+    embedded = resources()
+    replacements['RESOURCES'] = json.dumps(embedded,ensure_ascii=False,separators=(',', ':')).replace('<','\\u003c')
     for key, value in replacements.items():
         html = html.replace(f'/*__{key}__*/', value)
     if '/*__' in html:
         raise ValueError('Unfilled HTML placeholder')
     (destination / '标定工具.html').write_text(html, encoding='utf-8')
-    delivered = ['标定工具.html', '使用说明.txt', '启动本机网页.cmd', 'serve.ps1']
+    delivered = ['标定工具.html', '使用说明.txt', '启动本机网页.cmd', 'serve.ps1', '第三方许可.txt']
     for name in delivered[1:]:
         raw = (SOURCE / 'delivery' / name).read_text(encoding='utf-8')
         (destination / name).write_bytes((('\ufeff' if name.endswith('.ps1') else '') + raw).replace('\r\n', '\n').replace('\n', '\r\n').encode('utf-8'))
     files = [destination / name for name in delivered]
     manifest = dict(product='翌脑科技灵巧仿生脸标定台', version=VERSION, source_commit=commit, source_worktree_dirty=dirty,
                     windows_onsite_validated=False, hardware_motion_validated=False,
-                    dependencies='桌面Chrome或Edge；USB串口驱动',
+                    dependencies='桌面Chrome或Edge；USB串口驱动；摄像头与串口使用权限', offline_media_and_model_embedded=True, mapping_policy='bounded-weighted-deltas/2047/v1',
+                    embedded_programmes=[{k:p[k] for k in ('id','title','frames','fps','duration','sourceHash','audioHash')} for p in embedded['programmes']],
+                    camera_assets=json.loads((SOURCE/'vendor.lock.json').read_text()),
                     files=[dict(path=p.relative_to(destination).as_posix(), bytes=p.stat().st_size,
                                 sha256=hashlib.sha256(p.read_bytes()).hexdigest()) for p in files])
     (destination / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')

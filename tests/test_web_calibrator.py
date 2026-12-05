@@ -89,7 +89,7 @@ class WebCalibratorTests(unittest.TestCase):
         records=self.browser.evaluate("(()=>{const rows=[];for(const id of [0,2,31,45,253])for(const position of [0,2047,4095])for(const speed of [1,30,60,300])rows.push({id,position,speed,raw:[...CalibratorIO.packet(254,131,[42,6,id,...CalibratorIO.bytes16(position),0,0,...CalibratorIO.bytes16(speed)])]});return rows})()")
         for r in records:self.assertEqual(r['raw'],list(goal_packet({r['id']:r['position']},{r['id']:r['speed']})))
         with zipfile.ZipFile(self.archive) as z:
-            names=z.namelist();self.assertEqual(len(names),5)
+            names=z.namelist();self.assertEqual(len(names),6)
             self.assertFalse(any('.afs' in n or '示例' in n or '验收步骤' in n for n in names))
             manifest=json.loads(z.read('client/manifest.json'))
             for r in manifest['files']:self.assertEqual(hashlib.sha256(z.read('client/'+r['path'])).hexdigest(),r['sha256'])
