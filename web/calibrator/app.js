@@ -113,6 +113,7 @@
     if(!project)return;
     renderTelemetry();
     const library=C.isLibrary(project);
+    text('warning',ctrl.warningText);$('warning').hidden=!ctrl.warningText;
     text('status',ctrl.message);$('status').hidden=!$('error').hidden&&!!ctrl.message&&($('error').textContent===ctrl.message||$('error').textContent.startsWith(ctrl.message+'；'));
     text('progress',library?`${project.expressions.length}个综合表情 · 100%姿态`:`已保存 ${project.savedShapes.length}/52`);
     text('connect',connected()?'断开串口':'连接串口');$('connect').disabled=uiBusy||ctrl.busy;
@@ -149,7 +150,7 @@
     $('pose-move').hidden=$('pose-cycle').hidden=!library;
     text('save-draft',library?'保存表情库':'保存草稿');text('aside-label',library?'综合表情库':'52个基础表情');
     text('position-heading','表情位置（100%）／试摆终点');
-    text('footnote',`单轴固定速度${CalibratorMotion.POLICY.speed}计数/秒。“运动”一次发送端点，持续显示反馈；往返到位后停留1秒再折返。${library?'联动最高300计数/秒，先回2047，各轴同步前往表情位置，全部到位才算完成。':''}到位：距端点≤30，连续3次读数变化≤10。点击停止保持当前位置。`);
+    text('footnote',`单轴固定速度${CalibratorMotion.POLICY.speed}计数/秒；往返稳定后停留1秒再折返。${library?'联动最高300计数/秒，全部参与轴均稳定才算完成。':''}稳定：连续5次相邻读数差<10计数。位置偏差>30计数仅提示，不停止。点击停止保持当前位置。`);
     for(const m of ['calibration','library']){$(`mode-${m}`).classList.toggle('active',m===mode);$(`mode-${m}`).setAttribute('aria-pressed',String(m===mode));}
     renderNav();renderRows();renderStatus();
   }

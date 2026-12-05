@@ -131,16 +131,16 @@
       const n=port.writes.length;await c.connect(port);eq(port.writes.length,n);await point(c,2,()=>2048,()=>true);eq(I.u16(port.devices.get(2).b,46),1000);}
     finally{await c.disconnect();}
   });
-  await test('Stationary-position drift or nonzero measured speed never passes stop confirmation',async()=>{
+  await test('Ten-count jumps or nonzero measured speed never pass stop confirmation',async()=>{
     const{c}=await smallFixture();let pos=2047;
-    try{const state=c.states.get(2);c.feedback=async()=>({...state,position:pos+=3,moving:0,measuredSpeedRaw:0});await rejects(()=>c.waitForStop(2,()=>true));
-      c.feedback=async()=>({...state,moving:0,measuredSpeedRaw:1});await rejects(()=>c.waitForStop(2,()=>true));}
+    try{const state=c.states.get(2);c.feedback=async()=>({...state,stamp:performance.now(),position:pos+=10,moving:0,measuredSpeedRaw:0});await rejects(()=>c.waitForStop(2,()=>true));
+      c.feedback=async()=>({...state,stamp:performance.now(),moving:0,measuredSpeedRaw:1});await rejects(()=>c.waitForStop(2,()=>true));}
     finally{await c.disconnect();}
   });
   await test('Continuous preview reverses between the two selected endpoints and stops without later goals',async()=>{
     const{port,c}=await smallFixture();let run=true;
     try{const work=c.preview(2,()=>2053,()=>run,{continuous:true});let reversed=false;
-      for(let i=0;i<80;i++){await sleep(60);const goals=port.writes.filter(w=>w.address===42).map(w=>I.u16(w.values,0)),n=goals.indexOf(2053);if(n>=0&&goals.slice(n+1).includes(2047)){reversed=true;break;}}
+      for(let i=0;i<140;i++){await sleep(60);const goals=port.writes.filter(w=>w.address===42).map(w=>I.u16(w.values,0)),n=goals.indexOf(2053);if(n>=0&&goals.slice(n+1).includes(2047)){reversed=true;break;}}
       ok(reversed);ok(c.operation);run=false;await c.stop();await work;const n=port.writes.length;await sleep(150);eq(port.writes.length,n);ok(port.writes.every(w=>w.id===2&&[40,42,46].includes(w.address)));eq(I.u16(port.devices.get(2).b,46),600);}
     finally{await c.disconnect();}
   });
@@ -176,7 +176,7 @@
     }finally{await c.disconnect();}
   });
   await test('Home preflight rejects missing neck axis, invalid neutral, uncommissioned speed or moving axis without writes',async()=>{
-    for(const type of ['neck','neutral','phase','moving','outside']){const{port,c}=await homeFixture(type==='neck'?[2,32,33]:[2]);try{const d=port.devices.get(2);if(type==='neutral')d.b.set(I.bytes16(2060),9);if(type==='phase')d.b[18]=0;if(type==='moving'){d.b[40]=1;d.b.set(I.bytes16(2200),42);}if(type==='outside'){d.position=1850;d.b.set(I.bytes16(1850),56);}await rejects(()=>c.home(()=>true));eq(port.writes.length,0);}finally{await c.disconnect();}}
+    for(const type of ['neck','neutral','phase','moving','invalid_encoder']){const{port,c}=await homeFixture(type==='neck'?[2,32,33]:[2]);try{const d=port.devices.get(2);if(type==='neutral')d.b.set(I.bytes16(2060),9);if(type==='phase')d.b[18]=0;if(type==='moving'){d.b[40]=1;d.b.set(I.bytes16(2200),42);}if(type==='invalid_encoder'){d.position=5000;d.b.set(I.bytes16(5000),56);}await rejects(()=>c.home(()=>true));eq(port.writes.length,0);}finally{await c.disconnect();}}
   });
   await test('Stopping home cancels all future trajectory segments and restores only after all axes stop',async()=>{
     const{port,c}=await homeFixture([2,6]);for(const d of port.devices.values()){d.position=2100;d.b.set(I.bytes16(2100),56);}
@@ -193,17 +193,24 @@
     const port=new CalibratorDemo.DemoPort(),bus=new I.Bus(port);await bus.open();
     try{const targets=new Map(D.map(d=>[d.id,2047]));await bus.goals(targets,60);ok(!bus.broken);ok(port.tx.some(p=>p.length>32));await rejects(()=>bus.goals(targets,301));}finally{await bus.close();}
   });
-  await test('Arrival accepts inclusive 30-count error and 10-count adjacent change across three consecutive readings',()=>{
-    const a=new M.ArrivalWindow(2200);eq([2170,2180,2190].map(p=>a.push(p)),[false,false,true]);
-    const b=new M.ArrivalWindow(2200);eq([2170,2181,2190,2200].map(p=>b.push(p)),[false,false,false,true]);
-    const c=new M.ArrivalWindow(2200);eq([2200,2200,2169,2200,2200,2200].map(p=>c.push(p)),[false,false,false,false,false,true]);
+  await test('Arrival ignores target error and needs five strict sub-ten comparisons over six spaced readings',()=>{
+    const a=new M.ArrivalWindow(2200);eq([1000,1009,1018,1027,1036,1045].map((p,i)=>a.push(p,i*200)),[false,false,false,false,false,true]);
+    const b=new M.ArrivalWindow(2200);eq([1000,1009,1019,1019,1019,1019,1019,1019].map((p,i)=>b.push(p,i*200)),[false,false,false,false,false,false,false,true]);
+    const c=new M.ArrivalWindow(2200);eq([0,20,40,60,80,100].map(t=>c.push(1000,t)),[false,false,false,false,false,false]);
+    eq([200,400,600,800,1000].map(t=>c.push(1000,t)),[false,false,false,false,true]);
   });
   await test('Group arrival checks every axis and requires simultaneous qualified windows',()=>{
-    const a=new M.GroupArrival(new Map([[2,2200],[3,2000]])),state=(x,y)=>new Map([[2,{position:x}],[3,{position:y}]]);
-    eq([a.push(state(2100,1990)),a.push(state(2100,1990)),a.push(state(2100,1990))],[false,false,false]);
-    eq(a.snapshot().find(s=>s.id===3).positions,[1990,1990,1990]);
-    eq([a.push(state(2190,1990)),a.push(state(2190,1990)),a.push(state(2190,1990))],[false,false,true]);
-    eq(a.push(state(2190,1969)),false);
+    const a=new M.GroupArrival(new Map([[2,2200],[3,2000]])),state=(x,y,t)=>new Map([[2,{position:x,stamp:t}],[3,{position:y,stamp:t}]]);
+    eq(Array.from({length:6},(_,i)=>a.push(state(2100+i*10,1990,i*200))),[false,false,false,false,false,false]);
+    eq(a.snapshot().find(s=>s.id===3).positions,Array(6).fill(1990));
+    eq([1,2,3,4,5].map(i=>a.push(state(2150,1990,1000+i*200))),[false,false,false,false,true]);
+    eq(a.push(state(2160,1990,2200)),false);
+  });
+  await test('Only offsets over thirty create one non-blocking warning per real axis',()=>{
+    const c=new M.Controller();c.ready=true;const s={id:17,min:1500,max:2500,goal:2080,position:2050};c.offsetWarning(s);eq(c.warningText,'');
+    c.offsetWarning({...s,goal:2081});eq(c.warningText,'舵机ID17位置有31偏差！');eq(c.warnings.size,1);c.offsetWarning({...s,goal:2081});eq(c.warnings.size,1);ok(c.ready&&!c.cancelled&&c.phase==='idle');
+    c.offsetWarning({...s,goal:2079});eq(c.warningText,'');
+    c.offsetWarning({...s,goal:0});eq(c.warningText,'舵机ID17位置有2050偏差！');
   });
   await test('Linked speeds share a duration, never exceed 300, and preserve neutral endpoints',()=>{
     const starts=new Map([[2,2047],[3,2047],[4,2047]]),targets=new Map([[2,2647],[3,1747],[4,2047]]),p=M.posePlan(starts,targets);

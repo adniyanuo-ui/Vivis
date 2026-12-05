@@ -6,3 +6,4 @@
 .neutral{white-space:nowrap;color:#526079;font-variant-numeric:tabular-nums}
 
 .telemetry{display:flex;flex-wrap:wrap;gap:7px 14px;padding:11px 13px;margin:0 0 14px;background:#e7f1ef;border:1px solid #d3e3de;border-radius:5px;font-size:12px}.telemetry strong{color:#14634f}#telemetry-values{font-variant-numeric:tabular-nums}
+#warning{padding:10px 28px;background:#fff4d5;color:#805b00;border-bottom:1px solid #e8d49a;white-space:pre-line}
