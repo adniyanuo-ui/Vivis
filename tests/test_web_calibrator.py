@@ -29,7 +29,7 @@ from vivis.runtime.robot import Robot
 class WebCalibratorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.folder=ROOT/'outputs/calibration_tests/endpoint_0_2_5';cls.folder.mkdir(parents=True,exist_ok=True)
+        cls.folder=ROOT/'outputs/calibration_tests/endpoint_0_2_6';cls.folder.mkdir(parents=True,exist_ok=True)
         cls.package=cls.folder/'client';cls.archive=build(cls.package);cls.browser=Browser(cls.folder)
         cls.rows=json.loads((ROOT/'web/calibrator/examples/模拟设备范围.json').read_text())['axes']
         cls.rows=[dict(a,id=45) if a['id']==36 else a for a in cls.rows]
@@ -378,7 +378,7 @@ class WebCalibratorTests(unittest.TestCase):
         self.open();b=self.browser
         result=b.evaluate("""(async()=>{
           const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms));CalibratorApp.ctrl.options.probeTimeoutMs=2;
-          const port=new CalibratorDemo.DemoPort({devices:CALIBRATOR_TEST_DEVICES.filter(d=>d.id===5)});await CalibratorApp.ctrl.connect(port);$('new').click();await pause(20);
+          const port=new CalibratorDemo.DemoPort({devices:CALIBRATOR_TEST_DEVICES.filter(d=>d.id===5)});port.devices.get(5).b.set([32,18,2],21);port.devices.get(5).b.set([4,7],26);await CalibratorApp.ctrl.connect(port);$('new').click();await pause(20);
           const d=port.devices.get(5);d.position=2203;d.b.set(CalibratorIO.bytes16(2203),56);d.b[63]=49;d.b.set(CalibratorIO.bytes16(900),16);d.b.set(CalibratorIO.bytes16(800),48);d.b.set(CalibratorIO.bytes16(1104),60);
           // EEPROM maximum is cached from connection; RAM limit is live.
           await pause(650);const panel=$('telemetry').innerText,writeCount=port.writes.length;
@@ -386,7 +386,7 @@ class WebCalibratorTests(unittest.TestCase):
           return {panel,offline,writeCount};
         })()""")
         self.assertEqual(result['writeCount'],0)
-        for text in ['编码器 2203','温度 49℃','负载 80','扭矩上限 800']:self.assertIn(text,result['panel'])
+        for text in ['编码器 2203','温度 49℃','负载 80','扭矩上限 800','PID P32 D18 I2','死区（正/反）4/7']:self.assertIn(text,result['panel'])
         self.assertIn('已断开（最后读数）',result['offline'])
 
     def test_20_idle_observation_yields_to_motion_without_overwriting_new_state(self):

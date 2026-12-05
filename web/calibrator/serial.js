@@ -176,6 +176,7 @@
       const config = await this.chunks(id, 0, 40, permit), ram = await this.chunks(id, 40, 31, permit);
       return {id, deviceId: config[5], model: u16(config, 3), mode: config[33], min: u16(config, 9), max: u16(config, 11),
         maxTemperature: config[13], maxVoltage: config[14], minVoltage: config[15], maximumTorque:u16(config,16), fineSpeed:!!(config[18]&4),
+        pid:{p:config[21],d:config[22],i:config[23]},deadband:{positive:config[26],negative:config[27]},
         torque: ram[0], acceleration: ram[1], goal: u16(ram, 2), speed: u16(ram, 6),torqueLimit:u16(ram,8),
         position: u16(ram, 16), measuredSpeedRaw:u16(ram,18)&32767, positionTolerance:Math.min(5,Math.max(1,config[26],config[27])), load: u16(ram, 20), voltage: ram[22], temperature: ram[23],
         status: ram[25], moving: ram[26], current: u16(ram, 29),

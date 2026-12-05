@@ -16,7 +16,8 @@
     const age=s.stamp===undefined?'':` · ${((performance.now()-s.stamp)/1000).toFixed(1)}秒前`;
     const connection=connected()?'':' · 已断开（最后读数）';
     const endpoint=C.shape(project,shape)?.positions.find(p=>p.id===focusAxis)?.position;
-    values.textContent=`编码器 ${value(s.position)} · 设置端点 ${value(endpoint)} · 已下发 ${value(s.goal)} · 温度 ${s.temperature===undefined?'未提供':s.temperature+'℃'} · 负载 ${s.load===undefined?'未提供':s.load&1023} · 扭矩上限 ${value(s.torqueLimit)} · 扭矩${s.torque===1?'开启':s.torque===0?'关闭':'状态未知'} · ${s.status===undefined?'状态未知':s.status?'报警0x'+s.status.toString(16):'无报警'}${age}${connection}${telemetryError?' · 读取失败：'+telemetryError:''}`;
+    const pid=s.pid?`P${value(s.pid.p)} D${value(s.pid.d)} I${value(s.pid.i)}`:'未提供',deadband=s.deadband?`${value(s.deadband.positive)}/${value(s.deadband.negative)}`:'未提供';
+    values.textContent=`编码器 ${value(s.position)} · 设置端点 ${value(endpoint)} · 已下发 ${value(s.goal)} · 温度 ${s.temperature===undefined?'未提供':s.temperature+'℃'} · 负载 ${s.load===undefined?'未提供':s.load&1023} · 扭矩上限 ${value(s.torqueLimit)} · PID ${pid} · 死区（正/反）${deadband} · 扭矩${s.torque===1?'开启':s.torque===0?'关闭':'状态未知'} · ${s.status===undefined?'状态未知':s.status?'报警0x'+s.status.toString(16):'无报警'}${age}${connection}${telemetryError?' · 读取失败：'+telemetryError:''}`;
   }
   setInterval(()=>{
     renderTelemetry();if(!connected()||ctrl.busy||uiBusy||document.visibilityState!=='visible'||focusAxis===null)return;
