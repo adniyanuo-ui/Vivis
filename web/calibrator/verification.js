@@ -44,7 +44,7 @@
     $('play-work').disabled=busy||!selected||!ctrl.ready;
     $('stop-work').disabled=(!ctrl.busy&&!launching)||ctrl.phase==='stopping';
     $('delete-work').disabled=$('backup-work').disabled=busy||!selected;
-    $('work-list').disabled=busy;
+    $('work-list').disabled=$('programme-speed').disabled=busy;
     $('camera-open').textContent=openingCamera?'正在打开…':camera?'关闭摄像头':'打开摄像头';$('camera-open').disabled=openingCamera||making||launching||ctrl.busy&&!following;
     $('camera-select').disabled=busy||!!camera;
     $('follow-start').textContent=following?'停止跟随':'开始跟随';$('follow-start').disabled=making||launching||ctrl.busy&&!following||!camera?.ready||!calibration||!ctrl.ready;
@@ -71,7 +71,7 @@
   };
   function audioSource(context,buffer,work,bytes){
     let node=null,start=Infinity,stopped=false,lastHeard=-1,lastAdvance=performance.now();
-    return {kind:'programme',start:async()=>{if(stopped)return;await context.resume();if(stopped)return;node=context.createBufferSource();node.buffer=buffer;node.connect(context.destination);start=context.currentTime+.08;node.start(start);},
+    return {kind:'programme',description:{name:work.name,fps:work.fps,frames:work.frames,duration:work.duration,calibrationHash:work.calibrationHash},start:async()=>{if(stopped)return;await context.resume();if(stopped)return;node=context.createBufferSource();node.buffer=buffer;node.connect(context.destination);start=context.currentTime+.08;node.start(start);},
       sample:()=>{if(stopped)return null;if(context.state!=='running')throw Error('电脑音频输出已暂停，请检查后重新播放');const stamp=context.getOutputTimestamp?.(),heard=stamp?.contextTime>0?stamp.contextTime:context.currentTime-(context.outputLatency||context.baseLatency||0),t=Math.max(0,heard-start);if(heard>lastHeard){lastHeard=heard;lastAdvance=performance.now();}else if(performance.now()-lastAdvance>1500)throw Error('音频播放时钟未前进，已停止验证');if(t>=buffer.duration)return null;return M.targetAt(work,bytes,t);},
       progress:()=>{$('work-progress').value=Math.min(1,Math.max(0,(context.currentTime-start)/buffer.duration));},
       stop:()=>{if(stopped)return;stopped=true;try{node?.stop();}catch{}node?.disconnect();context.close().catch(()=>{});}};
@@ -80,7 +80,7 @@
     if(!selected||ctrl.busy||making||launching)return;
     // Unlock audio on the click, before decoding or serial preflight awaits.
     launching=true;const launch=++launchEpoch;render();const context=new AudioContext();context.resume().catch(()=>{});let source=null;
-    try{await stopCamera();const checked=await verify(selected),buffer=await context.decodeAudioData(checked.audio.buffer.slice(0));if(Math.abs(buffer.duration-selected.duration)>.1)throw Error('音频与动作时长不符');if(launch!==launchEpoch)return;source=audioSource(context,buffer,selected,checked.bytes);audio=source;await ctrl.stream(checked.plan,source,{trusted:e.isTrusted});note('节目播放已结束。');}catch(e){fail(e);}finally{source?.stop();if(!source)context.close().catch(()=>{});audio=null;launching=false;render();}
+    try{await stopCamera();const checked=await verify(selected),buffer=await context.decodeAudioData(checked.audio.buffer.slice(0));if(Math.abs(buffer.duration-selected.duration)>.1)throw Error('音频与动作时长不符');if(launch!==launchEpoch)return;source=audioSource(context,buffer,selected,checked.bytes);audio=source;await ctrl.stream(checked.plan,source,{trusted:e.isTrusted,speed:Number($('programme-speed').value)});note('节目播放已结束。');}catch(e){fail(e);}finally{source?.stop();if(!source)context.close().catch(()=>{});audio=null;launching=false;render();}
   };
   $('stop-work').onclick=()=>{launchEpoch++;audio?.stop();ctrl.stop().catch(fail);};
   async function cameras(){

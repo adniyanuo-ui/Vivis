@@ -2,7 +2,8 @@
 (() => {
   'use strict';
   const C = globalThis.CalibratorCore;
-  const PREVIEW_SPEED=300;
+  const PREVIEW_SPEED=300,BAUD=1000000;
+  const PROGRAMME_SPEEDS=Object.freeze([PREVIEW_SPEED,600,1200]),STREAM_AUTH=new WeakSet(),POST_WRITE_QUIET_MS=2;
   const MAX_PARAMS=250,MAX_SYNC_AXES=Math.floor((MAX_PARAMS-2)/7);
   class Cancelled extends Error {}
   class SerialFault extends Error {}
@@ -16,18 +17,20 @@
     const body = [id, params.length + 2, instruction, ...params];
     return Uint8Array.from([255, 255, ...body, (~body.reduce((a, b) => a + b, 0)) & 255]);
   }
-  function allowed(raw, restore = null) {
+  function allowed(raw, restore = null, stream = null) {
     if (!(raw instanceof Uint8Array) || raw.length < 6 || raw[0] !== 255 || raw[1] !== 255 || raw[3] !== raw.length - 4 || (raw.slice(2).reduce((a, b) => a + b, 0) & 255) !== 255) throw new Error('发送报文无效');
     if (raw[4] === 1 && raw.length === 6 && C.IDS.includes(raw[2])) return;
     if (raw[4] === 2 && raw.length === 8 && C.IDS.includes(raw[2]) && raw[5] <= 70 && raw[6] >= 1 && raw[6] <= 8 && raw[5] + raw[6] <= 71) return;
     if (raw[4] !== 0x83 || raw[2] !== 254 || !C.IDS.includes(raw[7])) throw new Error('拒绝非白名单指令');
     const address = raw[5], count = raw[6];
     if (address === 40 && count === 1 && raw.length === 10 && [0, 1].includes(raw[8])) return;
+    if(stream&&(!STREAM_AUTH.has(stream)||!stream.permit()))throw new Cancelled('节目控制许可已撤销');
+    const speedCap=stream?stream.speed:PREVIEW_SPEED;
     if (address === 42 && count === 6 && raw.length >= 15 && (raw.length-8)%7===0 && (raw.length-8)/7<=MAX_SYNC_AXES) {
       const ids=new Set();
       for(let offset=7;offset<raw.length-1;offset+=7) {
         const id=raw[offset];
-        if(!C.IDS.includes(id)||ids.has(id)||u16(raw,offset+1)>4095||u16(raw,offset+3)!==0||u16(raw,offset+5)<1||u16(raw,offset+5)>PREVIEW_SPEED)throw new Error('拒绝无效的同步位置指令');
+        if(!C.IDS.includes(id)||ids.has(id)||u16(raw,offset+1)>4095||u16(raw,offset+3)!==0||u16(raw,offset+5)<1||u16(raw,offset+5)>speedCap||(stream&&!stream.ids.includes(id)))throw new Error('拒绝无效的同步位置指令');
         ids.add(id);
       }
       return;
@@ -45,11 +48,11 @@
       this.draining=false;this.readRequests=0;this.readFailures=0;
     }
     event(type, fields = {}) {
-      const e = {time: new Date().toISOString(), type, ...fields}; this.history.push(e);
+      const e = {time: new Date().toISOString(),monotonicMs:performance.now(),type,...fields}; this.history.push(e);
       if (this.history.length > 600) this.history.shift(); this.onEvent(e);
     }
     async open() {
-      await this.port.open({baudRate: 1000000, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none', bufferSize: 4096});
+      await this.port.open({baudRate: BAUD, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none', bufferSize: 4096});
       this.opened = true;
       try { await this.port.setSignals?.({dataTerminalReady: false, requestToSend: false}); } catch (e) { this.event('signals_unsupported', {message: e.message}); }
       this.reader = this.port.readable.getReader(); this.writer = this.port.writable.getWriter();
@@ -116,7 +119,7 @@
       if (this.broken) return;
       this.broken = true;
       if (this.pending) { clearTimeout(this.pending.timer); this.pending.reject(error); this.pending = null; }
-      this.event('fault', {message: error.message}); this.onFault(error);
+      this.event('fault', {message: error.message});this.faultTrace=this.history.slice();this.onFault(error);
     }
     enqueue(action, permit = null) {
       const work = this.chain.catch(() => {}).then(() => {
@@ -126,10 +129,11 @@
       });
       this.chain = work; return work;
     }
-    async transmit(raw, permit, restore = null) {
+    async transmit(raw, permit, restore = null, stream = null) {
       if (!this.opened || this.broken) throw new SerialFault('串口不可用');
       if (permit && !permit()) throw new Cancelled('旧请求已撤销');
-      allowed(raw, restore); this.event('tx', {hex: [...raw]});
+      if(stream?.bus&&stream.bus!==this)throw new Error('节目控制许可不属于当前串口');
+      allowed(raw,restore,stream);this.event('tx', {hex: [...raw]});
       this.recentTransmits.push([...raw]); if (this.recentTransmits.length > 12) this.recentTransmits.shift();
       let timer;
       try {
@@ -137,6 +141,13 @@
       }
       catch (e) { const fault = new SerialFault(`串口发送失败：${e.message}`); this.fail(fault); throw fault; }
       finally { clearTimeout(timer); }
+      if(raw[4]===0x83) {
+        // writer.write resolves at the driver boundary, not at the UART's last
+        // bit. Budget the 8N1 packet plus a quiet turnaround before any READ.
+        const wireMs=raw.length*10/BAUD*1000,deadline=performance.now()+wireMs+POST_WRITE_QUIET_MS;
+        this.event('post_write_quiet',{wireMs,quietMs:POST_WRITE_QUIET_MS});
+        while(performance.now()<deadline)await new Promise(r=>setTimeout(r,Math.max(1,deadline-performance.now())));
+      }
     }
     read(id, address, count, permit = null) {
       C.integer(id, 0, 253, 'ID'); C.integer(address, 0, 70, '读取地址'); C.integer(count, 1, 8, '读取长度');
@@ -220,12 +231,24 @@
         }
       }
     }
-    async streamGoals(targets,speed,permit) {
+    beginStream(ids,speed,permit) {
+      if(!Array.isArray(ids)||!ids.length||ids.length>MAX_SYNC_AXES||new Set(ids).size!==ids.length||!PROGRAMME_SPEEDS.includes(speed)||!permit?.())throw new Error('实时播放许可或速度无效');
+      ids.forEach(id=>C.integer(id,0,253,'ID'));
+      const auth=Object.freeze({bus:this,ids:Object.freeze([...ids]),speed,permit,cache:new Map()});STREAM_AUTH.add(auth);return auth;
+    }
+    endStream(auth){if(auth)STREAM_AUTH.delete(auth);}
+    async streamGoals(targets,speed,permit,auth=null) {
       if(!(targets instanceof Map)||!targets.size||targets.size>MAX_SYNC_AXES)throw new Error('实时舵机数量无效');
-      C.integer(speed,1,PREVIEW_SPEED,'实时速度');const params=[42,6];
-      for(const [id,p] of targets){C.integer(id,0,253,'ID');C.integer(p,0,4095,'目标');params.push(id,...bytes16(p),0,0,...bytes16(speed));}
-      const raw=packet(254,0x83,params);allowed(raw);
-      return this.enqueue(()=>this.transmit(raw,permit),permit);
+      if(auth&&(!STREAM_AUTH.has(auth)||auth.bus!==this||!auth.permit()))throw new Cancelled('节目控制许可已撤销');
+      C.integer(speed,1,auth?.speed??PREVIEW_SPEED,'实时速度');const params=[42,6],changed=[];
+      for(const [id,p] of targets){C.integer(id,0,253,'ID');C.integer(p,0,4095,'目标');if(auth&&!auth.ids.includes(id))throw new Error('实时舵机超出本次许可');if(auth?.cache.get(id)===`${p}/${speed}`)continue;params.push(id,...bytes16(p),0,0,...bytes16(speed));changed.push([id,p]);}
+      if(!changed.length){if(permit&&!permit())throw new Cancelled('旧请求已撤销');return {axes:0,bytes:0};}
+      const raw=packet(254,0x83,params);allowed(raw,null,auth);
+      await this.enqueue(()=>this.transmit(raw,permit,null,auth),permit);
+      // Only successful writes advance the suppression cache. New sessions
+      // start empty; no previous motion is replayed after reconnect/cancel.
+      if(auth)for(const [id,p] of changed)auth.cache.set(id,`${p}/${speed}`);
+      return {axes:changed.length,bytes:raw.length};
     }
     async torque(id, value, permit) {
       C.integer(value, 0, 1, '扭矩开关'); await this.sync(id, 40, [value], permit);
@@ -256,5 +279,5 @@
       const result = {confirmed: errors.length === 0, errors}; this.event('closed', result); return result;
     }
   }
-  globalThis.CalibratorIO = {Bus, Cancelled, SerialFault, packet, allowed, u16, bytes16,PREVIEW_SPEED,MAX_SYNC_AXES};
+  globalThis.CalibratorIO = {Bus, Cancelled, SerialFault, packet, allowed, u16, bytes16,PREVIEW_SPEED,MAX_SYNC_AXES,PROGRAMME_SPEEDS};
 })();

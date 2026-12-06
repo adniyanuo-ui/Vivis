@@ -140,8 +140,8 @@
     }
     rememberSpeed(s,temporarySpeed) {
       let records=this.pendingRestores.get(this.bus.port);if(!records){records=new Map();this.pendingRestores.set(this.bus.port,records);}
-      const pending=records.get(s.id),same=pending&&pending.model===s.model&&pending.min===s.min&&pending.max===s.max&&s.speed===pending.temporarySpeed;
-      const owner={id:s.id,speed:same?pending.speed:s.speed,temporarySpeed,model:s.model,min:s.min,max:s.max};
+      const pending=records.get(s.id),same=pending&&pending.model===s.model&&pending.min===s.min&&pending.max===s.max&&(s.speed===pending.temporarySpeed||pending.temporarySpeeds?.includes(s.speed));
+      const owner={id:s.id,speed:same?pending.speed:s.speed,temporarySpeed,temporarySpeeds:[temporarySpeed],model:s.model,min:s.min,max:s.max};
       records.set(s.id,owner);this.bus.originalSpeeds.set(s.id,owner.speed);return owner;
     }
     preview(id,getTarget,held,action={}) {

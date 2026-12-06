@@ -34,9 +34,9 @@
     $('error').hidden=false;text('error',e.message||String(e));
     if(e.motionReport&&!downloadedReports.has(e.motionReport)) {
       downloadedReports.add(e.motionReport);
-      const report={...e.motionReport,expression:shape,project:project.name};
+      const report=e.motionReport.mode==='programme'?{...e.motionReport,project:e.motionReport.programme?.name??'节目验证'}:{...e.motionReport,expression:shape,project:project.name};
       const stamp=report.createdAt.replace(/[^0-9]/g,'').slice(0,14);
-      download(`运动诊断_${report.mode==='home'?'回中':report.id===undefined?'联动':'ID'+report.id}_${stamp}.json`,report,{markSaved:false});
+      download(`运动诊断_${report.mode==='home'?'回中':report.mode==='programme'?'节目':report.id===undefined?'联动':'ID'+report.id}_${stamp}.json`,report,{markSaved:false});
       $('error').append(document.createTextNode('；诊断文件已请求下载，请保留。'));
     }
     renderStatus();
