@@ -1,4 +1,24 @@
-# 独立标定台 v0.3.2：效果验证
+# 独立标定台 v0.3.3：效果验证
+
+## 0.2 2026-12-06 摄像头预览消失与图形上下文
+
+用户在Orin本机Chromium157中选择“使用期间”权限，没有切换窗口，也没有开始跟随；先看到画面，约1—3秒后消失。用户随后找到红字：`人脸识别失败：Cannot read properties of undefined (reading 'activeTexture')`。这次是模型处理错误触发旧版 `stopCamera()`，不能继续将失焦当作现场根因，也不是串口或舵机运动错误。
+
+固定0.10.21 SDK中，即使 `delegate: CPU`，输入图像仍走WebGL纹理绑定。离线让OffscreenCanvas无法提供WebGL上下文，实际模型首次推理复现完全相同错误，栈从 `_glActiveTexture` → `_bindTextureToStream`。宿主机glxinfo显示NVIDIA Orin OpenGL可用；临时独立浏览器约13秒的真实摄像头预览正常，未保存画面、未请求串口。这不足以证明用户浏览器的图形环境正常，也没有确定是浏览器进程状态、驱动兼容还是上下文丢失。设备日志当时未新增USB断连，不能因此泛称USB或摄像头硬件故障。
+
+本次处理：
+
+- 显式建立一个WebGL2 OffscreenCanvas，检查可用和未丢失，再将同一canvas交给WASM模块与模型。使用一帧灰色测试图实际推理成功后，才显示就绪并开放跟随；测试时间戳0不冒充摄像头捕获时间。
+- 模型初始化、首次推理、运行及图形丢失分别报告。模型异常停止跟随、清空旧权重并禁用开始按钮，保留原始视频，便于区分采集正常而识别失败。浏览器完全无法提供图形上下文时仍须修复浏览器环境；不能称为纯CPU推理即可绕开、不能假造识别成功。
+- 状态与红字放到摄像头按钮下、视频上方，避免被大画面挤到屏幕下方。异常自动下载“摄像头诊断”，含阶段、原始错误栈、视频状态、设备设置及最多40项生命周期事件，不含照片、录音或表情数据，不上传。
+- 另行复现了可见页面收到blur就被旧版关闭视频的问题。现在失焦仍撤销所有运动与节目音频，只保留可见预览；切标签、最小化、离开效果验证及关闭页面仍释放摄像头，回到页面不自动重启动作。
+- 关闭时先撤销旧会话，再等待停稳清理；已关闭会话的迟到授权、视频play完成、模型回调不能再启动Worker或关闭新相机。相机原生ended/error及取帧错误保留具体原因。
+
+使用现有同一模型、原素材和权重换算，不改EEPROM、运动参数或正式项目。浏览器WebGL检查依据本地固定SDK；接口参考[MediaPipe VisionTaskOptions](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/tasks/web/vision/core/vision_task_options.d.ts)、[activeTexture接口](https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/activeTexture)。
+
+验证：13项摄像头生命周期测试、16项原效果验证及3项原运动失焦保护通过；真实模型用既有照片作模拟视频，得到478关键点、完成30轴虚拟跟随23帧和停止／释放。未执行真实机器头运动，也不代表Windows或用户当前有故障的浏览器已验收。测试证据为 `outputs/calibration_tests/{camera_0_3_3,camera_photo_0_3_3,verification_0_3_3,focus_0_3_3}.log`；根因控制复现为 `outputs/diagnostics/calibrator_camera_20261206/context_probe.json`。
+
+现场下一步：先停止并断开旧网页，完全退出Chromium；打开0.3.3的“标定工具.html”，只打开摄像头观察30秒，确认就绪和关键点持续更新后再连接并验收跟随。若仍提示图形不可用／activeTexture，保留新下载诊断，检查该浏览器图形环境；不能仅重试运动或扩大超时。
 
 
 

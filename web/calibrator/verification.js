@@ -3,6 +3,7 @@
   'use strict';
   const $=id=>document.getElementById(id),M=CalibratorVerifyMath,C=CalibratorCore,app=CalibratorApp,ctrl=app.ctrl;
   let resources=null,calibration=null,calName='',works=[],selected=null,making=false,audio=null,camera=null,cameraEpoch=0,following=false,launching=false,launchEpoch=0,userCameraChoice=false,openingCamera=false;
+  const cameraEvents=[];
   const R=()=>resources??=JSON.parse($('verification-resources').textContent);
   const fail=e=>{ if(e.motionReport)app.reportFailure(e);$('verify-message').textContent=e.message||String(e);$('verify-message').classList.add('error-text'); };
   const note=t=>{$('verify-message').textContent=t;$('verify-message').classList.remove('error-text');};
@@ -80,7 +81,7 @@
     if(!selected||ctrl.busy||making||launching)return;
     // Unlock audio on the click, before decoding or serial preflight awaits.
     launching=true;const launch=++launchEpoch;render();const context=new AudioContext();context.resume().catch(()=>{});let source=null;
-    try{await stopCamera();const checked=await verify(selected),buffer=await context.decodeAudioData(checked.audio.buffer.slice(0));if(Math.abs(buffer.duration-selected.duration)>.1)throw Error('音频与动作时长不符');if(launch!==launchEpoch)return;source=audioSource(context,buffer,selected,checked.bytes);audio=source;await ctrl.stream(checked.plan,source,{trusted:e.isTrusted,speed:Number($('programme-speed').value)});note('节目播放已结束。');}catch(e){fail(e);}finally{source?.stop();if(!source)context.close().catch(()=>{});audio=null;launching=false;render();}
+    try{await stopCamera('播放节目，摄像头已关闭');const checked=await verify(selected),buffer=await context.decodeAudioData(checked.audio.buffer.slice(0));if(Math.abs(buffer.duration-selected.duration)>.1)throw Error('音频与动作时长不符');if(launch!==launchEpoch)return;source=audioSource(context,buffer,selected,checked.bytes);audio=source;await ctrl.stream(checked.plan,source,{trusted:e.isTrusted,speed:Number($('programme-speed').value)});note('节目播放已结束。');}catch(e){fail(e);}finally{source?.stop();if(!source)context.close().catch(()=>{});audio=null;launching=false;render();}
   };
   $('stop-work').onclick=()=>{launchEpoch++;audio?.stop();ctrl.stop().catch(fail);};
   async function cameras(){
@@ -90,47 +91,111 @@
     const left=all.find(d=>/左|\bleft\b/i.test(d.label));if(left)$('camera-select').value=left.deviceId;else if(all.some(d=>d.deviceId===old))$('camera-select').value=old;
     return all;
   }
-  async function stopCamera(){
-    cameraEpoch++;if(following){following=false;await ctrl.stop();}
-    if(camera){camera.stream.getTracks().forEach(t=>t.stop());camera.worker?.terminate();camera.urls?.forEach(u=>URL.revokeObjectURL(u));camera=null;}
-    $('camera-video').srcObject=null;$('camera-info').textContent='摄像头未打开';$('camera-overlay').getContext('2d').clearRect(0,0,640,480);render();
+  function cameraEvent(type,detail=''){
+    cameraEvents.push({at:new Date().toISOString(),type,detail});if(cameraEvents.length>40)cameraEvents.shift();
+  }
+  function cameraInfo(message,error=false){$('camera-info').textContent=message;$('camera-info').classList.toggle('error-text',error);}
+  function stopInference(state){
+    clearTimeout(state.initTimer);clearTimeout(state.loopTimer);
+    if(state.worker){state.worker.onmessage=state.worker.onerror=null;state.worker.terminate();state.worker=null;}
+    state.ready=false;state.weights=null;state.stamp=-Infinity;state.inflight=false;
+  }
+  async function stopCamera(reason='摄像头已关闭'){
+    // Detach this session BEFORE awaiting motion cleanup: a late old callback
+    // must never dispose a subsequently opened camera.
+    cameraEpoch++;const state=camera;camera=null;const wasFollowing=following;following=false;
+    const stopped=wasFollowing?ctrl.stop():null;
+    if(state){stopInference(state);state.removeMediaEvents?.();state.stream.getTracks().forEach(t=>t.stop());}
+    $('camera-video').srcObject=null;cameraInfo(reason);$('camera-overlay').getContext('2d').clearRect(0,0,640,480);cameraEvent('closed',reason);render();
+    if(stopped)await stopped;
+  }
+  function cameraProblem(state,stage,message,keepPreview=false){
+    if(camera!==state||state.failure)return;
+    state.failure={stage,message};cameraEvent(stage,message);console.warn('摄像头：'+message);
+    const video=$('camera-video'),diagnostic={schema:'yinao-camera-diagnostic-1.0',version:globalThis.CALIBRATOR_DATA?.version,
+      createdAt:new Date().toISOString(),stage,message,events:cameraEvents.map(e=>({...e})),
+      video:{readyState:video.readyState,currentTime:video.currentTime,width:video.videoWidth,height:video.videoHeight,error:video.error?.message},
+      model:{ready:state.ready,inflight:state.inflight,lastFrame:state.lastFrame,graphics:state.graphics,error:state.modelError},
+      tracks:state.stream.getVideoTracks().map(t=>({label:t.label,readyState:t.readyState,muted:t.muted,settings:t.getSettings()}))};
+    if(keepPreview){
+      stopInference(state);const wasFollowing=following;following=false;if(wasFollowing)ctrl.stop().catch(fail);
+      $('camera-overlay').getContext('2d').clearRect(0,0,640,480);cameraInfo('画面保留；'+message,true);render();
+    }else stopCamera(message).catch(fail);
+    if(!keepPreview)cameraInfo(message,true);
+    fail(Error(message));download('摄像头诊断_'+diagnostic.createdAt.replace(/\D/g,'').slice(0,14)+'.json',diagnostic);
   }
   $('camera-select').onchange=()=>{userCameraChoice=true;};
   async function openCamera(){
-    const epoch=++cameraEpoch;note('正在打开摄像头和载入人脸模型…');
+    const epoch=++cameraEpoch;cameraEvent('opening');cameraInfo('正在打开摄像头和载入人脸模型…');note('正在打开摄像头和载入人脸模型…');
     let first=await navigator.mediaDevices.getUserMedia({video:$('camera-select').value?{deviceId:{exact:$('camera-select').value},width:{ideal:640},height:{ideal:480}}:{width:{ideal:640},height:{ideal:480}},audio:false});
     if(epoch!==cameraEpoch){first.getTracks().forEach(t=>t.stop());return;}
-    const devices=await cameras(),left=devices.find(d=>/左|\bleft\b/i.test(d.label));
+    let devices;
+    try{devices=await cameras();}catch(e){first.getTracks().forEach(t=>t.stop());throw e;}
+    if(epoch!==cameraEpoch){first.getTracks().forEach(t=>t.stop());return;}
+    const left=devices.find(d=>/左|\bleft\b/i.test(d.label));
     if(!userCameraChoice&&left&&first.getVideoTracks()[0].getSettings().deviceId!==left.deviceId){first.getTracks().forEach(t=>t.stop());first=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:left.deviceId},width:{ideal:640},height:{ideal:480}},audio:false});}
     if(epoch!==cameraEpoch){first.getTracks().forEach(t=>t.stop());return;}
-    camera={stream:first,worker:null,urls:[],ready:false,weights:null,stamp:-Infinity,inflight:false,lastFrame:-1};const state=camera;
-    $('camera-video').srcObject=first;await $('camera-video').play();
+    camera={stream:first,worker:null,ready:false,weights:null,stamp:-Infinity,inflight:false,lastFrame:-1,failure:null};const state=camera,video=$('camera-video');
+    const ended=()=>cameraProblem(state,'video-ended','摄像头画面中断，请检查连接后重新打开'),videoError=()=>cameraProblem(state,'video-error','摄像头画面出错，请关闭后重新打开');
+    for(const track of first.getVideoTracks())track.addEventListener('ended',ended);
+    video.addEventListener('error',videoError);state.removeMediaEvents=()=>{for(const track of first.getVideoTracks())track.removeEventListener('ended',ended);video.removeEventListener('error',videoError);};
+    video.srcObject=first;await video.play();
+    if(camera!==state||epoch!==cameraEpoch)return;
+    cameraEvent('video-playing');
     const id=first.getVideoTracks()[0].getSettings().deviceId;$('camera-select').value=id;
     if(!devices.some(d=>/左|\bleft\b/i.test(d.label)))note('系统未标注左右摄像头；请按画面确认，必要时关闭后改选。');
     const files=R().camera.files;
     const decodeCode=n=>new TextDecoder().decode(M.decode(files[n]));
-    const worker=blobWorker(`var exports={};${decodeCode('vision_bundle.cjs')};${decodeCode('vision_wasm_internal.js')};onmessage=async e=>{try{if(e.data.init){self.Module={wasmBinary:e.data.wasmBytes};globalThis.model=await exports.FaceLandmarker.createFromOptions({wasmBinaryPath:'offline.wasm'},{baseOptions:{modelAssetBuffer:e.data.model,delegate:'CPU'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,minFaceDetectionConfidence:.5,minFacePresenceConfidence:.5,minTrackingConfidence:.5});postMessage({ready:true});}else{const r=model.detectForVideo(e.data.frame,e.data.stamp);e.data.frame.close();postMessage({stamp:e.data.stamp,landmarks:r.faceLandmarks[0]||[],categories:r.faceBlendshapes[0]?.categories||[]});}}catch(x){e.data.frame?.close();postMessage({error:x.message});}};`);
-    state.worker=worker;setTimeout(()=>{if(camera===state&&!state.ready){fail(Error('人脸模型载入超时，请关闭摄像头后重试'));stopCamera().catch(fail);}},20000);
+    const worker=blobWorker(`var exports={};${decodeCode('vision_bundle.cjs')};${decodeCode('vision_wasm_internal.js')};
+      let faceModel=null,graphics=null;
+      onmessage=async e=>{
+        let stage=e.data.init?'model-init':'inference';
+        try{
+          if(e.data.init){
+            stage='graphics-init';
+            const canvas=new OffscreenCanvas(640,480);
+            graphics=canvas.getContext('webgl2',{antialias:false,depth:false,stencil:false,failIfMajorPerformanceCaveat:false});
+            if(!graphics||graphics.isContextLost())throw Error('浏览器图形功能不可用，请检查浏览器图形加速设置并重新打开浏览器');
+            canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();postMessage({error:'浏览器图形上下文已丢失，请关闭摄像头后重新打开',stage:'graphics-lost'});});
+            // CPU inference still uploads input images through WebGL. Supply
+            // one verified canvas to BOTH the WASM module and the task.
+            self.Module={wasmBinary:e.data.wasmBytes,canvas};stage='model-init';
+            faceModel=await exports.FaceLandmarker.createFromOptions({wasmBinaryPath:'offline.wasm'},{canvas,baseOptions:{modelAssetBuffer:e.data.model,delegate:'CPU'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,minFaceDetectionConfidence:.5,minFacePresenceConfidence:.5,minTrackingConfidence:.5});
+            stage='first-inference';
+            const testFrame=new OffscreenCanvas(640,480),ctx=testFrame.getContext('2d');ctx.fillStyle='#888';ctx.fillRect(0,0,640,480);
+            faceModel.detectForVideo(testFrame,0);
+            postMessage({ready:true,graphics:{version:graphics.getParameter(graphics.VERSION),renderer:graphics.getParameter(graphics.RENDERER)}});
+          }else{
+            if(!graphics||graphics.isContextLost())throw Error('浏览器图形上下文已丢失，请关闭摄像头后重新打开');
+            const r=faceModel.detectForVideo(e.data.frame,e.data.stamp);
+            postMessage({stamp:e.data.stamp,landmarks:r.faceLandmarks[0]||[],categories:r.faceBlendshapes[0]?.categories||[]});
+          }
+        }catch(x){
+          const detail=x.message||String(x),error=/activeTexture/.test(detail)?'人脸模型图形上下文未就绪（activeTexture），请重新打开浏览器后重试':detail;
+          postMessage({error,detail,stage,stack:x.stack});
+        }finally{e.data.frame?.close();}
+      };`);
+    state.worker=worker;state.initTimer=setTimeout(()=>{if(camera===state&&!state.ready)cameraProblem(state,'model-timeout','人脸模型载入超时，请关闭摄像头后重试',true);},20000);
     worker.onmessage=e=>{
-      if(camera!==state||epoch!==cameraEpoch)return;
-      if(e.data.error){fail(Error('人脸识别失败：'+e.data.error));stopCamera().catch(fail);return;}
-      if(e.data.ready){state.ready=true;$('camera-info').textContent='摄像头已就绪';note('摄像头已就绪，可开始跟随。');render();return;}
+      if(camera!==state||epoch!==cameraEpoch||state.failure)return;
+      if(e.data.error){state.modelError={stage:e.data.stage,detail:e.data.detail||e.data.error,stack:e.data.stack};cameraProblem(state,e.data.stage||'model-error','人脸识别失败：'+e.data.error,true);return;}
+      if(e.data.ready){clearTimeout(state.initTimer);state.ready=true;state.graphics=e.data.graphics;cameraEvent('model-ready');cameraInfo('摄像头已就绪');note('摄像头已就绪，可开始跟随。');render();return;}
       state.inflight=false;const r=e.data,canvas=$('camera-overlay'),ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);
-      try{if(r.landmarks.length===478&&performance.now()-r.stamp<=300){state.weights=M.adapter(r.categories,C.names());state.stamp=r.stamp/1000;ctx.fillStyle='#56e5bd';for(const p of r.landmarks){ctx.beginPath();ctx.arc(p.x*640,p.y*480,1.1,0,2*Math.PI);ctx.fill();}$('camera-info').textContent='已检测到人脸 · 478个关键点';}else $('camera-info').textContent='未检测到人脸';}catch(e){fail(e);stopCamera().catch(fail);}
+      try{if(r.landmarks.length===478&&performance.now()-r.stamp<=300){state.weights=M.adapter(r.categories,C.names());state.stamp=r.stamp/1000;ctx.fillStyle='#56e5bd';for(const p of r.landmarks){ctx.beginPath();ctx.arc(p.x*640,p.y*480,1.1,0,2*Math.PI);ctx.fill();}cameraInfo('已检测到人脸 · 478个关键点');}else cameraInfo('未检测到人脸');}catch(e){cameraProblem(state,'result-error','人脸结果无法使用：'+e.message,true);}
     };
-    worker.onerror=e=>{fail(Error('人脸模型无法运行：'+e.message));stopCamera().catch(fail);};
+    worker.onerror=e=>{if(camera===state&&epoch===cameraEpoch)cameraProblem(state,'worker-error','人脸模型无法运行：'+e.message,true);};
     worker.postMessage({init:true,wasmBytes:M.decode(files['vision_wasm_internal.wasm']),model:M.decode(files['face_landmarker.task'])});
     const loop=async()=>{
-      if(camera!==state||epoch!==cameraEpoch)return;
+      if(camera!==state||epoch!==cameraEpoch||state.failure)return;
       const video=$('camera-video');
       if(state.ready&&!state.inflight&&video.readyState>=2&&video.currentTime!==state.lastFrame){
         state.inflight=true;state.lastFrame=video.currentTime;const stamp=performance.now();
-        try{const frame=await createImageBitmap(video,{resizeWidth:640,resizeHeight:480});if(camera!==state){frame.close();return;}worker.postMessage({frame,stamp},[frame]);}catch(e){state.inflight=false;fail(e);await stopCamera();return;}
+        try{const frame=await createImageBitmap(video,{resizeWidth:640,resizeHeight:480});if(camera!==state||epoch!==cameraEpoch||state.failure){frame.close();return;}worker.postMessage({frame,stamp},[frame]);}catch(e){state.inflight=false;cameraProblem(state,'capture-error','摄像头取帧失败：'+e.message);return;}
       }
-      setTimeout(loop,33);
+      state.loopTimer=setTimeout(loop,33);
     };loop();render();
   }
-  $('camera-open').onclick=async()=>{if(openingCamera)return;openingCamera=true;render();try{if(camera)await stopCamera();else await openCamera();}catch(e){await stopCamera();const messages={NotAllowedError:'未获得摄像头权限，请在浏览器中允许后重试',NotFoundError:'没有找到摄像头，请检查连接',NotReadableError:'摄像头无法打开，请关闭其他使用摄像头的软件后重试'};fail(Error(messages[e.name]||e.message));}finally{openingCamera=false;render();}};
+  $('camera-open').onclick=async()=>{if(openingCamera)return;openingCamera=true;render();const epoch=cameraEpoch+1;try{if(camera)await stopCamera();else await openCamera();}catch(e){if(cameraEpoch===epoch){const messages={NotAllowedError:'未获得摄像头权限，请在浏览器中允许后重试',NotFoundError:'没有找到摄像头，请检查连接',NotReadableError:'摄像头无法打开，请关闭其他使用摄像头的软件后重试'},message=messages[e.name]||e.message;await stopCamera(message);cameraInfo(message,true);fail(Error(message));}}finally{openingCamera=false;render();}};
   $('follow-start').onclick=async e=>{
     if(following){following=false;await ctrl.stop();render();return;}
     if(!camera?.ready||!calibration||ctrl.busy)return;
@@ -138,11 +203,13 @@
     const source={kind:'camera',sample:now=>{if(camera!==state||!following)return null;const values=filter.sample(now,state.stamp>filter.validAt?state.weights:null,state.stamp),positions=M.map(plan,values);return new Map(plan.ids.map((id,i)=>[id,positions[i]]));},stop:()=>{following=false;}};
     try{await ctrl.stream(plan,source,{trusted:e.isTrusted});}catch(e){fail(e);}finally{following=false;render();}
   };
-  window.addEventListener('blur',()=>{launchEpoch++;audio?.stop();if(following)ctrl.stop().catch(fail);if(camera)stopCamera().catch(fail);});
-  window.addEventListener('pagehide',()=>{launchEpoch++;audio?.stop();ctrl.stop().catch(fail);stopCamera().catch(fail);});
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'){launchEpoch++;audio?.stop();ctrl.stop().catch(fail);stopCamera().catch(fail);}});
+  // Focus loss cancels motion, but a visible preview is not a motion owner.
+  // Browser permission popups can blur a page without hiding it.
+  window.addEventListener('blur',()=>{launchEpoch++;audio?.stop();if(following){following=false;ctrl.stop().catch(fail);render();}if(camera)cameraEvent('blur','停止运动，保留可见预览');});
+  window.addEventListener('pagehide',()=>{launchEpoch++;audio?.stop();ctrl.stop().catch(fail);stopCamera('页面已关闭，摄像头已关闭').catch(fail);});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'){launchEpoch++;audio?.stop();ctrl.stop().catch(fail);stopCamera('页面已隐藏，摄像头已关闭；返回后请重新打开').catch(fail);}});
   function changed(){render();}
   const original=ctrl.changed;ctrl.changed=()=>{original();changed();};
-  globalThis.CalibratorVerification={render,verify,refresh,db,generator,get selected(){return selected;},get camera(){return camera;},cancelPending(){launchEpoch++;audio?.stop();},async leave(){launchEpoch++;audio?.stop();await ctrl.stop();await stopCamera();},enter(){refresh().catch(fail);cameras().catch(()=>{});render();}};
+  globalThis.CalibratorVerification={render,verify,refresh,db,generator,get selected(){return selected;},get camera(){return camera;},get cameraEvents(){return cameraEvents.map(e=>({...e}));},cancelPending(){launchEpoch++;audio?.stop();},async leave(){launchEpoch++;audio?.stop();const stopped=ctrl.stop();await stopCamera('已离开效果验证，摄像头已关闭');await stopped;},enter(){refresh().catch(fail);cameras().catch(()=>{});render();}};
   refresh().catch(fail);
 })();
