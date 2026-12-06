@@ -57,7 +57,8 @@
       if (this.dropNext) { this.dropNext = false; return; }
       const d = this.devices.get(raw[2]); if (!d) return; this.update(d);
       let result = I.packet(raw[2], 0, [...d.b.slice(raw[5], raw[5] + raw[6])]);
-      if (this.wrongIdNext) { this.wrongIdNext = false; result[2]++; }
+      // A genuine foreign response has a valid checksum; ID-bit damage is a separate fault.
+      if (this.wrongIdNext) { this.wrongIdNext = false; result = I.packet(result[2]+1,result[4],[...result.slice(5,-1)]); }
       if (this.corruptNext) { this.corruptNext = false; result[result.length - 1] ^= 1; }
       if(this.corruptReads>0){this.corruptReads--;result[result.length-1]^=1;}
       const bytes = this.echo ? Uint8Array.from([...raw, ...result]) : result;

@@ -80,7 +80,7 @@
     try{p.corruptNext=true;eq([...await b.read(2,9,2)],I.bytes16(known.get(2).min));ok(!b.broken);eq(p.tx.length,2);eq(p.writes.length,0);eq(b.history.filter(e=>e.type==='read_retry').length,1);}
     finally{await b.close();}
   });
-  await test('Missing first response can recover, while wrong ID cannot be retried',async()=>{
+  await test('Missing first response can recover, while a CRC-valid wrong ID cannot be retried',async()=>{
     const p=new CalibratorDemo.DemoPort(),b=new I.Bus(p,{timeoutMs:15});await b.open();
     try{p.dropNext=true;eq([...await b.read(2,9,2)],I.bytes16(known.get(2).min));p.wrongIdNext=true;const n=p.tx.length;await rejects(()=>b.read(2,9,2));ok(b.broken);eq(p.tx.length,n+1);eq(p.writes.length,0);}
     finally{await b.close();}

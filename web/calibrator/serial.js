@@ -77,7 +77,7 @@
         const length = this.buffer[3] + 4;
         if (length < 6 || length > 253) {
           const p=this.pending;
-          if(p&&!p.probe&&this.buffer[2]===p.id)return this.rejectRead(new ReadFailure(`舵机通信异常（ID${p.id}），请重新连接`),{received:this.buffer.slice(),command:[...p.command]});
+          if(p&&!p.probe)return this.rejectRead(new ReadFailure(`舵机通信异常（ID${p.id}），请重新连接`),{received:this.buffer.slice(),command:[...p.command]});
           return this.fail(new SerialFault('串口数据异常，请重新连接'));
         }
         if (this.buffer.length < length) return;
@@ -87,9 +87,13 @@
         if (!this.pending) { this.event('unsolicited', {hex: [...raw]}); continue; }
         const p = this.pending;
         if (p.probe && raw[2] !== p.id) { this.event('late_probe_response', {id:raw[2]}); continue; }
-        if (raw[2] !== p.id || raw.length !== p.count + 6 || (raw.slice(2).reduce((a, b) => a + b, 0) & 255) !== 255) {
-          this.event('response_mismatch',{expected_id:p.id,expected_bytes:p.count+6,command:[...p.command],received:[...raw]});
-          if(!p.probe&&raw[2]===p.id)return this.rejectRead(new ReadFailure(`舵机通信异常（ID${p.id}），请重新连接`));
+        const checksumOk=(raw.slice(2).reduce((a,b)=>a+b,0)&255)===255;
+        if (raw[2] !== p.id || raw.length !== p.count + 6 || !checksumOk) {
+          this.event('response_mismatch',{expected_id:p.id,received_id:raw[2],checksum_ok:checksumOk,expected_bytes:p.count+6,command:[...p.command],received:[...raw]});
+          // A bad checksum makes the ID untrusted too. Discard the whole frame
+          // and use the existing ONE fresh-READ retry, never repair its bytes.
+          // An intact frame from another ID remains a hard attribution fault.
+          if(!p.probe&&(!checksumOk||raw[2]===p.id))return this.rejectRead(new ReadFailure(`舵机通信异常（ID${p.id}），请重新连接`));
           return this.fail(new SerialFault(`舵机通信异常（ID${p.id}），请重新连接`));
         }
         clearTimeout(p.timer); this.pending = null;
