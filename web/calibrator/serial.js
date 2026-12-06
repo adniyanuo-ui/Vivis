@@ -202,16 +202,17 @@
       const a = await this.chunks(id, 56, 8, permit), b = await this.read(id, 65, 2, permit), torque=await this.read(id,40,1,permit),limit=await this.read(id,48,2,permit),goal=await this.read(id,42,2,permit);
       return {position: u16(a, 0), measuredSpeedRaw:u16(a,2)&32767, load: u16(a, 4), voltage: a[6], temperature: a[7], status: b[0], moving: b[1],torque:torque[0],torqueLimit:u16(limit,0),goal:u16(goal,0), stamp: performance.now()};
     }
-    async sync(id, address, values, permit, restore = null) {
+    async sync(id, address, values, permit, restore = null, auth = null) {
       const raw = packet(254, 0x83, [address, values.length, id, ...values]);
-      allowed(raw, restore);
-      return this.enqueue(() => this.transmit(raw, permit, restore), permit);
+      allowed(raw, restore, auth);
+      return this.enqueue(() => this.transmit(raw, permit, restore, auth), permit);
     }
     // New destinations are written once; READ verifies receipt separately.
     // Corrupt READ retries never replay a position write.
-    async goal(id, position, speed, permit) {
-      C.integer(position, 0, 4095, '目标'); C.integer(speed, 1, PREVIEW_SPEED, '试摆速度');
-      await this.sync(id, 42, [...bytes16(position), 0, 0, ...bytes16(speed)], permit);
+    async goal(id, position, speed, permit, auth = null) {
+      if(auth&&(!STREAM_AUTH.has(auth)||auth.bus!==this||!auth.permit()))throw new Cancelled('运动许可已撤销');
+      C.integer(position, 0, 4095, '目标'); C.integer(speed, 1, auth?.speed??PREVIEW_SPEED, '运动速度');
+      await this.sync(id, 42, [...bytes16(position), 0, 0, ...bytes16(speed)], permit, null, auth);
       const data = await this.chunks(id, 42, 6, permit);
       if (u16(data, 0) !== position || u16(data, 2) !== 0 || u16(data, 4) !== speed) {
         const error = new SerialFault('位置／速度写入未能独立读回，停止本次控制'); this.fail(error); throw error;

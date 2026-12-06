@@ -13,7 +13,7 @@ from web_calibrator_browser import Browser
 class EndpointWorkflowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.folder=ROOT/'outputs/calibration_tests/endpoint_workflow_0_3_4'
+        cls.folder=ROOT/'outputs/calibration_tests/endpoint_workflow_0_3_5'
         cls.folder.mkdir(parents=True,exist_ok=True)
         cls.package=cls.folder/'client';build(cls.package);cls.b=Browser(cls.folder)
 
@@ -88,7 +88,7 @@ class EndpointWorkflowTests(unittest.TestCase):
         for a in r['outcomes']:
             self.assertEqual(a['selectedDefault'],'2047',a)
             self.assertEqual(a['number'],dict(min='2047',max='2047',value='2047',disabled=True),a)
-            self.assertEqual(a['slider'],dict(min='2047',max='2047',value='2047'),a)
+            self.assertEqual(a['slider'],dict(min='1987',max='2277',value='2200'),a)
             self.assertEqual(a['implicit'],2047);self.assertIn('2047',a['start']);self.assertEqual(a['physical'],'1987 — 2277')
             self.assertEqual(a['shape']['posSize'],0);self.assertEqual(a['shape']['positions'],[])
         self.assertEqual(r['writes'],0)
@@ -116,12 +116,12 @@ class EndpointWorkflowTests(unittest.TestCase):
         r=self.b.evaluate("""(async()=>{
           await connectDemo();const d=port.devices.get(2);d.b.set(CalibratorIO.bytes16(1000),46);
           await selectAxis(2);const input=document.querySelector('[data-position="2"]');input.value=2100;input.dispatchEvent(new Event('change'));
-          document.querySelector('[data-move="2"]').click();await waitFor(()=>CalibratorApp.ctrl.lastMotionReport?.outcome==='reached'&&!CalibratorApp.ctrl.operation);await pause(50);
+          input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await waitFor(()=>CalibratorApp.ctrl.lastMotionReport?.outcome==='reached'&&!CalibratorApp.ctrl.operation);await pause(50);
           const count=port.writes.length;d.b[63]=46;await pause(400);
-          return {report:CalibratorApp.ctrl.lastMotionReport,ready:CalibratorApp.ctrl.ready,busy:CalibratorApp.ctrl.busy,goal:CalibratorIO.u16(d.b,42),speed:CalibratorIO.u16(d.b,46),torque:d.b[40],button:document.querySelector('[data-move="2"]').textContent,writesAfter:port.writes.length-count,live:$('telemetry-values').textContent};
+          return {report:CalibratorApp.ctrl.lastMotionReport,ready:CalibratorApp.ctrl.ready,busy:CalibratorApp.ctrl.busy,goal:CalibratorIO.u16(d.b,42),speed:CalibratorIO.u16(d.b,46),torque:d.b[40],noMove:!document.querySelector('[data-move]'),writesAfter:port.writes.length-count,live:$('telemetry-values').textContent};
         })()""")
         self.assertEqual(r['goal'],2100);self.assertEqual(r['speed'],1000);self.assertEqual(r['torque'],1)
-        self.assertTrue(r['ready']);self.assertFalse(r['busy']);self.assertEqual(r['button'],'运动');self.assertEqual(r['writesAfter'],0)
+        self.assertTrue(r['ready']);self.assertFalse(r['busy']);self.assertTrue(r['noMove']);self.assertEqual(r['report']['speed'],600);self.assertEqual(r['writesAfter'],0)
         self.assertIn('温度 46℃',r['live'])
         self.assertTrue(r['report']['cleanup']['keptEndpoint']);self.assertTrue(r['report']['cleanup']['speedRestored'])
         self.assertEqual(len([c for c in r['report']['commands'] if c['stage']=='endpoint']),1)

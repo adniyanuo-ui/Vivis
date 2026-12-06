@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const C = CalibratorCore, I = CalibratorIO, sleep = ms => new Promise(r => setTimeout(r,ms));
-  const POLICY=Object.freeze({speed:I.PREVIEW_SPEED,followSpeed:1200,pollMs:20,warningThreshold:30,arrivalComparisons:5,arrivalChange:10,arrivalIntervalMs:200,settleTimeoutMs:3000,settleIntervalMs:200,endpointPauseMs:1000});
+  const POLICY=Object.freeze({speed:I.PREVIEW_SPEED,endpointSpeed:600,followSpeed:1200,pollMs:20,warningThreshold:30,arrivalComparisons:5,arrivalChange:10,arrivalIntervalMs:200,settleTimeoutMs:3000,settleIntervalMs:200,endpointPauseMs:1000});
   const HOME=Object.freeze({speed:POLICY.speed});
   class ArrivalWindow {
     constructor(target){this.target=target;this.reset();}
@@ -145,7 +145,8 @@
       records.set(s.id,owner);this.bus.originalSpeeds.set(s.id,owner.speed);return owner;
     }
     preview(id,getTarget,held,action={}) {
-      if (!(action.trusted || this.bus?.simulated)) return Promise.reject(new Error('请直接点击运动按钮'));
+      if (!(action.trusted || this.bus?.simulated)) return Promise.reject(new Error('请直接拖动滑杆或输入端点后按回车'));
+      if(action.liveTarget&&action.continuous)return Promise.reject(new Error('拖动与往返演示不能同时执行'));
       if (this.busy || !this.ready) return Promise.reject(new Error(this.motionFault||'请先连接并读完物理限位'));
       this.clearWarnings();this.busy=true;this.cancelled=false;this.phase='preparing';const token=++this.epoch;
       const work=this.runPreview(id,getTarget,held,token,action).finally(()=>{this.busy=false;this.operation=null;if(this.phase!=='fault')this.phase='idle';this.changed();});
@@ -164,17 +165,18 @@
       throw new Error(`ID${id}仍未确认停稳`);
     }
     async runPreview(id,getTarget,held,token,action) {
-      const valid=this.valid(token), permit=()=>valid()&&!this.cancelled&&held();let owner=null,failure=null,completed=false;
-      const report={schema:'yinao-motion-diagnostic-1.0',version:globalThis.CALIBRATOR_DATA?.version,id,createdAt:new Date().toISOString(),source:this.bus.simulated?'demo':'serial',mode:action.continuous?'cycle':'once',speed:POLICY.speed,endpoint:null,start:action.continuous?C.NEUTRAL:null,samples:[],commands:[],arrivals:[],atEndpoint:false,beforeStop:null,cleanup:null,outcome:'preparing'};
+      const valid=this.valid(token), permit=()=>valid()&&!this.cancelled&&held(),speed=action.liveTarget?POLICY.endpointSpeed:POLICY.speed;let owner=null,failure=null,completed=false,auth=null;
+      const report={schema:'yinao-motion-diagnostic-1.0',version:globalThis.CALIBRATOR_DATA?.version,id,createdAt:new Date().toISOString(),source:this.bus.simulated?'demo':'serial',mode:action.liveTarget?'endpoint':action.continuous?'cycle':'once',speed,endpoint:null,start:action.continuous?C.NEUTRAL:null,samples:[],commands:[],arrivals:[],atEndpoint:false,beforeStop:null,cleanup:null,outcome:'preparing'};
       this.lastMotionReport=report;
       const startedAt=performance.now(),elapsed=()=>Math.round(performance.now()-startedAt);
       const boundedPush=(list,item)=>{list.push(item);if(list.length>400)list.shift();};
       let lastGoal=null,lastSample=null;
       const sample=(state,target)=>{lastSample={elapsedMs:elapsed(),position:state.position,target,lastCommand:lastGoal,remaining:Math.abs(target-state.position),moving:state.moving,measuredSpeedRaw:state.measuredSpeedRaw,loadRaw:state.load,loadMagnitude:state.load&1023,status:state.status,voltage:state.voltage,temperature:state.temperature};boundedPush(report.samples,lastSample);};
       const command=async(position,stage,permission)=>{
-        const record={elapsedMs:elapsed(),position,speed:POLICY.speed,stage,readbackConfirmed:false};boundedPush(report.commands,record);
-        await this.bus.goal(id,position,POLICY.speed,permission);record.readbackConfirmed=true;lastGoal=position;
-        this.states.set(id,{...this.states.get(id),goal:position,speed:POLICY.speed});this.changed();
+        const commandSpeed=stage==='stop_hold'?POLICY.speed:speed;
+        const record={elapsedMs:elapsed(),position,speed:commandSpeed,stage,readbackConfirmed:false};boundedPush(report.commands,record);
+        await this.bus.goal(id,position,commandSpeed,permission,stage==='stop_hold'?null:auth);record.readbackConfirmed=true;lastGoal=position;
+        this.states.set(id,{...this.states.get(id),goal:position,speed:commandSpeed});this.changed();
       };
       try {
         const s=await this.bus.snapshot(id,permit);this.health(s);this.states.set(id,s);
@@ -186,15 +188,25 @@
         report.endpoint=end;report.start=start;
         if(action.continuous&&start===end)throw new Error('试摆起点与表情位置相同，请调整后再开始');
         if (!permit()) throw new I.Cancelled('试摆已取消');
-        owner=this.rememberSpeed(s,POLICY.speed);
+        if(action.liveTarget)auth=this.bus.beginStream([id],speed,permit);
+        owner=this.rememberSpeed(s,speed);if(!owner.temporarySpeeds.includes(POLICY.speed))owner.temporarySpeeds.push(POLICY.speed);
         report.originalSpeed=owner.speed;
         if (s.torque===0){await command(Math.max(s.min,Math.min(s.max,second.position)),'prime',permit);await this.bus.torque(id,1,permit);}
-        let target=action.continuous?start:end;
+        let target=action.continuous?start:action.liveTarget?C.integer(getTarget(),s.min,s.max,'表情位置'):end;
+        if(action.liveTarget)report.endpoint=target;
         await command(target,'endpoint',permit);
-        let arrival=new ArrivalWindow(target),pauseUntil=null;const settled=new SettledGroup([id]);
-        this.phase='moving';this.note(action.continuous?`ID${id}往返摆动中，点击停止摆动结束。`:`ID${id}点控中，未到位时可点击停止结束。`);
+        let arrival=new ArrivalWindow(target),pauseUntil=null,settled=new SettledGroup([id]);
+        this.phase='moving';this.note(action.continuous?`ID${id}往返摆动中，点击停止摆动结束。`:`ID${id}正在前往目标；可拖动滑杆调整，或点击顶部停止。`);
         report.outcome='moving';
         while (permit()) {
+          if(action.liveTarget) {
+            // One latest value, no queue of pointer events or intermediate goals.
+            const latest=C.integer(getTarget(),s.min,s.max,'表情位置');
+            if(latest!==target) {
+              target=latest;report.endpoint=target;await command(target,'endpoint',permit);
+              arrival=new ArrivalWindow(target);settled=new SettledGroup([id]);pauseUntil=null;report.atEndpoint=false;this.warnings.delete(id);
+            }
+          }
           const state=await this.feedback(id,permit);C.integer(target,state.min,state.max,'端点');
           sample(state,target);
           {
@@ -208,7 +220,7 @@
             } else if(!atEndpoint&&report.atEndpoint) {
               report.atEndpoint=false;pauseUntil=null;this.note(`ID${id}运动中，目标${target}，当前${state.position}。`);
             }
-            if(!action.continuous&&atEndpoint&&allStopped){completed=true;break;}
+            if(!action.continuous&&atEndpoint&&allStopped&&(!action.liveTarget||(action.released?.()!==false&&getTarget()===target))){completed=true;break;}
             if(atEndpoint&&pauseUntil!==null&&performance.now()>=pauseUntil) {
               if(!permit())break;
               target=target===start?end:start;await command(target,'endpoint',permit);
@@ -221,6 +233,7 @@
       } catch(e) {
         if (!(e instanceof I.Cancelled)) { failure=e;this.note(e.message); }
       } finally {
+        this.bus.endStream(auth);
         // Capture the failure evidence BEFORE the stop hold replaces the goal.
         report.beforeStop=lastSample?{...lastSample}:null;report.lastCommandBeforeStop=lastGoal;report.error=failure?.message??null;
         if (owner && valid()) {

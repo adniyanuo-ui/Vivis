@@ -245,23 +245,20 @@ class WebCalibratorTests(unittest.TestCase):
         self.assertEqual(edited['images'],0);self.assertEqual(edited['serial'],0);self.assertIsNone(edited['error'])
         screenshot=b.call('Page.captureScreenshot',dict(format='png',captureBeyondViewport=False));(self.folder/'library.png').write_bytes(base64.b64decode(screenshot['data']))
 
-    def test_11_move_precedes_cycle_and_finishes_automatically_at_endpoint(self):
+    def test_11_enter_replaces_move_button_and_finishes_at_exact_endpoint(self):
         self.open();b=self.browser
         result=b.evaluate("""(async()=>{
           const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms));
           CalibratorApp.ctrl.options.probeTimeoutMs=2;const port=new CalibratorDemo.DemoPort();await CalibratorApp.ctrl.connect(port);$('new').click();await pause(20);
           document.querySelector('tr[data-id="2"] input[type=checkbox]').click();await pause(20);
-          const end=document.querySelector('input[data-position="2"]');end.value=2060;end.dispatchEvent(new Event('change'));
-          const move=document.querySelector('[data-move="2"]'),cycle=document.querySelector('[data-trial="2"]'),a=move.getBoundingClientRect(),b=cycle.getBoundingClientRect();
-          const layout=a.right<=b.left&&Math.abs(a.y-b.y)<1&&move.parentElement.children[0]===move;
-          move.click();await pause(5);const running=move.textContent==='停止'&&cycle.disabled;
-          for(let i=0;i<100&&!CalibratorApp.ctrl.lastMotionReport?.atEndpoint;i++)await pause(30);
-          await CalibratorApp.ctrl.operation;for(let i=0;i<100&&move.textContent!=='运动';i++)await pause(10);const holding=!!CalibratorApp.ctrl.operation,endpointGoal=CalibratorIO.u16(port.devices.get(2).b,42);
-          return {holding,endpointGoal,layout,running,finished:!CalibratorApp.ctrl.operation,text:move.textContent,position:CalibratorIO.u16(port.devices.get(2).b,56),speed:CalibratorIO.u16(port.devices.get(2).b,46),error:$('error').hidden?null:$('error').textContent,goals:port.writes.filter(w=>w.address===42).map(w=>CalibratorIO.u16(w.values,4))};
+          const end=document.querySelector('[data-position="2"]');end.value=2060;end.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+          const cycle=document.querySelector('[data-trial="2"]'),running=cycle.disabled;
+          for(let i=0;i<500&&CalibratorApp.ctrl.operation;i++)await pause(20);
+          return {missing:!document.querySelector('[data-move]'),running,endpointGoal:CalibratorIO.u16(port.devices.get(2).b,42),finished:!CalibratorApp.ctrl.operation,position:CalibratorIO.u16(port.devices.get(2).b,56),speed:CalibratorIO.u16(port.devices.get(2).b,46),error:$('error').hidden?null:$('error').textContent,goals:port.writes.filter(w=>w.address===42).map(w=>CalibratorIO.u16(w.values,4))};
         })()""")
-        self.assertTrue(result['layout']);self.assertTrue(result['running']);self.assertFalse(result['holding']);self.assertEqual(result['endpointGoal'],2060);self.assertTrue(result['finished']);self.assertEqual(result['text'],'运动')
+        self.assertTrue(result['missing']);self.assertTrue(result['running']);self.assertEqual(result['endpointGoal'],2060);self.assertTrue(result['finished'])
         self.assertLessEqual(abs(result['position']-2060),1);self.assertEqual(result['speed'],600);self.assertIsNone(result['error'])
-        self.assertTrue(result['goals']);self.assertEqual(set(result['goals']),{300})
+        self.assertTrue(result['goals']);self.assertEqual(set(result['goals']),{600})
 
     def test_12_losing_focus_cancels_cycle_and_neutral_is_not_editable(self):
         self.open();b=self.browser
@@ -334,7 +331,7 @@ class WebCalibratorTests(unittest.TestCase):
           await CalibratorApp.ctrl.connect(port);$('new').click();await pause(20);
           document.querySelector('tr[data-id="5"] input[type=checkbox]').click();await pause(20);
           const input=document.querySelector('input[data-position="5"]');input.value=2238;input.dispatchEvent(new Event('change'));
-          document.querySelector('[data-move="5"]').click();for(let i=0;i<200&&CalibratorApp.ctrl.phase!=='moving';i++)await pause(10);
+          document.querySelector('[data-position="5"]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));for(let i=0;i<200&&CalibratorApp.ctrl.phase!=='moving';i++)await pause(10);
           await pause(3200);const running=CalibratorApp.ctrl.phase==='moving'&&!!CalibratorApp.ctrl.operation&&CalibratorApp.ctrl.ready,errorBefore=$('error').hidden?null:$('error').textContent,panel=$('telemetry').innerText;
           $('stop').click();for(let i=0;i<200&&CalibratorApp.ctrl.operation;i++)await pause(20);
           const report=CalibratorApp.ctrl.lastMotionReport;
@@ -368,7 +365,7 @@ class WebCalibratorTests(unittest.TestCase):
           await CalibratorApp.ctrl.connect(port);$('new').click();await pause(20);document.querySelector('tr[data-id="5"] input[type=checkbox]').click();await pause(20);
           const input=document.querySelector('input[data-position="5"]');input.value=2100;input.dispatchEvent(new Event('change'));
           const oldUpdate=port.update.bind(port);port.update=d=>{oldUpdate(d);if(CalibratorApp.ctrl.phase==='moving')d.b[65]=4;};
-          document.querySelector('[data-move="5"]').click();for(let i=0;i<300&&(CalibratorApp.ctrl.operation||!CalibratorApp.ctrl.motionFault);i++)await pause(20);
+          document.querySelector('[data-position="5"]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));for(let i=0;i<300&&(CalibratorApp.ctrl.operation||!CalibratorApp.ctrl.motionFault);i++)await pause(20);
           globalThis.askCount=0;globalThis.confirm=()=>{askCount++;return false;};$('new').click();await pause(20);
           return {report:CalibratorApp.ctrl.lastMotionReport,asks:askCount,locked:!CalibratorApp.ctrl.ready};
         })()""")
@@ -650,7 +647,7 @@ class WebCalibratorTests(unittest.TestCase):
     def test_42_active_status_refreshes_configuration_without_changing_it(self):
         self.open();r=self.browser.evaluate("""(async()=>{
           const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms)),I=CalibratorIO,p=new CalibratorDemo.DemoPort({devices:CALIBRATOR_TEST_DEVICES.filter(d=>d.id===5)});CalibratorApp.ctrl.options.probeTimeoutMs=2;await CalibratorApp.ctrl.connect(p);$('new').click();await pause(20);
-          document.querySelector('tr[data-id="5"] input[type=checkbox]').click();await pause(20);const n=document.querySelector('input[data-position="5"]');n.value=2167;n.dispatchEvent(new Event('change'));document.querySelector('[data-move="5"]').click();for(let i=0;i<300&&CalibratorApp.ctrl.phase!=='moving';i++)await pause(10);
+          document.querySelector('tr[data-id="5"] input[type=checkbox]').click();await pause(20);const n=document.querySelector('input[data-position="5"]');n.value=2167;n.dispatchEvent(new Event('change'));document.querySelector('[data-position="5"]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));for(let i=0;i<300&&CalibratorApp.ctrl.phase!=='moving';i++)await pause(10);
           const d=p.devices.get(5);d.b.set([12,9,1],21);d.b.set(I.bytes16(650),48);CalibratorApp.ctrl.states.get(5).configStamp=performance.now()-1100;
           for(let i=0;i<300&&!$('telemetry').textContent.includes('P12 D9 I1');i++)await pause(10);const panel=$('telemetry').innerText;$('stop').click();for(let i=0;i<400&&CalibratorApp.ctrl.operation;i++)await pause(10);
           return {panel,ready:CalibratorApp.ctrl.ready,noConfigurationWrites:p.writes.every(w=>[40,42,46].includes(w.address)),limit:I.u16(d.b,48),pid:[...d.b.slice(21,24)]};
@@ -670,7 +667,7 @@ class WebCalibratorTests(unittest.TestCase):
           const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms)),I=CalibratorIO,p=new CalibratorDemo.DemoPort({devices:[{id:5,model:521,min:1987,max:2277}]}),d=p.devices.get(5);globalThis.warningPort=p;globalThis.alertCalls=0;globalThis.alert=()=>alertCalls++;
           d.position=2203;d.b.set(I.bytes16(2203),42);d.b.set(I.bytes16(2203),56);d.b[40]=1;p.update=d=>{d.last=performance.now();d.position=2203;d.b.set(I.bytes16(2203),56);d.b[66]=0;d.b.set([0,0],58);};
           CalibratorApp.ctrl.options.probeTimeoutMs=2;await CalibratorApp.ctrl.connect(p);$('new').click();await pause(20);document.querySelector('tr[data-id="5"] input[type=checkbox]').click();await pause(20);
-          const n=document.querySelector('input[data-position="5"]');n.value=2238;n.dispatchEvent(new Event('change'));document.querySelector('[data-move="5"]').click();for(let i=0;i<500&&$('warning').hidden;i++)await pause(10);await pause(200);
+          const n=document.querySelector('input[data-position="5"]');n.value=2238;n.dispatchEvent(new Event('change'));document.querySelector('[data-position="5"]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));for(let i=0;i<500&&$('warning').hidden;i++)await pause(10);await pause(200);
           return {warning:$('warning').textContent,visible:!$('warning').hidden,active:!!CalibratorApp.ctrl.operation,ready:CalibratorApp.ctrl.ready,noError:$('error').hidden,alerts:alertCalls,goals:p.writes.filter(w=>w.address===42).map(w=>I.u16(w.values,0)),nodes:document.querySelectorAll('#warning').length};
         })()""")
         self.assertEqual(r['warning'],'舵机ID5位置有35偏差！');self.assertTrue(r['visible']);self.assertFalse(r['active']);self.assertTrue(r['ready']);self.assertTrue(r['noError']);self.assertEqual(r['alerts'],0);self.assertEqual(r['goals'],[2238]);self.assertEqual(r['nodes'],1)
@@ -744,7 +741,7 @@ class WebCalibratorTests(unittest.TestCase):
           q.value='';q.dispatchEvent(new Event('search'));const cleared=document.querySelectorAll('#shapes button').length;
           const p=new CalibratorDemo.DemoPort({devices:CALIBRATOR_TEST_DEVICES.filter(d=>d.id===2)});CalibratorApp.ctrl.options.probeTimeoutMs=2;await CalibratorApp.ctrl.connect(p);$('new').click();await pause(30);
           document.querySelector('tr[data-id="2"] input[type=checkbox]').click();await pause(20);const input=document.querySelector('input[data-position="2"]');input.value=2100;input.dispatchEvent(new Event('change'));
-          const edited=JSON.stringify(CalibratorApp.project);document.querySelector('[data-move="2"]').click();for(let i=0;i<300&&CalibratorApp.ctrl.phase!=='moving';i++)await pause(10);
+          const edited=JSON.stringify(CalibratorApp.project);document.querySelector('[data-position="2"]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));for(let i=0;i<300&&CalibratorApp.ctrl.phase!=='moving';i++)await pause(10);
           const endpointCount=()=>CalibratorApp.ctrl.lastMotionReport.commands.filter(w=>w.stage==='endpoint').length;const before=endpointCount();search('brow');await pause(300);const motionPreserved=CalibratorApp.ctrl.phase==='moving'&&endpointCount()===before&&JSON.stringify(CalibratorApp.project)===edited;$('stop').click();for(let i=0;i<500&&CalibratorApp.ctrl.operation;i++)await pause(10);
           $('mode-library').click();await pause(30);const libraryIgnoresQuery=q.hidden&&document.querySelectorAll('#shapes button').length===5;
           $('mode-calibration').click();await pause(30);const restored=!q.hidden&&q.value==='brow'&&JSON.stringify(CalibratorApp.project)===edited;
@@ -849,7 +846,7 @@ class WebCalibratorTests(unittest.TestCase):
         b.evaluate("""(async()=>{CalibratorApp.ctrl.options.probeTimeoutMs=2;await CalibratorApp.ctrl.connect(new CalibratorDemo.DemoPort({devices:[{id:31,model:11272,min:1850,max:2050}]}));document.getElementById('new').click();await new Promise(r=>setTimeout(r,30));})()""")
         doc=b.call('DOM.getDocument')['root']['nodeId'];field=b.call('DOM.querySelector',dict(nodeId=doc,selector='#import'))['nodeId'];b.call('DOM.setFileInputFiles',dict(nodeId=field,files=[str(path)]));time.sleep(.15)
         r=b.evaluate("""(async()=>{
-          const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms)),n=document.querySelector('[data-position="31"]'),slider=document.querySelector('[data-slider="31"]'),row=n.closest('tr'),before={bounds:row.querySelector('.bounds').textContent,min:Number(n.min),max:Number(n.max),sliderMin:Number(slider.min),sliderMax:Number(slider.max),value:Number(n.value),invalid:n.classList.contains('invalid'),motionDisabled:row.querySelector('[data-move]').disabled};
+          const $=id=>document.getElementById(id),pause=ms=>new Promise(r=>setTimeout(r,ms)),n=document.querySelector('[data-position="31"]'),slider=document.querySelector('[data-slider="31"]'),row=n.closest('tr'),before={bounds:row.querySelector('.bounds').textContent,min:Number(n.min),max:Number(n.max),sliderMin:Number(slider.min),sliderMax:Number(slider.max),value:Number(n.value),invalid:n.classList.contains('invalid'),motionDisabled:row.querySelector('[data-trial]').disabled};
           $('save-shape').click();await pause(30);const rejected=$('error').textContent.includes('1850—2050');n.value=2040;n.dispatchEvent(new Event('change'));$('save-shape').click();await pause(30);const p=CalibratorApp.ctrl.bus.port,I=CalibratorIO,d=p.devices.get(31),result={before,rejected,cachedLimits:CalibratorApp.project.limits,actualLimits:[I.u16(d.b,9),I.u16(d.b,11)],positions:CalibratorCore.shape(CalibratorApp.project,CalibratorApp.shape).positions,writes:p.writes.length,error:$('error').hidden?null:$('error').textContent};await CalibratorApp.ctrl.disconnect();return result;
         })()""")
         self.assertEqual(r['before'],dict(bounds='1850 — 2050',min=1850,max=2050,sliderMin=1850,sliderMax=2050,value=2200,invalid=True,motionDisabled=True));self.assertTrue(r['rejected']);self.assertEqual(r['cachedLimits'],[dict(id=31,min=1850,max=2050)]);self.assertEqual(r['actualLimits'],[1850,2050]);self.assertEqual(r['positions'],[dict(id=31,position=2040)]);self.assertEqual(r['writes'],0);self.assertIsNone(r['error']);self.assertEqual(json.loads(path.read_text()),source)

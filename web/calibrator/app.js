@@ -2,7 +2,7 @@
   'use strict';
   const C=CalibratorCore, D=CALIBRATOR_DATA, $=id=>document.getElementById(id);
   let project=C.blank(), shape=C.names()[0], showAll=false, trialRun=null, homeRun=null, poseRun=null, heartbeatAt=0, uiBusy=false, needsDownload=false;
-  let verificationActive=false;
+  let verificationActive=false,endpointGesture=null,suppressSliderInput=false;
   let mode='calibration',focusAxis=null,telemetryError='';const slots={};
   const ctrl=new CalibratorMotion.Controller(()=>renderStatus());
   const text=(id,value)=>{$(id).textContent=value;};
@@ -47,6 +47,19 @@
     finally { uiBusy=false;renderStatus(); }
   }
   function changed() { needsDownload=true;renderNav();renderStatus(); }
+  function startEndpoint(e,id,target) {
+    if(!(e.isTrusted||ctrl.bus?.simulated)||!connected())return;
+    if(trialRun?.id===id&&trialRun.kind==='endpoint'&&trialRun.active&&ctrl.phase!=='stopping') {
+      trialRun.target=target;return;
+    }
+    if(ctrl.busy||uiBusy||trialRun)return;
+    $('error').hidden=true;
+    const key={id,shape,project,kind:'endpoint',target,active:true};trialRun=key;let lastBeat=performance.now();
+    const beat=()=>{if(trialRun===key&&key.active){lastBeat=performance.now();requestAnimationFrame(beat);}};beat();
+    const held=()=>trialRun===key&&key.active&&project===key.project&&shape===key.shape&&document.visibilityState==='visible'&&performance.now()-lastBeat<350;
+    const released=()=>!endpointGesture||endpointGesture.id!==id||endpointGesture.project!==project||endpointGesture.shape!==shape;
+    ctrl.preview(id,()=>key.target,held,{trusted:e.isTrusted,liveTarget:true,released}).catch(fail).finally(()=>{key.active=false;if(trialRun===key)trialRun=null;renderStatus();});
+  }
   function renderNav() {
     const nav=$('shapes'),library=C.isLibrary(project),query=library?'':$('shape-search').value.trim().toLowerCase();nav.replaceChildren();
     for(const s of C.entries(project)) {
@@ -90,19 +103,26 @@
       const startCell=node('td',`${C.NEUTRAL}（固定）`,'neutral');startCell.dataset.start=id;tr.append(startCell);
       const value=node('td'), number=node('input'), slider=node('input');number.type='number';slider.type='range';number.step=slider.step='1';
       number.dataset.position=id;slider.dataset.slider=id;number.setAttribute('aria-label',`ID${id}端点`);slider.setAttribute('aria-label',`ID${id}端点滑杆`);
-      number.min=slider.min=!entry?C.NEUTRAL:valid?l.min:0;number.max=slider.max=!entry?C.NEUTRAL:valid?l.max:4095;number.value=C.endpoint(project,shape,id);slider.value=number.value;
-      number.disabled=slider.disabled=!entry||!valid;number.classList.toggle('invalid',!!entry&&!!valid&&(entry.position<l.min||entry.position>l.max));
+      number.min=!entry?C.NEUTRAL:valid?l.min:0;number.max=!entry?C.NEUTRAL:valid?l.max:4095;
+      slider.min=valid?l.min:0;slider.max=valid?l.max:4095;
+      number.value=C.endpoint(project,shape,id);slider.value=valid?(l.position??Math.max(l.min,Math.min(l.max,C.NEUTRAL))):C.NEUTRAL;
+      number.disabled=!entry||!valid;slider.disabled=number.disabled||!connected();number.classList.toggle('invalid',!!entry&&!!valid&&(entry.position<l.min||entry.position>l.max));
+      number.title='输入表情端点，按回车运动';slider.title='从当前编码器位置开始，拖到哪里就前往哪里';
       function update(n) {
         focus(id);
-        if(!valid)throw new Error('请先读取物理限位');C.integer(n,l.min,l.max,`ID${id}端点`);
-        C.setEntry(project,shape,id,true,n);number.value=slider.value=n;number.classList.remove('invalid');changed();
+        const current=limits().get(id);
+        if(!current||current.error)throw new Error('请先读取物理限位');C.integer(n,current.min,current.max,`ID${id}端点`);
+        C.setEntry(project,shape,id,true,n);number.value=n;number.classList.remove('invalid');
       }
-      number.onchange=()=>{try{if(number.value==='')throw new Error('端点不能为空');update(Number(number.value));}catch(e){fail(e);number.value=C.shape(project,shape).positions.find(p=>p.id===id).position;slider.value=number.value;}};
-      slider.oninput=()=>{try{update(Number(slider.value));}catch(e){fail(e);}};
+      const numberValue=()=>{if(number.value==='')throw new Error('端点不能为空');return Number(number.value);};
+      number.onchange=()=>{try{update(numberValue());changed();}catch(e){fail(e);number.value=C.endpoint(project,shape,id);}};
+      number.onkeydown=e=>{if(e.key!=='Enter'||e.repeat||e.isComposing)return;e.preventDefault();try{const n=numberValue();update(n);startEndpoint(e,id,n);changed();}catch(err){fail(err);}};
+      slider.onpointerdown=e=>{if(!slider.disabled&&(e.isTrusted||ctrl.bus?.simulated)){suppressSliderInput=false;endpointGesture={id,pointerId:e.pointerId,project,shape};}};
+      slider.onkeydown=e=>{if(!e.repeat&&(e.isTrusted||ctrl.bus?.simulated)&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(e.key))suppressSliderInput=false;};
+      slider.oninput=e=>{if(suppressSliderInput)return;try{const n=Number(slider.value);update(n);startEndpoint(e,id,n);changed();}catch(err){fail(err);}};
       value.append(number,slider);tr.append(value);
-      const trial=node('td'),buttons=node('div',undefined,'motion-buttons'),move=node('button','运动','move'),button=node('button','开始摆动','trial');
-      move.dataset.move=id;button.dataset.trial=id;
-      move.disabled=button.disabled=!entry||!valid||!connected();
+      const trial=node('td'),buttons=node('div',undefined,'motion-buttons'),button=node('button','开始摆动','trial');
+      button.dataset.trial=id;button.disabled=!entry||!valid||!connected();
       const begin=(e,kind)=>{
         focus(id);
         if(trialRun?.id===id&&trialRun.kind===kind){stopTrial();return;}
@@ -113,7 +133,7 @@
         ctrl.preview(id,()=>C.shape(project,key.shape).positions.find(p=>p.id===id)?.position,held,{trusted:e.isTrusted,continuous:kind==='cycle'}).catch(fail).finally(()=>{if(trialRun===key)trialRun=null;renderStatus();});
         renderStatus();
       };
-      move.onclick=e=>begin(e,'once');button.onclick=e=>begin(e,'cycle');buttons.append(move,button);
+      button.onclick=e=>begin(e,'cycle');buttons.append(button);
       trial.append(buttons,node('small',valid&&l.position!==undefined?`当前 ${l.position}`:'','feedback'));tr.append(trial);table.append(tr);
     }
     text('empty',!inventory().length?'请连接串口，读取舵机ID和物理限位。':s.posSize===0?'当前表情无参与舵机，端点均为2047；可从全部ID中勾选。':`当前表情绑定 ${s.posSize} 个舵机ID。`);
@@ -144,11 +164,16 @@
       const id=Number(row.dataset.id),l=limits().get(id),entry=C.shape(project,shape).positions.find(p=>p.id===id), valid=l&&!l.error;
       row.querySelector('.bounds').textContent=valid?`${l.min} — ${l.max}`:l?.error?'读取异常':'未读取';
       row.querySelector('input[type=checkbox]').disabled=blocked;
-      for(const input of row.querySelectorAll('input[type=number],input[type=range]')){input.disabled=blocked||!entry||!valid;if(!entry){input.min=input.max=C.NEUTRAL;input.value=C.NEUTRAL;}else if(valid){input.min=l.min;input.max=l.max;}if(input.type==='number')input.classList.toggle('invalid',!!entry&&!!valid&&(entry.position<l.min||entry.position>l.max));}
-      const button=row.querySelector('.trial'),move=row.querySelector('.move'),active=trialRun?.id===id,start=C.NEUTRAL,badStart=valid&&(start<l.min||start>l.max),badEnd=entry&&valid&&(entry.position<l.min||entry.position>l.max);
-      const activeCycle=active&&trialRun.kind==='cycle',activeMove=active&&trialRun.kind==='once',stopping=ctrl.phase==='stopping',unavailable=blocked||!entry||!valid||!connected()||!ctrl.ready||badEnd;
+      const active=trialRun?.id===id,editing=active&&trialRun.kind==='endpoint'&&trialRun.active&&ctrl.phase!=='stopping';
+      const number=row.querySelector('input[type=number]'),slider=row.querySelector('input[type=range]');
+      number.disabled=(blocked&&!editing)||!entry||!valid;
+      if(!entry){number.min=number.max=C.NEUTRAL;number.value=C.NEUTRAL;}else if(valid){number.min=l.min;number.max=l.max;}
+      number.classList.toggle('invalid',!!entry&&!!valid&&(entry.position<l.min||entry.position>l.max));
+      slider.disabled=number.disabled||!connected()||!ctrl.ready;
+      if(valid){slider.min=l.min;slider.max=l.max;if(editing)slider.value=trialRun.target;else if(l.position!==undefined&&!endpointGesture)slider.value=l.position;}
+      const button=row.querySelector('.trial'),start=C.NEUTRAL,badStart=valid&&(start<l.min||start>l.max),badEnd=entry&&valid&&(entry.position<l.min||entry.position>l.max);
+      const activeCycle=active&&trialRun.kind==='cycle',stopping=ctrl.phase==='stopping',unavailable=blocked||!entry||!valid||!connected()||!ctrl.ready||badEnd;
       button.textContent=activeCycle?(stopping?'停止中…':'停止摆动'):'开始摆动';button.disabled=(activeCycle&&stopping)||(!activeCycle&&(unavailable||badStart));
-      move.textContent=activeMove?(stopping?'停止中…':'停止'):'运动';move.disabled=(activeMove&&stopping)||(!activeMove&&unavailable);
       const feedback=row.querySelector('.feedback');if(l?.position!==undefined)feedback.textContent=`当前 ${l.position}`;
     }
   }
@@ -161,12 +186,12 @@
     $('pose-move').hidden=$('pose-cycle').hidden=!library;
     $('shape-search').hidden=library;
     text('save-draft','保存草稿');text('export',library?'保存表情库':'导出JSON');text('aside-label',library?'综合表情库':'52个基础表情');
-    text('position-heading','表情位置（100%）／试摆终点');
-    text('footnote',`单轴固定速度${CalibratorMotion.POLICY.speed}计数/秒；运动到位后自动结束，往返稳定后停留1秒再折返。${library?'联动最高300计数/秒，全部参与轴均稳定才算完成。':''}稳定：连续5次相邻读数差≤10计数。位置偏差>30计数仅提示。运动中可点击停止。`);
+    text('position-heading','表情端点（回车运动）／实时拖动');
+    text('footnote',`拖动滑杆或在端点框按回车，以${CalibratorMotion.POLICY.endpointSpeed}计数/秒前往目标；滑杆从编码器位置起步，松开后到最后目标保持。往返演示仍${CalibratorMotion.POLICY.speed}计数/秒，端点停留1秒。${library?'联动演示最高300计数/秒。':''}连续5次相邻读数差≤10计数视为稳定；偏差>30只提示。顶部停止可中止运动。`);
     for(const m of ['calibration','library']){$(`mode-${m}`).classList.toggle('active',!verificationActive&&m===mode);$(`mode-${m}`).setAttribute('aria-pressed',String(!verificationActive&&m===mode));}
     renderNav();renderRows();renderStatus();
   }
-  function stopTrial() { globalThis.CalibratorVerification?.cancelPending?.(); if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;if(poseRun)poseRun.active=false;if(ctrl.operation||ctrl.busy)ctrl.stop().catch(fail); }
+  function stopTrial() { if(endpointGesture||trialRun?.kind==='endpoint')suppressSliderInput=true;endpointGesture=null;globalThis.CalibratorVerification?.cancelPending?.(); if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;if(poseRun)poseRun.active=false;if(ctrl.operation||ctrl.busy)ctrl.stop().catch(fail); }
   function cacheLimits() {
     if(connected())project.limits=[...ctrl.states.values()].filter(s=>!s.error).map(s=>({id:s.id,min:s.min,max:s.max}));
   }
@@ -233,9 +258,13 @@
     }finally{key.active=false;if(homeRun===key)homeRun=null;}
   });
   $('stop').onclick=stopTrial;
+  window.addEventListener('pointerup',e=>{if(endpointGesture?.pointerId===e.pointerId)endpointGesture=null;});
+  window.addEventListener('pointercancel',e=>{if(endpointGesture?.pointerId===e.pointerId)stopTrial();});
+  window.addEventListener('lostpointercapture',e=>{if(endpointGesture?.pointerId===e.pointerId)stopTrial();});
+  window.addEventListener('mouseup',()=>{endpointGesture=null;});
   window.addEventListener('blur',stopTrial);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')stopTrial();});
-  window.addEventListener('pagehide',()=>{if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;if(poseRun)poseRun.active=false;ctrl.cancelled=true;});
+  window.addEventListener('pagehide',()=>{endpointGesture=null;if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;if(poseRun)poseRun.active=false;ctrl.cancelled=true;});
   window.addEventListener('beforeunload',e=>{if(needsDownload||Object.entries(slots).some(([m,s])=>m!==mode&&s.needsDownload)){e.preventDefault();e.returnValue='';}});
   globalThis.CalibratorApp={get project(){return project;},get shape(){return shape;},ctrl,limits,reportFailure:fail};
   renderAll();
