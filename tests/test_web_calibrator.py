@@ -131,7 +131,7 @@ class WebCalibratorTests(unittest.TestCase):
         end=time.monotonic()+5
         while not list(directory.glob('*.json')) and time.monotonic()<end:time.sleep(.03)
         draft=json.loads(next(directory.glob('*.json')).read_text());self.assertTrue(all(s['posSize']==0 for s in draft['calibration']['blendShapes']))
-        self.assertEqual(draft['savedShapes'],[])
+        self.assertEqual(draft['savedShapes'],[]);self.assertNotIn('name',draft)
         b.evaluate("document.getElementById('export').click()")
         self.assertIn('0/52',b.evaluate("document.getElementById('error').textContent"));self.assertEqual(b.evaluate('serialRequestCount'),0)
         result=b.evaluate("""(async()=>{
@@ -225,7 +225,7 @@ class WebCalibratorTests(unittest.TestCase):
         file=directory/'小翌表情库12.3.json'
         end=time.monotonic()+5
         while not file.exists() and time.monotonic()<end:time.sleep(.03)
-        raw=json.loads(file.read_text());self.assertEqual(raw['schema'],'yinao-expression-library-1.0');self.assertNotIn('calibration',raw)
+        raw=json.loads(file.read_text());self.assertEqual(raw['schema'],'yinao-expression-library-1.0');self.assertNotIn('calibration',raw);self.assertNotIn('name',raw)
         self.assertEqual(len(raw['expressions']),6);self.assertEqual(raw['expressions'][0]['name'],'温和微笑')
         self.assertEqual(raw['expressions'][0]['positions'],[dict(id=2,position=2100),dict(id=45,position=2050)])
         self.assertEqual(raw['savedExpressions'],['pose_1']);self.assertEqual(raw['expressions'][5]['posSize'],1)

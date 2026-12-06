@@ -195,7 +195,11 @@
   function cacheLimits() {
     if(connected())project.limits=[...ctrl.states.values()].filter(s=>!s.error).map(s=>({id:s.id,min:s.min,max:s.max}));
   }
-  function filename() { return project.name.replace(/\.json$/i,'').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').replace(/[. ]+$/,'').slice(0,80)||'标定'; }
+  function filename() {
+    const name=C.fileBaseName($('name').value);
+    if(project.name!==name){project.name=name;changed();}
+    $('name').value=name;return name;
+  }
   function download(name,value,{markSaved=true}={}) {
     const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json;charset=utf-8'}));
     const a=node('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);if(markSaved)needsDownload=false;
@@ -222,13 +226,13 @@
       if(mayReplace(target===mode?needsDownload:(slots[target]?.needsDownload??false)))await replace(next);
     } finally {$('import').value='';}
   });
-  $('name').onchange=()=>{const name=$('name').value.trim();if(!name||name.length>100){fail(new Error('文件名应为1—100字'));$('name').value=project.name;return;}project.name=name;changed();};
+  $('name').onchange=()=>{try{filename();}catch(e){fail(e);$('name').value=project.name;}};
   $('expression-name').onchange=()=>{try{C.rename(project,shape,$('expression-name').value);changed();renderAll();}catch(e){fail(e);$('expression-name').value=C.shape(project,shape).name;}};
   $('add-expression').onclick=()=>task(async()=>{await ctrl.stop();let name='新表情',i=2;while(project.expressions.some(s=>s.name===name))name=`新表情${i++}`;shape=C.addExpression(project,name);showAll=false;changed();renderAll();$('expression-name').focus();$('expression-name').select();});
   $('show-all').onchange=()=>{showAll=$('show-all').checked;renderRows();renderStatus();};
   $('save-shape').onclick=()=>task(()=>{C.saveShape(project,shape,limits());needsDownload=true;showAll=false;renderAll();text('saved-state','已保存到页面；退出前请下载草稿或表情库');});
-  $('save-draft').onclick=()=>task(()=>{cacheLimits();const draft=C.isLibrary(project)?C.libraryFile(project):C.validate(project);download(`${filename()}.草稿.json`,draft);});
-  $('export').onclick=()=>task(()=>{cacheLimits();download(`${filename()}.json`,C.isLibrary(project)?C.libraryFile(project):C.runtime(project,limits()));});
+  $('save-draft').onclick=()=>task(()=>{const name=filename();cacheLimits();const draft=C.isLibrary(project)?C.libraryFile(project):C.projectFile(project);download(`${name}.草稿.json`,draft);});
+  $('export').onclick=()=>task(()=>{const name=filename();cacheLimits();download(`${name}.json`,C.isLibrary(project)?C.libraryFile(project):C.runtime(project,limits()));});
   for(const kind of ['move','cycle'])$(`pose-${kind}`).onclick=e=>{
     if(poseRun?.kind===kind){stopTrial();return;}
     if(uiBusy||ctrl.busy||poseRun||!C.isLibrary(project))return;

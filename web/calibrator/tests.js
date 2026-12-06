@@ -16,7 +16,7 @@
   const ready=(p)=>{for(const s of p.calibration.blendShapes)C.saveShape(p,s.shape,known);return p;};
   async function fixture(){const port=new CalibratorDemo.DemoPort(),c=new M.Controller(()=>{},{probeTimeoutMs:2});await c.connect(port);return{port,c};}
   await test('New calibration has all 52 posSize zero and no saved expressions',()=>{const p=C.blank();eq(p.calibration.blendShapes.length,52);ok(p.calibration.blendShapes.every(s=>s.posSize===0&&s.positions.length===0));eq(p.savedShapes,[]);});
-  await test('Partial work is draft-only, retaining pending progress and bounds',async()=>{const p=C.blank();C.setEntry(p,C.names()[0],2,true,2100);await rejects(()=>C.runtime(p,known));C.saveShape(p,C.names()[0],known);p.limits=[{id:2,min:1900,max:2547}];eq(C.importData(JSON.stringify(p),'draft.json'),p);});
+  await test('Partial work is draft-only, retaining pending progress and bounds',async()=>{const p=C.blank();C.setEntry(p,C.names()[0],2,true,2100);await rejects(()=>C.runtime(p,known));C.saveShape(p,C.names()[0],known);p.limits=[{id:2,min:1900,max:2547}];eq(C.importData(JSON.stringify(p),'draft.json'),{...p,name:'draft'});});
   await test('Empty shape shows all IDs; populated shape shows only its N IDs',()=>{const p=C.blank(),n=C.names()[0];eq(C.visibleIds(p,n,[2,3,4],false),[2,3,4]);C.setEntry(p,n,2,true,2047);C.setEntry(p,n,4,true,2047);eq(C.visibleIds(p,n,[2,3,4],false),[2,4]);eq(C.visibleIds(p,n,[2,3,4],true),[2,3,4]);});
   await test('Explicit neutral survives save, draft reopening and formal export',()=>{const p=C.blank(),n=C.names()[0];C.setEntry(p,n,2,true,2047);ready(p);const out=C.runtime(C.importData(JSON.stringify(p),'draft.json'),known);eq(out.blendShapes[0].positions,[{id:2,position:2047}]);});
   await test('Removing the last selected servo restores zero and all IDs pending',()=>{const p=C.blank(),n=C.names()[0];C.setEntry(p,n,2,true,2100);C.saveShape(p,n,known);C.setEntry(p,n,2,false,2100);eq(C.shape(p,n).posSize,0);ok(!p.savedShapes.includes(n));eq(C.visibleIds(p,n,[2,3],false),[2,3]);});
@@ -58,7 +58,7 @@
   });
   await test('Partial library downloads require a filename and reopen without losing unfinished work',async()=>{
     const p=C.blankLibrary();await rejects(()=>C.libraryFile(p));p.name='小翌表情库12.3';C.setEntry(p,'pose_2',2,true,2100);
-    const out=C.libraryFile(p);eq(out.savedExpressions,[]);eq(C.importData(JSON.stringify(out),'小翌表情库12.3.json'),p);
+    const out=C.libraryFile(p),copy=C.importData(JSON.stringify(out),'小翌表情库12.3.json');eq(out.savedExpressions,[]);ok(!Object.hasOwn(out,'name'));eq(C.projectFile(copy),out);eq(copy.name,p.name);
     await rejects(()=>C.runtime(p,known));C.setEntry(p,'pose_2',2,false,2100);eq(C.shape(p,'pose_2').posSize,0);
   });
   await test('Library imports reject malformed IDs, counts, progress, undefined fields and duplicate names',async()=>{

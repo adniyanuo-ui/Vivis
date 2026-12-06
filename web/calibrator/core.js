@@ -128,10 +128,26 @@
     }
     return p;
   }
+  function fileBaseName(value) {
+    if(typeof value!=='string'||!value.trim()||value.trim().length>100)throw new Error('请先填写文件名（1—100字）');
+    let base=value.trim().replace(/\.json$/i,'');
+    // The draft marker is added on download, not part of the editable name.
+    // Preserve a browser's duplicate-download suffix, e.g. " (1)".
+    let previous;
+    do{previous=base;base=base.replace(/\.草稿(?=(?: \(\d+\))?$)/,'');}while(base!==previous);
+    base=base.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,80).replace(/[. ]+$/,'');
+    if(!base)throw new Error('请填写有效的文件名');
+    return base;
+  }
   function importData(text, filename) {
     const d = parseJSON(text);
-    if ([SCHEMA,LIBRARY_SCHEMA].includes(d?.schema)) return validate(d);
-    const p = blank(filename.replace(/\.json$/i,'')); p.calibration = calibration(d); p.savedShapes = p.calibration.blendShapes.map(s => s.shape); return p;
+    // The on-disk name is authoritative; old top-level name metadata is unused.
+    if ([SCHEMA,LIBRARY_SCHEMA].includes(d?.schema))return validate({...d,name:fileBaseName(filename)});
+    const p = blank(fileBaseName(filename)); p.calibration = calibration(d); p.savedShapes = p.calibration.blendShapes.map(s => s.shape); return p;
+  }
+  function projectFile(p) {
+    // Keep the filename in page state only. Expression names remain intact.
+    const file=validate(p);delete file.name;return file;
   }
   const shape = (p, name) => entries(p).find(s => key(s) === name);
   function endpoint(p,name,id) {
@@ -173,7 +189,7 @@
   function libraryFile(p) {
     if(!isLibrary(p))throw new Error('不是综合表情库');
     if(!p.name.trim())throw new Error('请先填写表情库文件名，例如“小翌表情库12.3”');
-    return validate(p);
+    return projectFile(p);
   }
-  globalThis.CalibratorCore = {SCHEMA,LIBRARY_SCHEMA,IDS,NEUTRAL,clone,integer,parseJSON,names,blank,blankLibrary,isLibrary,entries,key,saved,rename,addExpression,validate,calibration,importData,shape,endpoint,setEntry,boundsError,saveShape,runtime,visibleIds,libraryFile};
+  globalThis.CalibratorCore = {SCHEMA,LIBRARY_SCHEMA,IDS,NEUTRAL,clone,integer,parseJSON,names,blank,blankLibrary,isLibrary,entries,key,saved,rename,addExpression,validate,calibration,fileBaseName,importData,projectFile,shape,endpoint,setEntry,boundsError,saveShape,runtime,visibleIds,libraryFile};
 })();

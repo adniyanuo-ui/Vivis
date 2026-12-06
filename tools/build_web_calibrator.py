@@ -13,7 +13,7 @@ from calibrator_resources import resources
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'web/calibrator'
-VERSION = '0.3.5'
+VERSION = '0.3.6'
 
 
 def data():
