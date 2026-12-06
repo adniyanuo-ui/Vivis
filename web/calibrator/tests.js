@@ -48,7 +48,7 @@
   await test('Manual library is independent of 52 shapes, sorted, and stores only endpoint fields',()=>{
     const p=C.blankLibrary();eq(p.expressions.map(s=>s.name),['微笑','大笑','悲伤','生气','担忧']);ok(!p.calibration);
     C.setEntry(p,'pose_1',45,true,2050);C.setEntry(p,'pose_1',2,true,2047);
-    eq(C.shape(p,'pose_1').positions,[{id:2,position:2047},{id:45,position:2050}]);eq(C.visibleIds(p,'pose_1',[45,3,2],false),[2,3,45]);
+    eq(C.shape(p,'pose_1').positions,[{id:2,position:2047},{id:45,position:2050}]);eq(C.visibleIds(p,'pose_1',[45,3,2],false),[2,45]);eq(C.visibleIds(p,'pose_1',[45,3,2],true),[2,3,45]);
     eq(Object.keys(p.expressions[0]).sort(),['id','name','posSize','positions']);C.saveShape(p,'pose_1',known);ok(C.saved(p).includes('pose_1'));
   });
   await test('Library add/rename preserves poses and refuses duplicate or empty names',async()=>{
@@ -131,9 +131,9 @@
       const n=port.writes.length;await c.connect(port);eq(port.writes.length,n);await point(c,2,()=>2048,()=>true);eq(I.u16(port.devices.get(2).b,46),1000);}
     finally{await c.disconnect();}
   });
-  await test('Ten-count jumps or nonzero measured speed never pass stop confirmation',async()=>{
+  await test('Over-ten-count jumps or nonzero measured speed never pass stop confirmation',async()=>{
     const{c}=await smallFixture();let pos=2047;
-    try{const state=c.states.get(2);c.feedback=async()=>({...state,stamp:performance.now(),position:pos+=10,moving:0,measuredSpeedRaw:0});await rejects(()=>c.waitForStop(2,()=>true));
+    try{const state=c.states.get(2);c.feedback=async()=>({...state,stamp:performance.now(),position:pos+=11,moving:0,measuredSpeedRaw:0});await rejects(()=>c.waitForStop(2,()=>true));
       c.feedback=async()=>({...state,stamp:performance.now(),moving:0,measuredSpeedRaw:1});await rejects(()=>c.waitForStop(2,()=>true));}
     finally{await c.disconnect();}
   });
@@ -195,18 +195,18 @@
     const port=new CalibratorDemo.DemoPort(),bus=new I.Bus(port);await bus.open();
     try{const targets=new Map(D.map(d=>[d.id,2047]));await bus.goals(targets,60);ok(!bus.broken);ok(port.tx.some(p=>p.length>32));await rejects(()=>bus.goals(targets,301));}finally{await bus.close();}
   });
-  await test('Arrival ignores target error and needs five strict sub-ten comparisons over six spaced readings',()=>{
+  await test('Arrival ignores target error and needs five at-most-ten comparisons over six spaced readings',()=>{
     const a=new M.ArrivalWindow(2200);eq([1000,1009,1018,1027,1036,1045].map((p,i)=>a.push(p,i*200)),[false,false,false,false,false,true]);
-    const b=new M.ArrivalWindow(2200);eq([1000,1009,1019,1019,1019,1019,1019,1019].map((p,i)=>b.push(p,i*200)),[false,false,false,false,false,false,false,true]);
+    const b=new M.ArrivalWindow(2200);eq([1000,1009,1020,1020,1020,1020,1020,1020].map((p,i)=>b.push(p,i*200)),[false,false,false,false,false,false,false,true]);
     const c=new M.ArrivalWindow(2200);eq([0,20,40,60,80,100].map(t=>c.push(1000,t)),[false,false,false,false,false,false]);
     eq([200,400,600,800,1000].map(t=>c.push(1000,t)),[false,false,false,false,true]);
   });
   await test('Group arrival checks every axis and requires simultaneous qualified windows',()=>{
     const a=new M.GroupArrival(new Map([[2,2200],[3,2000]])),state=(x,y,t)=>new Map([[2,{position:x,stamp:t}],[3,{position:y,stamp:t}]]);
-    eq(Array.from({length:6},(_,i)=>a.push(state(2100+i*10,1990,i*200))),[false,false,false,false,false,false]);
+    eq(Array.from({length:6},(_,i)=>a.push(state(2100+i*11,1990,i*200))),[false,false,false,false,false,false]);
     eq(a.snapshot().find(s=>s.id===3).positions,Array(6).fill(1990));
-    eq([1,2,3,4,5].map(i=>a.push(state(2150,1990,1000+i*200))),[false,false,false,false,true]);
-    eq(a.push(state(2160,1990,2200)),false);
+    eq([1,2,3,4,5].map(i=>a.push(state(2155,1990,1000+i*200))),[false,false,false,false,true]);
+    eq(a.push(state(2166,1990,2200)),false);
   });
   await test('Only offsets over thirty create one non-blocking warning per real axis',()=>{
     const c=new M.Controller();c.ready=true;const s={id:17,min:1500,max:2500,goal:2080,position:2050};c.offsetWarning(s);eq(c.warningText,'');

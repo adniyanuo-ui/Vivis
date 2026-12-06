@@ -134,6 +134,10 @@
     const p = blank(filename.replace(/\.json$/i,'')); p.calibration = calibration(d); p.savedShapes = p.calibration.blendShapes.map(s => s.shape); return p;
   }
   const shape = (p, name) => entries(p).find(s => key(s) === name);
+  function endpoint(p,name,id) {
+    const s=shape(p,name);if(!s)throw new Error('没有这个表情');
+    return s.positions.find(a=>a.id===id)?.position??NEUTRAL;
+  }
   function setEntry(p, name, id, selected, value) {
     integer(id,0,253,'舵机ID'); integer(value,0,4095,'端点'); const s = shape(p,name); if (!s) throw new Error('没有这个表情');
     const existing = s.positions.find(x => x.id === id);
@@ -162,14 +166,14 @@
     for (const s of p.calibration.blendShapes) { const error = boundsError(s,limits); if (error) throw new Error(`${s.shape}：${error}`); }
     return clone(p.calibration);
   }
-  function visibleIds(p, name, inventory, showAll, editingIds = []) {
+  function visibleIds(p, name, inventory, showAll) {
     const rows=shape(p,name).positions,available=new Set(inventory);
-    return (isLibrary(p) || showAll || rows.length === 0 ? [...available] : [...new Set([...rows.map(x=>x.id),...editingIds])]).filter(id=>available.has(id)).sort((a,b)=>a-b);
+    return (showAll || rows.length === 0 ? [...available] : rows.map(x=>x.id)).filter(id=>available.has(id)).sort((a,b)=>a-b);
   }
   function libraryFile(p) {
     if(!isLibrary(p))throw new Error('不是综合表情库');
     if(!p.name.trim())throw new Error('请先填写表情库文件名，例如“小翌表情库12.3”');
     return validate(p);
   }
-  globalThis.CalibratorCore = {SCHEMA,LIBRARY_SCHEMA,IDS,NEUTRAL,clone,integer,parseJSON,names,blank,blankLibrary,isLibrary,entries,key,saved,rename,addExpression,validate,calibration,importData,shape,setEntry,boundsError,saveShape,runtime,visibleIds,libraryFile};
+  globalThis.CalibratorCore = {SCHEMA,LIBRARY_SCHEMA,IDS,NEUTRAL,clone,integer,parseJSON,names,blank,blankLibrary,isLibrary,entries,key,saved,rename,addExpression,validate,calibration,importData,shape,endpoint,setEntry,boundsError,saveShape,runtime,visibleIds,libraryFile};
 })();

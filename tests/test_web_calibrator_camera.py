@@ -113,11 +113,12 @@ class CameraLifecycleTests(unittest.TestCase):
           window.dispatchEvent(new Event('blur'));await ctrl.operation;await pause(50);
           const writes=port.writes.length;window.dispatchEvent(new Event('focus'));await pause(300);
           return {same:state===CalibratorVerification.camera,live:state.stream.active,ready:state.ready,
-            outcome:ctrl.lastMotionReport.outcome,busy:ctrl.busy,button:$('follow-start').textContent,
+            outcome:ctrl.lastMotionReport.outcome,speedCap:ctrl.lastMotionReport.speedCap,busy:ctrl.busy,button:$('follow-start').textContent,
             writes,after:port.writes.length,speed:CalibratorIO.u16(port.devices.get(2).b,46)};
         })()""")
         self.assertTrue(r['same'] and r['live'] and r['ready'], r)
         self.assertEqual(r['outcome'], 'cancelled', r)
+        self.assertEqual(r['speedCap'], 1200, r)
         self.assertFalse(r['busy'], r)
         self.assertEqual(r['button'], '开始跟随')
         self.assertEqual(r['writes'], r['after'])

@@ -40,6 +40,7 @@
   }
   function render(){
     const busy=ctrl.busy||making||following||launching;
+    $('follow-speed').textContent=CalibratorMotion.POLICY.followSpeed;
     $('verify-calibration').disabled=$('make-works').disabled=$('import-works').disabled=busy;
     $('make-works').disabled=busy||!calibration;
     $('play-work').disabled=busy||!selected||!ctrl.ready;

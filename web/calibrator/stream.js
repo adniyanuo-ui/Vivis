@@ -6,7 +6,7 @@
   proto.stream=function(plan,source,action={}) {
     if(!(action.trusted||this.bus?.simulated))return Promise.reject(Error('请点击开始按钮'));
     if(this.busy||!this.ready)return Promise.reject(Error('请先连接串口并等待读取完成'));
-    const speed=source.kind==='programme'?(action.speed??P.speed):P.speed;
+    const speed=source.kind==='camera'?P.followSpeed:source.kind==='programme'?(action.speed??P.speed):P.speed;
     if(!I.PROGRAMME_SPEEDS.includes(speed))return Promise.reject(Error('节目速度应为300、600或1200'));
     this.clearWarnings();this.busy=true;this.cancelled=false;this.phase='preparing';const token=++this.epoch;
     this.cancelOutput=()=>source.stop?.();
