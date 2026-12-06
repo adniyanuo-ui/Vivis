@@ -1,5 +1,11 @@
 # 独立标定台 v0.3.3：效果验证
 
+## 0.3 2026-12-06 17:35现场复测仍失败
+
+两份新摄像头诊断（UTC09:33:31／09:35:26）均在graphics-init失败，模型ready=false／lastFrame=-1；摄像头视频640×480、30fps、readyState4、track live、未静音。没有model-ready事件；按现有门控尚未进入表情识别和舵机跟随。当前应定位实际浏览器的WebGL2环境，不能降低检测阈值或声称上轮已解决现场故障。
+
+本次隔离只探测图形，不打开摄像头／串口：无界面Chromium默认和--disable-gpu模式均使用ANGLE SwiftShader，主窗口／OffscreenCanvas／Worker图形测试正常；--use-angle=gl在当前无用户桌面环境失败。自动测试的软件图形后端与用户普通窗口环境不等价。尚待实际Chromium的chrome://gpu状态及Problems Detected，未修改用户设置或部署图形启动参数。证据 `outputs/diagnostics/calibrator_graphics_20261206/{summary.json,摄像头诊断_20261206093331.json,摄像头诊断_20261206093526.json}`。
+
 ## 0.2 2026-12-06 摄像头预览消失与图形上下文
 
 用户在Orin本机Chromium157中选择“使用期间”权限，没有切换窗口，也没有开始跟随；先看到画面，约1—3秒后消失。用户随后找到红字：`人脸识别失败：Cannot read properties of undefined (reading 'activeTexture')`。这次是模型处理错误触发旧版 `stopCamera()`，不能继续将失焦当作现场根因，也不是串口或舵机运动错误。

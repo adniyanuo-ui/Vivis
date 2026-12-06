@@ -1,5 +1,11 @@
 # Repository Guidelines
 
+## 2026-12-06 17:35现场复测：模型尚未开始，浏览器WebGL2不可用
+
+用户反馈0.3.3预览成功、点开始跟随后仍见人脸检测失败，随后询问MediaPipe浏览器原理。已读取Downloads的摄像头诊断20261206093331／093526：两次均stage=graphics-init、ready=false、inflight=false、lastFrame=-1；视频640×480、30fps、readyState4、track live／未mute。未出现model-ready；按按钮门控尚不能进入跟随，不可归因为人脸阈值／Seeta6／串口或重述“已修好”。两份副本在outputs/diagnostics/calibrator_graphics_20261206。
+
+无摄像头／串口的隔离图形探测：headless默认及--disable-gpu均为ANGLE SwiftShader软件图形，window canvas／OffscreenCanvas／Worker WebGL2都可用；强制--use-angle=gl在本次无用户图形桌面的环境全部不可用。不能据无界面测试宣称普通Chromium图形通道可用，也不能将未经现场测试的--disable-gpu启动方式宣称修复。当前Orin已重启，只有gdm桌面，无运行的用户Chromium；未接管登录屏幕，未改浏览器设置、启动不安全图形参数或触碰设备。本轮没有代码改动。已请求用户提供实际Chromium的chrome://gpu中WebGL／WebGL2及Problems Detected，以确定后续配置／后端方案；此前代码安全检查仍保留。
+
 ## v0.3.3：摄像头预览消失与WebGL自检（2026-12-06，最新）
 
 用户在Orin本机Chromium157选“使用期间”，没换窗口／标签也没点跟随；先看到画面，1—3秒后消失，随后找到红字Cannot read properties of undefined (reading 'activeTexture')。本次现场关闭来自模型异常后的stopCamera，不可继续归因为失焦／权限到期／舵机。固定SDK0.10.21即CPU推理仍经WebGL上传图像；将OffscreenCanvas图形上下文设不可用，在实际固定模型首次推理复现完全相同错误及_glActiveTexture→_bindTextureToStream栈。宿主glxinfo正常、独立浏览器短时约13秒真实摄像头预览正常，不能据此声称用户浏览器／驱动问题已消失。真实摄像头仅短时只读预览，不保存画面、不打开串口／不发送运动。一次桌面截屏用于核对提示布局，用户听到拍照声后已解释来源；截图／实机证据均仅在ignored outputs。
