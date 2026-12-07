@@ -43,6 +43,10 @@ class Mojia2RuntimeTests(unittest.TestCase):
         scan=json.loads(self.robot.directory.joinpath('eeprom_readback.json').read_text())
         active={a['id'] for a in self.robot.home('face')['axes']}
         snapshots=[s for s in scan['axes'] if s['id'] in active]
+        limits=json.loads((self.robot.directory/self.robot.hardware['limits_readback_source']).read_text())
+        measured={r['id']:r['reads'][0] for r in limits['axes']}
+        for snapshot in snapshots:
+            snapshot['configured_min'],snapshot['configured_max']=measured[snapshot['id']]
         speeds,plan=startup_plan(self.robot.startup(active_ids=active,inventory_ids=active),snapshots,60)
         mouth={10,11,12,13,15,25,26,27,28,29,30,31,35,36}
         self.assertEqual(speeds,{sid:1200 if sid in mouth else 1000 for sid in active})

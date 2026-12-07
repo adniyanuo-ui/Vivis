@@ -191,7 +191,10 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
         self.continue_response=False;self.in_speech=False;self.last_snapshot=None;self.last_permission=False
         self.announcement_revision=None;self.announcement_kind='welcome';self.tool_retry_budget=2;self.idle_sleep_revision=None
         self.tool_repair=None;self.control_pending=False;self.expression_pending=None;self.expression_outcome=None
-        self.expression=IntentWriter(self.folder/'expression_intent.json',expression_configuration())
+        from vivis.runtime.robot import Robot
+        self.expression=IntentWriter(self.folder/'expression_intent.json',expression_configuration(robot=Robot(self.robot_path)))
+        self.photo_pose=None
+        self.last_authored_pose=None
         from vivis.interaction.conversation_expression import configuration as conversation_configuration
         from vivis.speech.conversation_animation import ConversationAnimation
         self.conversation_animation=ConversationAnimation(self.folder/'conversation_expression.json',
@@ -211,6 +214,10 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
     def sync_conversation_animation(self):
         animation=getattr(self,'conversation_animation',None)
         if animation is None:return None
+        photo_scope=(self.message_connection,self.memory_session,self.conversation_person,self.context['revision'])
+        for field in ('photo_pose','last_authored_pose'):
+            previous=getattr(self,field,None)
+            if previous and previous[0]!=photo_scope:setattr(self,field,None)
         scope=(id(self.message_connection),self.memory_session,self.conversation_person,
             self.context['revision'],self.input_generation)
         enabled=(self.context['mode']=='interaction' and self.context['ready']
@@ -1385,6 +1392,9 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
             if cue!=self.last_social_cue:
                 self.last_social_cue=dict(cue)
                 self.log.write('social_speech_cue_changed',**cue,tone_enabled=self.social.c['tone_enabled'])
+        photo=getattr(self,'photo_pose',None)
+        if photo and photo[0]==(self.message_connection,self.memory_session,self.conversation_person,self.context['revision']):
+            facts['photo_agreement']=dict(cue=photo[2],instruction='本访客本轮明确说出口令才replay，提及或讨论该词不执行。')
         if self.expression_outcome:facts['expression_outcome']=self.expression_outcome
         facts['greeting_wake_allowed']=self.greeting_wake_allowed()
         instructions=session_with_program_context(self.session,self.last_program)['instructions']
@@ -1398,6 +1408,8 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
             instructions+=' 聊天记录由程序后台保存。只有controller_state.conversation_recording.saved=true才可声称本轮聊天已保存；否则自然回应内容，不承诺永久记住。留言仍以独立账本回执为准。'
         instructions+=self.dialect.instructions()
         if social_active:instructions+=self.social.instructions()
+        if self.expression.c.get('authored'):
+            instructions+=' 本体使用卡优先于通用的表情举例；例如实验成功可选惊讶或微笑，确定采用时请使用poses。保留按需要实时组合52通道的能力。'
         if self.program_turn_only():instructions+=PROGRAM_TURN_POLICY
         return instructions,identity,permission
 
@@ -2052,19 +2064,47 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
                             except ValueError:self.log.write('stopped_request_not_retained',reason='no_current_public_source')
                     output=dict(accepted=True,status='pending_controller_execution')
             elif name=='set_expression':
+                args=dict(args)
+                photo_action=args.pop('photo_action', None)
+                photo_cue=args.pop('photo_cue', None)
                 animation=getattr(self,'conversation_animation',None)
                 social=animation is not None and animation.c['enabled'] and args.get('source')=='social'
                 permission=self.presence.allowed() or social and self.turn_reply_authorized(reply_item)
                 if self.context['mode']!='interaction' or not self.context['ready'] or not permission:
                     raise ValueError('Expression is only available in ready interaction; stop the current programme first if user requested it')
-                if social:
+                scope=(self.message_connection,self.memory_session,self.conversation_person,revision)
+                if photo_action:
+                    if (not self.expression.c.get('authored') or args.get('source')!='command'
+                            or followup or expression_recovery):
+                        raise ValueError('拍照约定需要当前访客明确请求')
+                    if photo_action=='remember':
+                        if not self.last_authored_pose or self.last_authored_pose[0]!=scope:
+                            raise ValueError('请先展示要记住的精排表情')
+                        if not isinstance(photo_cue,str) or not 1<=len(photo_cue.strip())<=40:
+                            raise ValueError('请给出本次约定的拍照口令')
+                        ack=self.expression.acknowledgement(self.last_authored_pose[2])
+                        if not ack or ack['status']!='target_accepted':
+                            raise ValueError('上一次精排表情的控制目标尚未确认，请先展示表情')
+                        self.photo_pose=(*self.last_authored_pose[:2],photo_cue.strip())
+                    elif photo_action=='cancel':
+                        self.photo_pose=None
+                    elif photo_action=='replay' and self.photo_pose and self.photo_pose[0]==scope:
+                        args=dict(self.photo_pose[1])
+                    else:raise ValueError('本轮没有对应的拍照约定')
+                if photo_action in ('remember','cancel'):
+                    result=dict(status='photo_pose_saved' if photo_action=='remember' else 'photo_pose_cancelled')
+                elif social:
                     active=self.expression.active
                     if (active and active['source']=='command' and active['expression']!='auto'
                             and time.monotonic()<active['expires_monotonic']):
                         result=dict(status='suppressed_by_explicit_command',intent_id=active['id'])
                     else:
                         result=animation.stage(args,self.sync_conversation_animation())
-                else:result=self.expression.publish(args,revision)
+                else:
+                    result=self.expression.publish(args,revision)
+                    if args.get('source')=='command':
+                        self.last_authored_pose=((scope,dict(args),result['intent_id'])
+                            if args.get('poses') else None)
                 if followup:followup['expression_used']=True
                 if expression_recovery:self.recovered_expression['consumed']=True
                 output=dict(accepted=True,**result)
@@ -2553,6 +2593,9 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
                             if ack or time.monotonic()-pending['created']>self.expression.c['ack_timeout_s']:
                                 self.expression_outcome=ack or dict(intent_id=pending['intent_id'],status='failed',error='Control loop did not acknowledge expression target')
                                 self.log.write('expression_result',**self.expression_outcome)
+                                if ack and ack.get('requested_poses'):
+                                    self.emit(dict(kind='voice_warning',epoch=self.epoch,message=
+                                        f"本地精排表情 {ack['requested_poses']}，总强度{ack['intensity']:.0%}，控制回执 {ack['status']}"))
                                 self.expression_pending=None;self.continue_response=True
                         if self.context['ready']:self.verify_identity(state)
                         if self.turn_engaged and self.presence.wake_until>0 and (self.in_speech or state.generating or self.player.count):
@@ -2568,6 +2611,9 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
                             try:pose=animation.events.get_nowait()
                             except queue.Empty:break
                             self.log.write('conversation_expression_state',**pose)
+                            if pose.get('poses'):
+                                self.emit(dict(kind='voice_warning',epoch=self.epoch,message=
+                                    '本地精排表情随本句出声，各姿态目标强度 '+str(pose['poses'])))
                         arrived=self.context['ready'] and self.reception.observe(self.presence.last_visible,self.context['mode'],
                             person_id=self.identified_person(),occupied=self.presence.person_count()>0)
                         if arrived and (self.continuing_program_turn() or self.reception_turn_in_progress(state)):

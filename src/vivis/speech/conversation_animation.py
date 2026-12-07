@@ -7,6 +7,7 @@ import threading
 import time
 import uuid
 
+from vivis.interaction.authored_poses import scaled_mix
 from vivis.interaction.expression_intent import arguments, atomic_json
 from vivis.interaction.conversation_expression import resting_pose
 
@@ -131,6 +132,7 @@ class ConversationAnimation:
             current = bool(span and span[3] <= now < span[3]+(span[2]-span[1])/48000
                            and span[0] in self.records and span[0] not in self.paused)
             phase, style, weights, smile, rid, elapsed = 'neutral', 'default_smile', resting_pose(self.c, self.expressions), 1., None, None
+            pose_mix={}
             intent_id=None
             if not self.enabled:
                 phase = 'disabled'
@@ -163,8 +165,9 @@ class ConversationAnimation:
                     elif style == 'attentive':
                         intensity = self.c['listening_intensity']
                     # Initial emphasis relaxes over actual played samples, never text arrival.
-                    strength = intensity*(.7+.3*math.exp(-elapsed/2.))
+                    strength = intensity if intent.get('poses') else intensity*(.7+.3*math.exp(-elapsed/2.))
                     strength *= math.exp(-max(0., elapsed-intent['duration_s'])/self.c['release_s'])
+                    pose_mix = scaled_mix(intent.get('poses',{}),strength)
                     weights = {k: v*strength for k, v in chosen.items()}
                     if style in ('concern', 'listening', 'attentive'):
                         smile = 0.
@@ -180,7 +183,7 @@ class ConversationAnimation:
                         scope_id=self.scope_id, sequence=self.sequence, timestamp_monotonic=now,
                         enabled=self.enabled, phase=phase, style=style, weights=weights,
                         smile_scale=smile, playback_id=rid, played_seconds=elapsed,
-                        intent_id=intent_id)
+                        intent_id=intent_id, poses=pose_mix)
 
     def start(self):
         if not self.c['enabled'] or self.thread is not None and self.thread.is_alive():
@@ -199,7 +202,7 @@ class ConversationAnimation:
                     if key != previous:
                         try:
                             self.events.put_nowait({k: packet[k] for k in (
-                                'scope_id', 'phase', 'style', 'playback_id', 'played_seconds', 'intent_id')})
+                                'scope_id', 'phase', 'style', 'playback_id', 'played_seconds', 'intent_id', 'poses')})
                         except queue.Full:
                             pass
                         previous = key

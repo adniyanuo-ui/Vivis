@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import numpy as np
 from vivis.paths import ROOT
+from vivis.interaction.authored_poses import PoseMixer, scaled_mix, validate_mix
 from vivis.runtime.robot import Robot
 from vivis.runtime.show import prepare,prepare_round,recovery_clearance_plan,unload_tongue,mouth_gain_targets
 from vivis.runtime.developer import check_competitors,vision_service
@@ -171,11 +172,18 @@ class IdleFrames:
                 target_actuator_ids=list(self.mapper.last_expression_ids),
                 speech_owned_ids=list(self.mapper.speech_owned_ids),blink_owned_ids=sorted(blink_axes))
         if envelope is not None:
-            target=self.mapper.apply_expression(target,weights,envelope.channel_weights,envelope.channel_blend,envelope.channel_source,
-                protected_ids=blink_axes)
+            mixed_pose=bool(active and active.get('poses'))
+            channel_source='social' if mixed_pose else envelope.channel_source
+            extra_protected=set()
+            if mixed_pose and self.tracking_enabled:extra_protected.update((7,8,22,23))
+            if mixed_pose and conversation and conversation.diagnostic.get('phase')=='speaking':
+                extra_protected.update(self.speech_owned_ids)
+            target=self.mapper.apply_expression(target,weights,envelope.channel_weights,envelope.channel_blend,channel_source,
+                protected_ids=blink_axes|extra_protected)
             if envelope.active and envelope.active['weights']:self.mapper.prepare_expression_mapping()
             blocked=(set(self.mapper.speech_owned_ids)|set(self.mapper.profile.get('gaze_owner_ids',[]))|blink_axes) if envelope.channel_source=='social' else set()
-            envelope.acknowledge(self.mapper.expression_axes,blocked)
+            if not (active and active.get('poses')):
+                envelope.acknowledge(self.mapper.expression_axes,blocked)
         if conversation is not None and not command and talking_pose:
             base=np.asarray(self.mapper.last_fused)/self.mapper.gains
             if conversation.diagnostic.get('style')=='default_smile':
@@ -203,6 +211,26 @@ class IdleFrames:
         for sid,span in ((8,c['eye_yaw_span_counts']),(23,c['eye_yaw_span_counts']),(32,c['neck_yaw_span_counts'])):
             if sid in self.mapper.ids:
                 m=motors[sid];target[self.mapper.ids.index(sid)]=np.clip(m['neutral']+span*blend,m['safe_min'],m['safe_max'])
+        mixer=getattr(self,'pose_mixer',None)
+        if mixer is not None:
+            mix={}
+            if command and now<active['expires_monotonic']:
+                mix=scaled_mix(active.get('poses',{}),active['intensity'])
+            elif not command and conversation and conversation.diagnostic.get('phase')=='speaking':
+                candidate=conversation.packet.get('poses',{})
+                try:
+                    validate_mix(candidate,mixer.poses)
+                    mix=candidate
+                except ValueError:
+                    pass
+            blocked=blink_axes | set(self.mapper.speech_owned_ids)
+            if conversation and conversation.diagnostic.get('phase')=='speaking':
+                blocked.update(self.speech_owned_ids)
+            if self.tracking_enabled:blocked.update((7,8,22,23))
+            target=mixer.apply(target,mix,dt,envelope.c['attack_s'],envelope.c['release_s'],blocked)
+            if active and active.get('poses'):
+                owned=set().union(*(mixer.axes_for(n) for n in active['poses'])) & set(self.mapper.ids)
+                envelope.acknowledge(self.mapper.expression_axes,blocked,owned)
         if not self.tracking_enabled:self.publish(now,target,dict(state='idle',tracking_active=False))
         return target
 
@@ -440,7 +468,10 @@ def main(argv=None,default_config=None):
     if args.expression_intent is not None:
         if behavior!='interaction':parser.error('Expression intents are only owned by interaction')
         from vivis.interaction.expression_intent import IntentEnvelope,configuration
-        source.expression_intent=IntentEnvelope(args.expression_intent,configuration())
+        expression_config=configuration(robot=robot)
+        source.expression_intent=IntentEnvelope(args.expression_intent,expression_config)
+        if expression_config['authored']:
+            source.pose_mixer=PoseMixer(expression_config['authored'],mapper.ids,mapper.neutral)
         from vivis.interaction.conversation_expression import ConversationEnvelope,configuration as conversation_configuration
         source.conversation_expression=ConversationEnvelope(args.expression_intent.with_name('conversation_expression.json'),
             conversation_configuration(),source.resting_pose)

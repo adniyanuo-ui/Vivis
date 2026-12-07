@@ -24,7 +24,7 @@ def channel_names():
     return names
 
 
-def configuration(root=ROOT):
+def configuration(root=ROOT, robot=None):
     c = json.loads((Path(root) / CONFIG).read_text())
     if c.get('schema_version') != 'vivis-expression-intent-1.0' or type(c.get('enabled')) is not bool:
         raise ValueError('Invalid expression intent configuration')
@@ -41,11 +41,14 @@ def configuration(root=ROOT):
             or not set(weights)<=set(channel_names()) or any(type(v) not in (int,float)
                 or not math.isfinite(v) or not 0<=v<=1 for v in weights.values()) for weights in presets.values())):
         raise ValueError('Need four bounded, canonical social expression presets')
+    if robot is not None:
+        from .authored_poses import load_poses
+        c['authored'] = load_poses(robot)
     return c
 
 
 def arguments(value, c):
-    if not isinstance(value, dict) or not {'expression'} <= value.keys() <= {'expression', 'intensity', 'duration_s', 'source', 'weights'}:
+    if not isinstance(value, dict) or not {'expression'} <= value.keys() <= {'expression', 'intensity', 'duration_s', 'source', 'weights', 'poses'}:
         raise ValueError('Expression needs expression and optional intensity/duration_s/source/weights')
     name = value['expression']
     if name not in (*NAMES,*channel_names()):
@@ -54,12 +57,17 @@ def arguments(value, c):
     if (not isinstance(supplied,dict) or not set(supplied)<=set(channel_names())
             or any(type(v) not in (int,float) or not math.isfinite(v) or not 0<=v<=1 for v in supplied.values())):
         raise ValueError('Weights must name canonical52channels with finite values0..1')
-    if name=='custom' and not supplied:raise ValueError('Custom expression needs nonempty weights')
+    poses = value.get('poses', {})
+    from .authored_poses import validate_mix
+    validate_mix(poses, c.get('authored', {}))
+    if poses and name != 'custom':
+        raise ValueError('Use custom for authored poses')
+    if name=='custom' and not supplied and not poses:raise ValueError('Custom expression needs nonempty weights')
     expected={name:1.} if name in channel_names() else supplied if name=='custom' else c['presets'][name] if name in PRESETS else {}
     # Canonical on-disk packets include derived weights; do not accept a second,
     # conflicting definition for a named single channel or scalar smile intent.
     if 'weights' in value and supplied!=expected:raise ValueError('Weights do not match named expression')
-    intensity = value.get('intensity', 1.)
+    intensity = value.get('intensity', .9 if poses and value.get('source')=='social' else 1.)
     duration = value.get('duration_s', c['default_duration_s'])
     source = value.get('source', 'command')
     if type(intensity) not in (int, float) or not math.isfinite(intensity) or not 0 <= intensity <= 1:
@@ -69,7 +77,7 @@ def arguments(value, c):
     if source not in ('command', 'social'):
         raise ValueError('Expression source must be command or social')
     return dict(expression=name, intensity=0. if name in ('neutral','attentive','auto') else float(intensity),
-                duration_s=float(duration), source=source,weights=expected)
+                duration_s=float(duration), source=source,weights=expected, **({'poses': poses} if poses else {}))
 
 
 def atomic_json(path, value):
@@ -131,7 +139,7 @@ class IntentEnvelope:
             self.last_poll = now
             try:
                 packet = json.loads(self.path.read_text())
-                normalized=arguments({k:packet[k] for k in ('expression','intensity','duration_s','source','weights') if k in packet},self.c)
+                normalized=arguments({k:packet[k] for k in ('expression','intensity','duration_s','source','weights','poses') if k in packet},self.c)
                 packet.update(normalized)
                 valid = (packet.get('schema_version') == 'vivis-expression-intent-1.0'
                          and isinstance(packet.get('id'), str) and len(packet['id']) == 32
@@ -168,17 +176,19 @@ class IntentEnvelope:
         result = base*(1-self.blend)+self.goal*self.blend
         return min(1.,max(0.,result))
 
-    def acknowledge(self,axes=None,blocked_axes=()):
+    def acknowledge(self,axes=None,blocked_axes=(),pose_axes=None):
         active=self.active
         if not active or active['id']==self.last_id:return
         requested=active['weights'];axes=axes or {}
         missing=sorted(name for name in requested if not axes.get(name))
         calibrated=set().union(*(axes.get(name,set()) for name in requested)) if requested else set()
+        if pose_axes is not None:
+            calibrated.update(pose_axes)
         affected=sorted(calibrated-set(blocked_axes))
         status='no_calibrated_displacement' if requested and not calibrated else 'blocked_by_ownership' if calibrated and not affected else 'target_accepted'
         atomic_json(self.path.with_suffix('.ack.json'),dict(intent_id=active['id'],status=status,
             expression=active['expression'],source=active['source'],observed_monotonic=self.last,
-            requested_channels=requested,unmapped_or_zero_channels=missing,mapped_actuator_ids=affected,
+            requested_channels=requested,requested_poses=active.get('poses',{}),intensity=active['intensity'],unmapped_or_zero_channels=missing,mapped_actuator_ids=affected,
             ownership_excluded_ids=sorted(calibrated&set(blocked_axes)),
             note='Control-loop target acknowledgement; not encoder/skin-motion confirmation'))
         self.last_id=active['id']

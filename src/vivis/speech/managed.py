@@ -75,6 +75,26 @@ def voice_configuration(speech,robot):
         SocialConversation(social_configuration(options.get('social_conversation_config')),
             json.loads((ROOT/'configs/perception/speech_presence.json').read_text())['max_age_s'])
         session['tools']=tools([p['id'] for p in catalog['programs']])
+        from vivis.runtime.robot import Robot
+        from vivis.interaction.authored_poses import load_poses
+        if body.get('expression_library'):
+            selected_body = Robot(robot)
+            poses = load_poses(selected_body)
+            cards = json.loads(selected_body.resolve('expression_usage').read_text())
+            if set(cards) != set(poses):
+                raise ValueError('Expression usage cards must match the body library')
+            tool = next(t for t in session['tools'] if t['name']=='set_expression')
+            tool['parameters']['properties']['poses'] = dict(type='object', minProperties=1,
+                properties={n:dict(type='number',minimum=0,maximum=1) for n in poses}, additionalProperties=False)
+            tool['parameters']['properties']['photo_action'] = dict(type='string',enum=['remember','replay','cancel'])
+            tool['parameters']['properties']['photo_cue'] = dict(type='string',minLength=1,maxLength=40,
+                description='remember时填入访客约定的拍照口令原话')
+            tool['description'] += ' 本体精排库优先：用expression=custom、poses按中文名给0到1的比例，可混合多种并用weights补52通道。'
+            session['instructions'] += ' 精排表情使用卡，幅度为建议，访客明确要求可调整：'+json.dumps(cards,ensure_ascii=False,separators=(',',':'))
+            session['instructions'] += (' 本体有精排姿态'+ '、'.join(poses)+'。适合时优先调用set_expression的poses，'
+                '首版展示按使用卡采用清晰可见的幅度。单姿态poses给1，用intensity指定总体强度，避免重复衰减。普通聊天约0.9，点名展示默认1.0，用户指定强度优先。可混合姿态并以52通道补细节。'
+                '当用户明确约定拍照口令时，用source=command、expression=custom、photo_action=remember保存当前展示的精排配方，'
+                '这一步只记约定。记住用户说的触发词；同一访客真正发出口令时用photo_action=replay，取消约定用cancel。')
         session['tool_choice']='auto'
         robot_definition=json.loads(Path(robot).read_text())
         wake_words=speech.get('wake_words') or robot_definition.get('identity',{}).get('wake_words') or [robot_definition.get('identity',{}).get('display_name',robot_definition['name'])]

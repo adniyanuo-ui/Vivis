@@ -3,6 +3,8 @@
   "name": "mojia2",
   "calibration": "calibration.json",
   "calibration_sha256": "0d5723a8d0b2eb930462aded02b57428853c475c8f85b53d65986cede0623d79",
+  "expression_usage": "../../../assets/expressions/mojia2/usage.json",
+  "expression_library": "../../../assets/expressions/mojia2/YK表情设定12.7-2.json",
   "hardware": "hardware.json",
   "tracking": "tracking.json",
   "homing": "homing.json",
