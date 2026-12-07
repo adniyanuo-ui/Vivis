@@ -1,0 +1,1199 @@
+{
+  "schema": "yinao-expression-library-1.0",
+  "version": "1.0.0",
+  "expressions": [
+    {
+      "id": "pose_1",
+      "name": "微笑",
+      "posSize": 14,
+      "positions": [
+        {
+          "id": 3,
+          "position": 1924
+        },
+        {
+          "id": 5,
+          "position": 2085
+        },
+        {
+          "id": 6,
+          "position": 2116
+        },
+        {
+          "id": 10,
+          "position": 2137
+        },
+        {
+          "id": 11,
+          "position": 1927
+        },
+        {
+          "id": 14,
+          "position": 2047
+        },
+        {
+          "id": 15,
+          "position": 1984
+        },
+        {
+          "id": 16,
+          "position": 2047
+        },
+        {
+          "id": 18,
+          "position": 2105
+        },
+        {
+          "id": 20,
+          "position": 2010
+        },
+        {
+          "id": 21,
+          "position": 1997
+        },
+        {
+          "id": 25,
+          "position": 1929
+        },
+        {
+          "id": 26,
+          "position": 2167
+        },
+        {
+          "id": 27,
+          "position": 2278
+        }
+      ]
+    },
+    {
+      "id": "pose_2",
+      "name": "大笑",
+      "posSize": 20,
+      "positions": [
+        {
+          "id": 2,
+          "position": 1900
+        },
+        {
+          "id": 3,
+          "position": 1917
+        },
+        {
+          "id": 4,
+          "position": 1947
+        },
+        {
+          "id": 5,
+          "position": 2197
+        },
+        {
+          "id": 6,
+          "position": 2154
+        },
+        {
+          "id": 10,
+          "position": 2420
+        },
+        {
+          "id": 11,
+          "position": 1927
+        },
+        {
+          "id": 12,
+          "position": 1196
+        },
+        {
+          "id": 14,
+          "position": 1928
+        },
+        {
+          "id": 15,
+          "position": 1547
+        },
+        {
+          "id": 16,
+          "position": 2215
+        },
+        {
+          "id": 18,
+          "position": 2177
+        },
+        {
+          "id": 20,
+          "position": 1889
+        },
+        {
+          "id": 21,
+          "position": 1962
+        },
+        {
+          "id": 25,
+          "position": 1617
+        },
+        {
+          "id": 26,
+          "position": 2167
+        },
+        {
+          "id": 27,
+          "position": 2870
+        },
+        {
+          "id": 29,
+          "position": 1854
+        },
+        {
+          "id": 30,
+          "position": 2217
+        },
+        {
+          "id": 31,
+          "position": 1469
+        }
+      ]
+    },
+    {
+      "id": "pose_3",
+      "name": "悲伤",
+      "posSize": 20,
+      "positions": [
+        {
+          "id": 2,
+          "position": 1900
+        },
+        {
+          "id": 3,
+          "position": 1917
+        },
+        {
+          "id": 4,
+          "position": 1961
+        },
+        {
+          "id": 5,
+          "position": 2197
+        },
+        {
+          "id": 7,
+          "position": 1977
+        },
+        {
+          "id": 10,
+          "position": 1755
+        },
+        {
+          "id": 11,
+          "position": 2228
+        },
+        {
+          "id": 12,
+          "position": 2345
+        },
+        {
+          "id": 13,
+          "position": 1811
+        },
+        {
+          "id": 15,
+          "position": 2144
+        },
+        {
+          "id": 17,
+          "position": 2120
+        },
+        {
+          "id": 18,
+          "position": 2177
+        },
+        {
+          "id": 19,
+          "position": 2147
+        },
+        {
+          "id": 20,
+          "position": 1892
+        },
+        {
+          "id": 22,
+          "position": 2112
+        },
+        {
+          "id": 25,
+          "position": 2347
+        },
+        {
+          "id": 26,
+          "position": 1896
+        },
+        {
+          "id": 27,
+          "position": 1747
+        },
+        {
+          "id": 28,
+          "position": 2234
+        },
+        {
+          "id": 30,
+          "position": 1891
+        }
+      ]
+    },
+    {
+      "id": "pose_4",
+      "name": "生气",
+      "posSize": 24,
+      "positions": [
+        {
+          "id": 2,
+          "position": 2544
+        },
+        {
+          "id": 3,
+          "position": 2167
+        },
+        {
+          "id": 4,
+          "position": 2167
+        },
+        {
+          "id": 5,
+          "position": 1987
+        },
+        {
+          "id": 6,
+          "position": 2164
+        },
+        {
+          "id": 7,
+          "position": 2167
+        },
+        {
+          "id": 10,
+          "position": 1904
+        },
+        {
+          "id": 11,
+          "position": 2257
+        },
+        {
+          "id": 12,
+          "position": 2179
+        },
+        {
+          "id": 13,
+          "position": 1752
+        },
+        {
+          "id": 14,
+          "position": 1916
+        },
+        {
+          "id": 15,
+          "position": 2087
+        },
+        {
+          "id": 16,
+          "position": 2198
+        },
+        {
+          "id": 17,
+          "position": 1547
+        },
+        {
+          "id": 18,
+          "position": 1927
+        },
+        {
+          "id": 19,
+          "position": 1907
+        },
+        {
+          "id": 20,
+          "position": 2051
+        },
+        {
+          "id": 21,
+          "position": 1991
+        },
+        {
+          "id": 22,
+          "position": 1948
+        },
+        {
+          "id": 25,
+          "position": 2161
+        },
+        {
+          "id": 26,
+          "position": 1747
+        },
+        {
+          "id": 27,
+          "position": 1993
+        },
+        {
+          "id": 28,
+          "position": 2210
+        },
+        {
+          "id": 30,
+          "position": 1953
+        }
+      ]
+    },
+    {
+      "id": "pose_5",
+      "name": "担忧",
+      "posSize": 19,
+      "positions": [
+        {
+          "id": 2,
+          "position": 2547
+        },
+        {
+          "id": 3,
+          "position": 1917
+        },
+        {
+          "id": 4,
+          "position": 1947
+        },
+        {
+          "id": 5,
+          "position": 1987
+        },
+        {
+          "id": 6,
+          "position": 2168
+        },
+        {
+          "id": 10,
+          "position": 1927
+        },
+        {
+          "id": 11,
+          "position": 2228
+        },
+        {
+          "id": 12,
+          "position": 2257
+        },
+        {
+          "id": 13,
+          "position": 1797
+        },
+        {
+          "id": 15,
+          "position": 1959
+        },
+        {
+          "id": 17,
+          "position": 1583
+        },
+        {
+          "id": 18,
+          "position": 2177
+        },
+        {
+          "id": 19,
+          "position": 2147
+        },
+        {
+          "id": 20,
+          "position": 2127
+        },
+        {
+          "id": 21,
+          "position": 1966
+        },
+        {
+          "id": 25,
+          "position": 2167
+        },
+        {
+          "id": 26,
+          "position": 1749
+        },
+        {
+          "id": 27,
+          "position": 1818
+        },
+        {
+          "id": 30,
+          "position": 2049
+        }
+      ]
+    },
+    {
+      "id": "pose_6",
+      "name": "平静",
+      "posSize": 0,
+      "positions": []
+    },
+    {
+      "id": "pose_7",
+      "name": "惊讶",
+      "posSize": 23,
+      "positions": [
+        {
+          "id": 2,
+          "position": 1900
+        },
+        {
+          "id": 3,
+          "position": 1917
+        },
+        {
+          "id": 4,
+          "position": 2146
+        },
+        {
+          "id": 5,
+          "position": 1987
+        },
+        {
+          "id": 6,
+          "position": 1947
+        },
+        {
+          "id": 7,
+          "position": 1962
+        },
+        {
+          "id": 10,
+          "position": 2083
+        },
+        {
+          "id": 11,
+          "position": 2199
+        },
+        {
+          "id": 13,
+          "position": 2483
+        },
+        {
+          "id": 15,
+          "position": 1857
+        },
+        {
+          "id": 17,
+          "position": 2200
+        },
+        {
+          "id": 18,
+          "position": 2177
+        },
+        {
+          "id": 19,
+          "position": 1907
+        },
+        {
+          "id": 20,
+          "position": 2127
+        },
+        {
+          "id": 21,
+          "position": 2147
+        },
+        {
+          "id": 22,
+          "position": 2116
+        },
+        {
+          "id": 25,
+          "position": 2062
+        },
+        {
+          "id": 26,
+          "position": 1800
+        },
+        {
+          "id": 27,
+          "position": 1818
+        },
+        {
+          "id": 28,
+          "position": 1705
+        },
+        {
+          "id": 29,
+          "position": 1522
+        },
+        {
+          "id": 30,
+          "position": 2106
+        },
+        {
+          "id": 31,
+          "position": 1447
+        }
+      ]
+    },
+    {
+      "id": "pose_8",
+      "name": "厌恶",
+      "posSize": 22,
+      "positions": [
+        {
+          "id": 2,
+          "position": 2539
+        },
+        {
+          "id": 3,
+          "position": 2167
+        },
+        {
+          "id": 4,
+          "position": 2167
+        },
+        {
+          "id": 5,
+          "position": 2068
+        },
+        {
+          "id": 6,
+          "position": 2187
+        },
+        {
+          "id": 10,
+          "position": 2623
+        },
+        {
+          "id": 11,
+          "position": 1927
+        },
+        {
+          "id": 12,
+          "position": 2037
+        },
+        {
+          "id": 13,
+          "position": 2237
+        },
+        {
+          "id": 14,
+          "position": 1900
+        },
+        {
+          "id": 15,
+          "position": 1547
+        },
+        {
+          "id": 16,
+          "position": 2236
+        },
+        {
+          "id": 17,
+          "position": 1571
+        },
+        {
+          "id": 18,
+          "position": 1927
+        },
+        {
+          "id": 19,
+          "position": 1907
+        },
+        {
+          "id": 20,
+          "position": 2011
+        },
+        {
+          "id": 21,
+          "position": 1957
+        },
+        {
+          "id": 25,
+          "position": 1808
+        },
+        {
+          "id": 26,
+          "position": 1895
+        },
+        {
+          "id": 27,
+          "position": 1901
+        },
+        {
+          "id": 28,
+          "position": 2234
+        },
+        {
+          "id": 30,
+          "position": 2162
+        }
+      ]
+    },
+    {
+      "id": "pose_9",
+      "name": "好奇",
+      "posSize": 20,
+      "positions": [
+        {
+          "id": 2,
+          "position": 1954
+        },
+        {
+          "id": 3,
+          "position": 1917
+        },
+        {
+          "id": 4,
+          "position": 2167
+        },
+        {
+          "id": 5,
+          "position": 1987
+        },
+        {
+          "id": 7,
+          "position": 2167
+        },
+        {
+          "id": 8,
+          "position": 1947
+        },
+        {
+          "id": 10,
+          "position": 2203
+        },
+        {
+          "id": 11,
+          "position": 1927
+        },
+        {
+          "id": 12,
+          "position": 1467
+        },
+        {
+          "id": 14,
+          "position": 1948
+        },
+        {
+          "id": 15,
+          "position": 1833
+        },
+        {
+          "id": 17,
+          "position": 1950
+        },
+        {
+          "id": 18,
+          "position": 2119
+        },
+        {
+          "id": 19,
+          "position": 1907
+        },
+        {
+          "id": 20,
+          "position": 2127
+        },
+        {
+          "id": 22,
+          "position": 1927
+        },
+        {
+          "id": 23,
+          "position": 1947
+        },
+        {
+          "id": 30,
+          "position": 2154
+        },
+        {
+          "id": 35,
+          "position": 2313
+        },
+        {
+          "id": 36,
+          "position": 2189
+        }
+      ]
+    },
+    {
+      "id": "pose_10",
+      "name": "困惑",
+      "posSize": 22,
+      "positions": [
+        {
+          "id": 2,
+          "position": 1900
+        },
+        {
+          "id": 3,
+          "position": 1917
+        },
+        {
+          "id": 4,
+          "position": 2167
+        },
+        {
+          "id": 5,
+          "position": 1987
+        },
+        {
+          "id": 7,
+          "position": 2084
+        },
+        {
+          "id": 8,
+          "position": 2082
+        },
+        {
+          "id": 10,
+          "position": 2305
+        },
+        {
+          "id": 11,
+          "position": 1927
+        },
+        {
+          "id": 12,
+          "position": 1573
+        },
+        {
+          "id": 13,
+          "position": 2524
+        },
+        {
+          "id": 14,
+          "position": 1952
+        },
+        {
+          "id": 15,
+          "position": 1798
+        },
+        {
+          "id": 17,
+          "position": 1547
+        },
+        {
+          "id": 18,
+          "position": 1927
+        },
+        {
+          "id": 19,
+          "position": 2147
+        },
+        {
+          "id": 20,
+          "position": 2048
+        },
+        {
+          "id": 21,
+          "position": 1981
+        },
+        {
+          "id": 25,
+          "position": 2113
+        },
+        {
+          "id": 26,
+          "position": 1838
+        },
+        {
+          "id": 27,
+          "position": 2071
+        },
+        {
+          "id": 28,
+          "position": 2200
+        },
+        {
+          "id": 30,
+          "position": 1871
+        }
+      ]
+    },
+    {
+      "id": "pose_11",
+      "name": "害怕",
+      "posSize": 27,
+      "positions": [
+        {
+          "id": 2,
+          "position": 1900
+        },
+        {
+          "id": 3,
+          "position": 1917
+        },
+        {
+          "id": 4,
+          "position": 2167
+        },
+        {
+          "id": 5,
+          "position": 1987
+        },
+        {
+          "id": 6,
+          "position": 1994
+        },
+        {
+          "id": 7,
+          "position": 1974
+        },
+        {
+          "id": 8,
+          "position": 2063
+        },
+        {
+          "id": 10,
+          "position": 2028
+        },
+        {
+          "id": 11,
+          "position": 2149
+        },
+        {
+          "id": 12,
+          "position": 2347
+        },
+        {
+          "id": 13,
+          "position": 1718
+        },
+        {
+          "id": 14,
+          "position": 1971
+        },
+        {
+          "id": 15,
+          "position": 1716
+        },
+        {
+          "id": 16,
+          "position": 2145
+        },
+        {
+          "id": 17,
+          "position": 2200
+        },
+        {
+          "id": 18,
+          "position": 2177
+        },
+        {
+          "id": 19,
+          "position": 1907
+        },
+        {
+          "id": 20,
+          "position": 2121
+        },
+        {
+          "id": 21,
+          "position": 2092
+        },
+        {
+          "id": 22,
+          "position": 2109
+        },
+        {
+          "id": 23,
+          "position": 2040
+        },
+        {
+          "id": 25,
+          "position": 2085
+        },
+        {
+          "id": 26,
+          "position": 1755
+        },
+        {
+          "id": 27,
+          "position": 1747
+        },
+        {
+          "id": 28,
+          "position": 2259
+        },
+        {
+          "id": 30,
+          "position": 2070
+        },
+        {
+          "id": 31,
+          "position": 1705
+        }
+      ]
+    },
+    {
+      "id": "pose_12",
+      "name": "困倦",
+      "posSize": 19,
+      "positions": [
+        {
+          "id": 2,
+          "position": 1900
+        },
+        {
+          "id": 3,
+          "position": 2159
+        },
+        {
+          "id": 4,
+          "position": 2026
+        },
+        {
+          "id": 5,
+          "position": 2277
+        },
+        {
+          "id": 6,
+          "position": 2099
+        },
+        {
+          "id": 10,
+          "position": 1844
+        },
+        {
+          "id": 11,
+          "position": 2278
+        },
+        {
+          "id": 12,
+          "position": 2347
+        },
+        {
+          "id": 13,
+          "position": 1801
+        },
+        {
+          "id": 15,
+          "position": 2073
+        },
+        {
+          "id": 17,
+          "position": 1772
+        },
+        {
+          "id": 18,
+          "position": 1946
+        },
+        {
+          "id": 20,
+          "position": 1817
+        },
+        {
+          "id": 21,
+          "position": 1978
+        },
+        {
+          "id": 25,
+          "position": 2320
+        },
+        {
+          "id": 26,
+          "position": 1747
+        },
+        {
+          "id": 27,
+          "position": 1791
+        },
+        {
+          "id": 30,
+          "position": 1957
+        },
+        {
+          "id": 31,
+          "position": 2187
+        }
+      ]
+    }
+  ],
+  "savedExpressions": [
+    "pose_1",
+    "pose_2",
+    "pose_3",
+    "pose_4",
+    "pose_5",
+    "pose_6",
+    "pose_7",
+    "pose_8",
+    "pose_9",
+    "pose_10",
+    "pose_11"
+  ],
+  "limits": [
+    {
+      "id": 2,
+      "min": 1900,
+      "max": 2547
+    },
+    {
+      "id": 3,
+      "min": 1917,
+      "max": 2167
+    },
+    {
+      "id": 4,
+      "min": 1947,
+      "max": 2167
+    },
+    {
+      "id": 5,
+      "min": 1987,
+      "max": 2277
+    },
+    {
+      "id": 6,
+      "min": 1947,
+      "max": 2187
+    },
+    {
+      "id": 7,
+      "min": 1947,
+      "max": 2167
+    },
+    {
+      "id": 8,
+      "min": 1947,
+      "max": 2147
+    },
+    {
+      "id": 9,
+      "min": 2045,
+      "max": 2050
+    },
+    {
+      "id": 10,
+      "min": 1747,
+      "max": 2647
+    },
+    {
+      "id": 11,
+      "min": 1927,
+      "max": 2347
+    },
+    {
+      "id": 12,
+      "min": 1047,
+      "max": 2347
+    },
+    {
+      "id": 13,
+      "min": 1567,
+      "max": 2547
+    },
+    {
+      "id": 14,
+      "min": 1900,
+      "max": 2050
+    },
+    {
+      "id": 15,
+      "min": 1547,
+      "max": 2247
+    },
+    {
+      "id": 16,
+      "min": 2040,
+      "max": 2247
+    },
+    {
+      "id": 17,
+      "min": 1547,
+      "max": 2200
+    },
+    {
+      "id": 18,
+      "min": 1927,
+      "max": 2177
+    },
+    {
+      "id": 19,
+      "min": 1907,
+      "max": 2147
+    },
+    {
+      "id": 20,
+      "min": 1817,
+      "max": 2127
+    },
+    {
+      "id": 21,
+      "min": 1907,
+      "max": 2147
+    },
+    {
+      "id": 22,
+      "min": 1927,
+      "max": 2147
+    },
+    {
+      "id": 23,
+      "min": 1947,
+      "max": 2147
+    },
+    {
+      "id": 24,
+      "min": 2045,
+      "max": 2050
+    },
+    {
+      "id": 25,
+      "min": 1447,
+      "max": 2347
+    },
+    {
+      "id": 26,
+      "min": 1747,
+      "max": 2167
+    },
+    {
+      "id": 27,
+      "min": 1747,
+      "max": 3047
+    },
+    {
+      "id": 28,
+      "min": 1547,
+      "max": 2527
+    },
+    {
+      "id": 29,
+      "min": 1147,
+      "max": 2050
+    },
+    {
+      "id": 30,
+      "min": 1747,
+      "max": 2300
+    },
+    {
+      "id": 31,
+      "min": 1447,
+      "max": 2187
+    },
+    {
+      "id": 32,
+      "min": 1547,
+      "max": 2547
+    },
+    {
+      "id": 33,
+      "min": 1447,
+      "max": 2447
+    },
+    {
+      "id": 34,
+      "min": 1647,
+      "max": 2647
+    },
+    {
+      "id": 35,
+      "min": 2000,
+      "max": 2600
+    },
+    {
+      "id": 36,
+      "min": 1750,
+      "max": 2267
+    }
+  ]
+}
