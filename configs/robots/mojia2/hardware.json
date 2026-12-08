@@ -235,7 +235,7 @@
       "neutral_confirmation_source": "User explicit confirmation2026-12-02",
       "safe_min": 1947,
       "safe_max": 2167,
-      "device_min": 1947,
+      "device_min": 1747,
       "device_max": 2167,
       "feedback_min": 1947,
       "feedback_max": 2167,
@@ -611,7 +611,7 @@
       "safe_min": 1927,
       "safe_max": 2147,
       "device_min": 1927,
-      "device_max": 2147,
+      "device_max": 2347,
       "feedback_min": 1927,
       "feedback_max": 2147,
       "max_speed_counts_s": 300,
@@ -979,6 +979,6 @@
   "commissioning_note": "User removed uniform300-count/s first-test cap on2026-12-02. Active brow/lid/nose axes use1000 and mouth axes1200 counts/s; home remains60. Excluded eye/neck/cheek axes remain untouched. RAM acceleration preserved; no PID/deadband/protection restoration requested. 2026-12-03: six-axis envelopes synchronized to fresh two-pass readback; speed/acceleration/PID/torque/protection unchanged. User confirms neck matches original; face-only acceptance precedes neck commissioning. 2026-12-03 18:09 explicit user tuning: ID28 speed-loop I39=200; all35 axes deadbands26/27=5/5, persisted to EEPROM and locks restored. Two complete readbacks and a post-home scan confirm only requested bytes changed; position P/I/D remains32/0/32, limits/speeds/acceleration/torque/protection unchanged. Runtime has no Mojia2 PID/deadband overrides and does not overwrite these EEPROM values. Historical eeprom_readback.json remains the calibration-limits provenance; latest hardware readback is separate. 2026-12-03 12.3-2 eye-only update: software bounds5/7/20/22 synchronized to two new read-only scans; observed offsets5/7/20/22/23 were already changed on the device, not written by this update. Position PID32/0/32, deadbands5/5 and speed-loop I200 retained on all35 axes. No hardware register, speed, acceleration or protection writes. 2026-12-04 explicit user trial: only position-P register21 on neck32/33/34 changed32->16, D32/I0 retained. Three readbacks per write and two whole35-axis comparisons confirm no other config/control/factory changes; EEPROM locks restored. No motion or torque command. No startup PID override added; preserve commissioned neckP16. 2026-12-04 playback-to-interaction ID7 goal2167/feedback2173: vertical-eye7/22 measured-position tolerance changed5->10 counts only, preserving device/command limits, startup settle criteria, all other-axis tolerances and hardware registers. 2026-12-04 user authorizes mature software protection reuse: all-axis encoder boundary margin50, sensor confirmation and explicit device feedback envelope; target/EEPROM bounds, settle20, physical PID/deadband/speed and thermal60/70 retained.",
   "readback_source": "eeprom_neck_p16_readback_20261204.json",
   "readback_sha256": "1679b7e6ab79f6cdabc32177f9b4b5ddcd77f3cd15b73082409034fe219f3076",
-  "limits_readback_source": "eeprom_limits_20261207.json",
-  "limits_readback_sha256": "b98ed061ad3d9e8156b53b5b521803fa0cefc2f8a09cc95018de9a3861a781b1"
+  "limits_readback_source": "eeprom_limits_20261208.json",
+  "limits_readback_sha256": "1104211664b0f28abb554bbecd180d7903c452ac9c4a086dc2831912b6479277"
 }

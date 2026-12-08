@@ -23,15 +23,19 @@ class AuthoredTests(unittest.TestCase):
         self.c = configuration(robot=self.robot)
         self.poses = self.c['authored']
 
-    def test_file_and_two_hardware_reads_agree(self):
+    def test_pose_limits_fit_current_device_readback(self):
         readback = json.loads(self.robot.resolve('hardware').with_name(self.robot.hardware['limits_readback_source']).read_text())
         limits = json.loads(self.robot.resolve('expression_library').read_text())['limits']
-        self.assertEqual(len(readback['axes']), 35)
-        for row, limit in zip(readback['axes'], limits, strict=True):
+        enabled = set(self.robot.axes) - set(self.robot.definition['excluded_actuator_ids'])
+        self.assertEqual({row['id'] for row in readback['axes']}, enabled)
+        self.assertEqual(len(readback['axes']), len(enabled))
+        for row in readback['axes']:
             axis = self.robot.axes[row['id']]
-            self.assertEqual(row['id'], limit['id'])
-            self.assertEqual(row['reads'], [[limit['min'], limit['max']]]*2)
-            self.assertEqual([axis['device_min'],axis['device_max']],row['reads'][0])
+            self.assertEqual(row['reads'], [[axis['device_min'], axis['device_max']]]*2)
+        for limit in limits:
+            axis = self.robot.axes[limit['id']]
+            self.assertLessEqual(axis['device_min'], limit['min'])
+            self.assertLessEqual(limit['max'], axis['device_max'])
         self.assertEqual(len(self.poses),12)
         for source,expected in [('command',1.),('social',.9)]:
             self.assertEqual(arguments(dict(expression='custom',poses={'微笑':1},source=source),self.c)['intensity'],expected)

@@ -1,0 +1,612 @@
+{
+  "mode": "two read-only limit reads per enabled axis",
+  "excluded_ids": [
+    9,
+    24
+  ],
+  "port": "/dev/ttyCH343USB0",
+  "axes": [
+    {
+      "id": 2,
+      "reads": [
+        [
+          1900,
+          2547
+        ],
+        [
+          1900,
+          2547
+        ]
+      ],
+      "expected_before_sync": [
+        1900,
+        2547
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 3,
+      "reads": [
+        [
+          1917,
+          2167
+        ],
+        [
+          1917,
+          2167
+        ]
+      ],
+      "expected_before_sync": [
+        1917,
+        2167
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 4,
+      "reads": [
+        [
+          1947,
+          2167
+        ],
+        [
+          1947,
+          2167
+        ]
+      ],
+      "expected_before_sync": [
+        1947,
+        2167
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 5,
+      "reads": [
+        [
+          1987,
+          2277
+        ],
+        [
+          1987,
+          2277
+        ]
+      ],
+      "expected_before_sync": [
+        1987,
+        2277
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 6,
+      "reads": [
+        [
+          1947,
+          2187
+        ],
+        [
+          1947,
+          2187
+        ]
+      ],
+      "expected_before_sync": [
+        1947,
+        2187
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 7,
+      "reads": [
+        [
+          1747,
+          2167
+        ],
+        [
+          1747,
+          2167
+        ]
+      ],
+      "expected_before_sync": [
+        1947,
+        2167
+      ],
+      "matched_before_sync": false
+    },
+    {
+      "id": 8,
+      "reads": [
+        [
+          1947,
+          2147
+        ],
+        [
+          1947,
+          2147
+        ]
+      ],
+      "expected_before_sync": [
+        1947,
+        2147
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 10,
+      "reads": [
+        [
+          1747,
+          2647
+        ],
+        [
+          1747,
+          2647
+        ]
+      ],
+      "expected_before_sync": [
+        1747,
+        2647
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 11,
+      "reads": [
+        [
+          1927,
+          2347
+        ],
+        [
+          1927,
+          2347
+        ]
+      ],
+      "expected_before_sync": [
+        1927,
+        2347
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 12,
+      "reads": [
+        [
+          1047,
+          2347
+        ],
+        [
+          1047,
+          2347
+        ]
+      ],
+      "expected_before_sync": [
+        1047,
+        2347
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 13,
+      "reads": [
+        [
+          1567,
+          2547
+        ],
+        [
+          1567,
+          2547
+        ]
+      ],
+      "expected_before_sync": [
+        1567,
+        2547
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 14,
+      "reads": [
+        [
+          1900,
+          2050
+        ],
+        [
+          1900,
+          2050
+        ]
+      ],
+      "expected_before_sync": [
+        1900,
+        2050
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 15,
+      "reads": [
+        [
+          1547,
+          2247
+        ],
+        [
+          1547,
+          2247
+        ]
+      ],
+      "expected_before_sync": [
+        1547,
+        2247
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 16,
+      "reads": [
+        [
+          2040,
+          2247
+        ],
+        [
+          2040,
+          2247
+        ]
+      ],
+      "expected_before_sync": [
+        2040,
+        2247
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 17,
+      "reads": [
+        [
+          1547,
+          2200
+        ],
+        [
+          1547,
+          2200
+        ]
+      ],
+      "expected_before_sync": [
+        1547,
+        2200
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 18,
+      "reads": [
+        [
+          1927,
+          2177
+        ],
+        [
+          1927,
+          2177
+        ]
+      ],
+      "expected_before_sync": [
+        1927,
+        2177
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 19,
+      "reads": [
+        [
+          1907,
+          2147
+        ],
+        [
+          1907,
+          2147
+        ]
+      ],
+      "expected_before_sync": [
+        1907,
+        2147
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 20,
+      "reads": [
+        [
+          1817,
+          2127
+        ],
+        [
+          1817,
+          2127
+        ]
+      ],
+      "expected_before_sync": [
+        1817,
+        2127
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 21,
+      "reads": [
+        [
+          1907,
+          2147
+        ],
+        [
+          1907,
+          2147
+        ]
+      ],
+      "expected_before_sync": [
+        1907,
+        2147
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 22,
+      "reads": [
+        [
+          1927,
+          2347
+        ],
+        [
+          1927,
+          2347
+        ]
+      ],
+      "expected_before_sync": [
+        1927,
+        2147
+      ],
+      "matched_before_sync": false
+    },
+    {
+      "id": 23,
+      "reads": [
+        [
+          1947,
+          2147
+        ],
+        [
+          1947,
+          2147
+        ]
+      ],
+      "expected_before_sync": [
+        1947,
+        2147
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 25,
+      "reads": [
+        [
+          1447,
+          2347
+        ],
+        [
+          1447,
+          2347
+        ]
+      ],
+      "expected_before_sync": [
+        1447,
+        2347
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 26,
+      "reads": [
+        [
+          1747,
+          2167
+        ],
+        [
+          1747,
+          2167
+        ]
+      ],
+      "expected_before_sync": [
+        1747,
+        2167
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 27,
+      "reads": [
+        [
+          1747,
+          3047
+        ],
+        [
+          1747,
+          3047
+        ]
+      ],
+      "expected_before_sync": [
+        1747,
+        3047
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 28,
+      "reads": [
+        [
+          1547,
+          2527
+        ],
+        [
+          1547,
+          2527
+        ]
+      ],
+      "expected_before_sync": [
+        1547,
+        2527
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 29,
+      "reads": [
+        [
+          1147,
+          2050
+        ],
+        [
+          1147,
+          2050
+        ]
+      ],
+      "expected_before_sync": [
+        1147,
+        2050
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 30,
+      "reads": [
+        [
+          1747,
+          2300
+        ],
+        [
+          1747,
+          2300
+        ]
+      ],
+      "expected_before_sync": [
+        1747,
+        2300
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 31,
+      "reads": [
+        [
+          1447,
+          2187
+        ],
+        [
+          1447,
+          2187
+        ]
+      ],
+      "expected_before_sync": [
+        1447,
+        2187
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 32,
+      "reads": [
+        [
+          1547,
+          2547
+        ],
+        [
+          1547,
+          2547
+        ]
+      ],
+      "expected_before_sync": [
+        1547,
+        2547
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 33,
+      "reads": [
+        [
+          1447,
+          2447
+        ],
+        [
+          1447,
+          2447
+        ]
+      ],
+      "expected_before_sync": [
+        1447,
+        2447
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 34,
+      "reads": [
+        [
+          1647,
+          2647
+        ],
+        [
+          1647,
+          2647
+        ]
+      ],
+      "expected_before_sync": [
+        1647,
+        2647
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 35,
+      "reads": [
+        [
+          2000,
+          2600
+        ],
+        [
+          2000,
+          2600
+        ]
+      ],
+      "expected_before_sync": [
+        2000,
+        2600
+      ],
+      "matched_before_sync": true
+    },
+    {
+      "id": 36,
+      "reads": [
+        [
+          1750,
+          2267
+        ],
+        [
+          1750,
+          2267
+        ]
+      ],
+      "expected_before_sync": [
+        1750,
+        2267
+      ],
+      "matched_before_sync": true
+    }
+  ],
+  "recorded_date": "2026-12-08",
+  "registers": [
+    9,
+    10,
+    11,
+    12
+  ],
+  "baud": 1000000
+}
