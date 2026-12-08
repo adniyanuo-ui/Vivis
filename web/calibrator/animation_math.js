@@ -4,7 +4,7 @@
   const C=CalibratorCore,FPS=60,SCHEMA='yinao-machine-animation-1.0',NEUTRAL='@neutral';
   const SPEEDS=CalibratorIO.ANIMATION_SPEEDS,ACCELS=CalibratorIO.ANIMATION_ACCELERATIONS,MAX_INTERVALS=36000;
   const clone=C.clone,integer=C.integer;
-  function blank(){return {schema:SCHEMA,fps:FPS,settings:{speed:600,acceleration:128,loop:false,returnFrames:60},sources:[],timeline:[]};}
+  function blank(){return {schema:SCHEMA,fps:FPS,settings:{speed:600,acceleration:128,loop:false,returnFrames:60},sources:[],timeline:[{pose:NEUTRAL,transitionFrames:0,holdFrames:0,strength:100}]};}
   function source(filename,text){const p=C.importData(text,filename);if(!C.isLibrary(p))throw Error('请选择综合表情库JSON');return {filename,data:C.projectFile(p)};}
   function validate(raw) {
     if(raw?.schema!==SCHEMA||raw.fps!==FPS||!Array.isArray(raw.sources)||raw.sources.length>16||!Array.isArray(raw.timeline)||raw.timeline.length>256)throw Error('动画文件格式不正确');
@@ -25,7 +25,7 @@
       const p=C.importData(JSON.stringify(source.data),source.filename),bounds=new Map(p.limits.map(l=>[l.id,l]));
       for(const e of p.expressions) {
         if(e.name===NEUTRAL)errors.push(`表情名“${NEUTRAL}”保留给中位，请在“${source.filename}”中改名`);
-        let reason=!p.savedExpressions.includes(e.id)?'尚未保存确认':!e.positions.length?'没有参与舵机':'';
+        let reason=e.positions.length&&!p.savedExpressions.includes(e.id)?'尚未保存确认':'';
         const axes=e.positions.map(a=>{const l=bounds.get(a.id);if(!l)reason=`ID${a.id}缺少物理限位`;else if(a.position<l.min||a.position>l.max)reason=`ID${a.id}端点超出库中限位`;
           if(l){const old=limits.get(a.id);if(old&&(old.min!==l.min||old.max!==l.max))errors.push(`标定范围冲突：ID${a.id}在“${old.filename}”与“${source.filename}”的物理限位不同`);else limits.set(a.id,{...l,filename:source.filename});}
           return {id:a.id,min:l?.min??null,max:l?.max??null,position:a.position};}).sort((a,b)=>a.id-b.id);
@@ -45,11 +45,12 @@
     const merged=merge(p.sources);if(merged.errors.length)throw Error(merged.errors.join('\n'));
     if(!p.timeline.length)throw Error('请先添加关键帧');
     const used=p.timeline.map(k=>{if(k.pose===NEUTRAL)return null;const pose=merged.poses.get(k.pose);if(!pose)throw Error(`找不到表情“${k.pose}”`);if(pose.reason)throw Error(`“${k.pose}”${pose.reason}，请完善表情库后重新导入`);return pose;});
+    const neutralAll=used.some(pose=>!pose||!pose.axes.length);
     const ids=[...new Set(used.flatMap(pose=>pose?.axes.map(a=>a.id)??[]))].sort((a,b)=>a-b);
-    if(!ids.length||ids.length>35)throw Error('动画需包含1—35个参与舵机');
+    if((!ids.length&&!neutralAll)||ids.length>35)throw Error('动画需包含1—35个参与舵机');
     const bounds=ids.map(id=>{const l=merged.limits.get(id);if(!l||l.min>2047||l.max<2047)throw Error(`ID${id}的物理限位必须包含中位2047`);return {id,min:l.min,max:l.max};});
     const targets=p.timeline.map((k,index)=>ids.map(id=>{const end=used[index]?.axes.find(a=>a.id===id)?.position??2047;return Math.round(2047+(end-2047)*k.strength/100);}));
-    return {ids,bounds,targets};
+    return {ids,bounds,targets,neutralAll};
   }
   const smooth=u=>u*u*u*(10+u*(-15+6*u));
   function minFrames(a,b,speed,acceleration) {
@@ -85,7 +86,19 @@
       const seg=spans[index],u=smooth(Math.max(0,Math.min(1,(f-seg.start)/(seg.end-seg.start))));
       for(let j=0;j<c.ids.length;j++)view.setUint16((f*c.ids.length+j)*2,Math.round(seg.a[j]+(seg.b[j]-seg.a[j])*u),true);
     }
-    return {fps:FPS,frames,intervals:cursor,duration:cursor/FPS,ids:c.ids,bounds:c.bounds,targets:CalibratorVerifyMath.encode(new Uint8Array(buffer)),marks,closure};
+    return {fps:FPS,frames,intervals:cursor,duration:cursor/FPS,ids:c.ids,bounds:c.bounds,targets:CalibratorVerifyMath.encode(new Uint8Array(buffer)),marks,closure,...(c.neutralAll?{neutralAll:true}:{})};
+  }
+  function expandNeutral(work,inventory) {
+    if(!work.neutralAll)return work;
+    if(!Array.isArray(work.ids)||new Set(work.ids).size!==work.ids.length||!Number.isInteger(work.frames)||work.frames<2||work.frames>MAX_INTERVALS+1)throw Error('动画帧信息无效');
+    const ids=[...new Set([...work.ids,...inventory.keys()])].sort((a,b)=>a-b);
+    if(!ids.length||ids.length>35)throw Error('中位动画需连接1—35个舵机');ids.forEach(id=>integer(id,0,253,'ID'));
+    const bytes=CalibratorVerifyMath.decode(work.targets,3*1024*1024);
+    if(bytes.byteLength!==work.frames*work.ids.length*2)throw Error('动画轨迹长度不正确');
+    if(ids.length===work.ids.length)return work;
+    const old=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),out=new Uint8Array(work.frames*ids.length*2),view=new DataView(out.buffer),indices=ids.map(id=>work.ids.indexOf(id));
+    for(let f=0;f<work.frames;f++)for(let j=0;j<ids.length;j++)view.setUint16((f*ids.length+j)*2,indices[j]<0?C.NEUTRAL:old.getUint16((f*work.ids.length+indices[j])*2,true),true);
+    return {...work,ids,targets:CalibratorVerifyMath.encode(out),bounds:ids.map(id=>work.bounds?.find(a=>a.id===id)??{id,min:inventory.get(id)?.min,max:inventory.get(id)?.max})};
   }
   function targetAt(work,bytes,seconds){
     // A frame time such as 123/60 can multiply back to 122.99999999999999.
@@ -93,5 +106,5 @@
     const frame=Math.min(work.frames-1,Math.max(0,Math.floor(seconds*work.fps+1e-7))),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
     return new Map(work.ids.map((id,i)=>[id,view.getUint16((frame*work.ids.length+i)*2,true)]));
   }
-  globalThis.CalibratorAnimationMath={SCHEMA,FPS,NEUTRAL,SPEEDS,ACCELS,blank,source,validate,merge,context,smooth,minFrames,fit,compile,targetAt};
+  globalThis.CalibratorAnimationMath={SCHEMA,FPS,NEUTRAL,SPEEDS,ACCELS,blank,source,validate,merge,context,smooth,minFrames,fit,compile,expandNeutral,targetAt};
 })();

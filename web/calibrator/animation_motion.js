@@ -6,6 +6,7 @@
     if(!(action.trusted||this.bus?.simulated))return Promise.reject(Error('请直接点击播放动画'));
     if(this.busy||!this.ready)return Promise.reject(Error(this.motionFault||'请先连接串口并读完物理限位'));
     if(!M.SPEEDS.includes(settings.speed)||!M.ACCELS.includes(settings.acceleration)||typeof settings.loop!=='boolean')return Promise.reject(Error('动画运行参数无效'));
+    try{work=M.expandNeutral(work,this.states);}catch(e){return Promise.reject(e);}
     this.clearWarnings();this.busy=true;this.cancelled=false;this.phase='preparing';const token=++this.epoch;
     this.cancelOutput=()=>action.cancel?.();
     const run=this.runAnimation(work,{...settings},held,token,action).finally(()=>{this.cancelOutput=null;this.busy=false;this.operation=null;if(this.phase!=='fault')this.phase='idle';this.changed();});
