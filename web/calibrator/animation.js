@@ -16,18 +16,20 @@
     for(const chip of $('animation-ruler').children)chip.setAttribute('aria-pressed',String(project.timeline[Number(chip.dataset.key)]===selected));
   }
   function download(draft) {
+    if(!draft&&!work)throw Error('请先制作动画，再保存动画。');
     name=C.fileBaseName($('animation-name').value);$('animation-name').value=name;
-    const value=M.validate(project);if(!draft){work=M.compile(project);value.generated=work;}
+    const value=M.validate(project);if(!draft)value.generated=C.clone(work);
     const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json;charset=utf-8'})),a=node('a');
     a.href=url;a.download=`${name}${draft?'.草稿':''}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);dirty=false;note(draft?'已请求下载草稿，可重新打开继续。':'已请求下载完整动画，可重新打开播放或修改。');renderStatus();
   }
-  function generate(){work=M.compile(project);note('动画已制作，可播放或制作并保存。');renderStatus();}
+  function generate(){work=M.compile(project);note('动画已制作，可播放或保存动画。');renderStatus();}
   function renderStatus() {
     const busy=ctrl.busy||working||entering;
     for(const e of $('animation-page').querySelectorAll('button,input,select'))e.disabled=busy;
     for(const e of $('animation-keys').querySelectorAll('[data-first]'))e.disabled=true;
     const connected=ctrl.bus?.opened&&!ctrl.bus.broken&&ctrl.ready;
     $('animation-play').disabled=busy||!work||!connected;
+    $('animation-save').disabled=busy||!work;$('animation-save').title=work?'保存已制作的动画':'请先制作动画';
     $('animation-stop').disabled=!run||ctrl.phase==='stopping';
     if(active||entering)for(const mode of ['calibration','library','verification','animation'])$(`mode-${mode}`).disabled=busy;
     if(active)$('progress').textContent=`真机动画 · ${project.timeline.length}个关键帧`;
@@ -99,7 +101,7 @@
   };
   for(const [id,key] of [['animation-speed','speed'],['animation-acceleration','acceleration'],['animation-return','returnFrames']])$(id).onchange=()=>{const previous=project.settings[key];try{const value=Number($(id).value);if(key==='returnFrames')C.integer(value,1,3600,'回程帧数');project.settings[key]=value;M.validate(project);changed();}catch(e){project.settings[key]=previous;fail(e);render();}};
   $('animation-loop').onchange=()=>{project.settings.loop=$('animation-loop').checked;changed();};
-  $('animation-fit').onclick=()=>{try{const index=project.timeline.indexOf(selected);project=M.fit(project);selected=project.timeline[index]??null;changed();note('已延长过短过渡；较长的人工设置保持。');}catch(e){fail(e);}};
+  $('animation-fit').onclick=()=>{try{const index=project.timeline.indexOf(selected);project=M.fit(project);selected=project.timeline[index]??null;changed();note('已延长过短过渡，请重新制作动画；原有较长过渡保持。');}catch(e){fail(e);}};
   $('animation-generate').onclick=()=>{try{generate();}catch(e){fail(e);}};
   $('animation-draft').onclick=()=>{try{download(true);}catch(e){fail(e);}};
   $('animation-save').onclick=()=>{try{download(false);}catch(e){fail(e);}};
