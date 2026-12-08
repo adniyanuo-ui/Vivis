@@ -46,6 +46,21 @@ class ExplicitWakeTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(s.can_speak());self.assertTrue(s.continue_response)
         self.assertFalse(s.admit_explicit_wake(event,self.state))
 
+    async def test_mojia2_homophone_greeting_wakes_from_standby(self):
+        from vivis.runtime.robot import Robot
+        from vivis.paths import ROOT
+        s=self.s
+        s.wake_words=Robot(ROOT/'configs/robots/mojia2/robot.json').definition['identity']['wake_words']
+        s.context.update(mode='standby',target='standby')
+        event=self.final('小易你好，小易。')
+        self.assertTrue(s.admit_explicit_wake(event,self.state))
+        actions=[event for event in self.events if event.get('kind')=='cloud_action']
+        self.assertEqual(len(actions),1)
+        self.assertEqual(actions[0]['arguments']['action'],'wake')
+        self.assertTrue(actions[0]['arguments']['explicit_wake'])
+        self.assertFalse(addressed_wake('他说小易你好',s.wake_words))
+        self.assertFalse(s.admit_explicit_wake(event,self.state))
+
     async def test_invalid_named_turn_can_wake_but_orphan_and_echo_cannot(self):
         event=self.final(invalid=True)
         self.assertTrue(self.s.admit_explicit_wake(event,self.state))

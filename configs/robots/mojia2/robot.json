@@ -54,6 +54,10 @@
   "commissioning_stage": "Ordinary face accepted; reception and face/eye/parallel-neck integration pending onsite acceptance",
   "identity": {
     "display_name": "小翌",
+    "wake_words": [
+      "小翌",
+      "小易"
+    ],
     "gender": "female",
     "age_years": 25,
     "home_city": "北京",

@@ -203,6 +203,7 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
         self.active_voice=self.session['voice'];self.pending_voice_switch=None
         self.service_recovery=ServiceRecovery(self.config['service_recovery'])
         self.awaiting_recovery_user=False
+        self.reception_recovery_pending=False
         self.transport_fault=None;self.health_available=True;self.audio_ready=True;self.audio_recovery=None
         self.expression.clear();self.resume_history=deque(maxlen=max(12,2*self.config['max_history_turns']))
         self.summary['control_backend']='qwen_realtime';self.summary['local_asr_started']=False
@@ -230,6 +231,7 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
         self.health_available=available
         self.sync_conversation_animation()
         if not available:
+            if self.context['mode']!='standby':self.reception_recovery_pending=True
             self.message_connection=object()
             if self.message_lane:self.message_lane.reset_context()
             if self.cloud_state:self.cloud_state.interrupt(source='voice_unavailable')
@@ -501,9 +503,16 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
                     or self.farewell.get('fault') and not command.get('standby_fault')):
                 self.cancel_farewell('controller_changed')
             if mode=='standby':self.presence.clear_greeting()
-            if mode=='standby' and previous['mode']!='standby' and self.presence.greeting_visible():
-                self.reception.dismiss_current_visit()
+            if mode=='standby':
+                if self.reception_recovery_pending:
+                    if command['ready'] and not command.get('standby_fault'):
+                        self.reception.recover_current_visit()
+                        self.reception_recovery_pending=False
+                        self.log.write('reception_rearmed_after_recovery',stable_arrival_required=True)
+                elif previous['mode']!='standby' and self.presence.greeting_visible():
+                    self.reception.dismiss_current_visit()
             if mode=='interaction':
+                if command['ready']:self.reception_recovery_pending=False
                 if reply is not None or self.followup_handoff:self.announcement_kind='quiet'
                 elif previous['mode']=='standby':self.announcement_kind='welcome'
                 elif previous['mode']=='task':self.announcement_kind='return'
@@ -2032,6 +2041,7 @@ class CloudManagedVoice(SoundAttentionVoice,ContinuityVoice,FusedIdentityVoice,M
                     raise ValueError('Greeting wake needs a fresh visible face/body and current finished user turn')
                 if greeting or args['action']=='wake' or args.get('explicit_wake') is True:
                     self.verify_wake_source(greeting)
+                if intent['kind']=='standby':self.reception_recovery_pending=False
                 if args['action']!='wake':
                     self.program_followup=None;self.followup_handoff=False
                 if greeting:

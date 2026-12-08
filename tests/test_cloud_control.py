@@ -193,6 +193,37 @@ class CloudBackendTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.gather(service.memory_task,return_exceptions=True)
             self.assertTrue(service.memory_task.cancelled());service.log.close()
 
+    async def test_fault_standby_rechecks_the_same_visible_visitor_once_ready(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            service=self.service(tmp,[])
+            self.addCleanup(service.log.close)
+            service.context.update(revision=1,mode='interaction',target='interaction',ready=True)
+            service.presence.greeting_visible=Mock(return_value=True)
+            gate=service.reception
+            gate.observe(True,'interaction',10,person_id='visitor')
+            self.assertTrue(gate.observe(True,'interaction',11,person_id='visitor'))
+            service.health(False,'TimeoutError')
+            service.request(dict(kind='voice_context',revision=2,mode='standby',target='standby',ready=False))
+            self.assertFalse(gate.armed)
+            service.health(True,'connected')
+            service.request(dict(kind='voice_context',revision=3,mode='standby',target='standby',ready=True))
+            self.assertFalse(gate.observe(True,'standby',12,person_id='visitor'))
+            self.assertTrue(gate.observe(True,'standby',13,person_id='visitor'))
+            self.assertFalse(gate.observe(True,'standby',14,person_id='visitor'))
+
+    async def test_explicit_standby_survives_a_later_connection_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            service=self.service(tmp,[])
+            self.addCleanup(service.log.close)
+            service.context.update(revision=1,mode='interaction',target='interaction',ready=True)
+            service.presence.greeting_visible=Mock(return_value=True)
+            service.request(dict(kind='voice_context',revision=2,mode='standby',target='standby',ready=False))
+            service.health(False,'TimeoutError')
+            service.health(True,'connected')
+            service.request(dict(kind='voice_context',revision=3,mode='standby',target='standby',ready=True))
+            self.assertFalse(service.reception.observe(True,'standby',10))
+            self.assertFalse(service.reception.observe(True,'standby',20))
+
     async def test_no_face_blocks_voice_unless_explicit_wake(self):
         with tempfile.TemporaryDirectory() as tmp:
             service=self.service(tmp,[]);service.enabled=True

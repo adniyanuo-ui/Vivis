@@ -253,6 +253,11 @@ class ReceptionGate:
         """Explicit rest should not immediately re-wake for the same visible face."""
         self.armed=False;self.absent_since=None
 
+    def recover_current_visit(self):
+        """Recheck presence after a fault returns an active conversation to standby."""
+        self.armed=True;self.present_since=None;self.absent_since=None
+        self.recent.clear()
+
     def observe(self,visible,mode,now=None,person_id=None,occupied=False):
         now=time.monotonic() if now is None else now
         if not self.c['enabled']:return False
