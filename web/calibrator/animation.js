@@ -22,36 +22,44 @@
     const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json;charset=utf-8'})),a=node('a');
     a.href=url;a.download=`${name}${draft?'.草稿':''}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);dirty=false;note(draft?'已请求下载草稿，可重新打开继续。':'已请求下载完整动画，可重新打开播放或修改。');renderStatus();
   }
-  function generate(){work=M.compile(project);note('动画已制作，可播放或保存动画。');renderStatus();}
+  async function generate(event) {
+    work=M.compile(project);$('animation-progress').value=0;renderStatus();
+    if(!ctrl.bus?.opened||ctrl.bus.broken||!ctrl.ready){note('动画文件已制作，可保存。连接串口后请再次点击制作动画，完成真机准备。');return;}
+    const key={active:true,prepared:false,epoch};run=key;let beat=performance.now();
+    const pulse=()=>{if(run===key&&key.active){beat=performance.now();requestAnimationFrame(pulse);}};pulse();
+    key.held=()=>run===key&&key.active&&active&&key.epoch===epoch&&document.visibilityState==='visible'&&performance.now()-beat<350;
+    const ready=ctrl.prepareAnimation(work,project.settings,key.held,{trusted:event.isTrusted,filename:name,cancel:()=>{key.active=false;},progress:v=>{$('animation-progress').value=v;}}),operation=ctrl.operation;
+    if(operation)operation.catch(e=>{key.failed=true;if(key.prepared)fail(e);}).finally(()=>{key.active=false;if(run===key)run=null;if(!key.failed)note(ctrl.lastMotionReport?.outcome==='complete'?'播放结束；再次播放请点击制作动画，完成起点准备。':'动画准备已取消；可修改或重新制作。');renderStatus();});
+    try{await ready;if(run!==key||!key.held()){await ctrl.stop();return;}key.prepared=true;note('制作完成，机器头已就位。点击播放；修改编排请先停止。');}
+    finally{if(!operation){key.active=false;if(run===key)run=null;}renderStatus();}
+  }
   function renderStatus() {
-    const busy=ctrl.busy||working||entering;
+    const busy=ctrl.busy||working||entering,armed=run?.prepared&&run.active&&ctrl.phase==='armed';
     for(const e of $('animation-page').querySelectorAll('button,input,select'))e.disabled=busy;
     for(const e of $('animation-keys').querySelectorAll('[data-first]'))e.disabled=true;
     const connected=ctrl.bus?.opened&&!ctrl.bus.broken&&ctrl.ready;
-    $('animation-play').disabled=busy||!work||!connected;
-    $('animation-save').disabled=busy||!work;$('animation-save').title=work?'保存已制作的动画':'请先制作动画';
+    $('animation-play').disabled=!armed||!work||!connected;
+    $('animation-save').disabled=(busy&&!armed)||!work;$('animation-save').title=work?'保存已制作的动画':'请先制作动画';
+    $('animation-draft').disabled=busy&&!armed;$('animation-name').disabled=busy&&!armed;
     $('animation-stop').disabled=!run||ctrl.phase==='stopping';
     if(active||entering)for(const mode of ['calibration','library','verification','animation'])$(`mode-${mode}`).disabled=busy;
     if(active)$('progress').textContent=`真机动画 · ${project.timeline.length}个关键帧`;
     for(const b of $('animation-materials').children)if(b.dataset.unavailable||b.dataset.conflict)b.disabled=true;
-    if(work)$('animation-summary').textContent=`${project.timeline.length}个关键帧 · ${work.neutralAll?'全部已连接舵机':work.ids.length+'个舵机'} · ${work.duration.toFixed(2)}秒 · ${work.frames}个采样点（含首尾）${work.closure?' · 含平滑循环回程':''}`;
+    if(work)$('animation-summary').textContent=`${project.timeline.length}个关键帧 · ${work.neutralAll?'全部已连接舵机':work.ids.length+'个舵机'} · ${work.duration.toFixed(2)}秒${work.closure?' · 含平滑循环回程':''}`;
     else $('animation-summary').textContent='尚未制作；修改素材、关键帧或参数后请重新制作。';
   }
   function timeCell(k,index,field) {
     const td=node('td'),row=node('div');row.className='animation-time';
-    const frames=node('input'),seconds=node('input');frames.type=seconds.type='number';frames.min=field==='transitionFrames'&&index?1:0;frames.max=3600;frames.step=1;frames.value=k[field];
-    seconds.min=0;seconds.max=60;seconds.step='0.01';seconds.value=Number((k[field]/60).toFixed(3));
-    frames.setAttribute('aria-label',`第${index+1}帧${field==='holdFrames'?'停留':'过渡'}帧数`);seconds.setAttribute('aria-label',`第${index+1}帧${field==='holdFrames'?'停留':'过渡'}秒数`);
-    frames.dataset.key=index;frames.dataset.field=field;
-    if(!index&&field==='transitionFrames'){frames.dataset.first='';seconds.dataset.first='';}
-    const edit=(input,isSeconds)=>{try{if(input.value==='')throw Error('时间不能为空');const n=Number(input.value);if(!Number.isFinite(n))throw Error('时间不正确');const v=isSeconds?Math.round(n*60):n;C.integer(v,Number(frames.min),3600,'时间帧数');k[field]=v;changed();}catch(e){fail(e);input.value=isSeconds?Number((k[field]/60).toFixed(3)):k[field];}};
-    frames.onchange=()=>edit(frames,false);seconds.onchange=()=>edit(seconds,true);
-    row.append(seconds,node('small','秒'),frames,node('small','帧'));td.append(row);return td;
+    const seconds=node('input');seconds.type='number';seconds.min=field==='transitionFrames'&&index?'0.01':'0';seconds.max=60;seconds.step='0.01';seconds.value=Number((k[field]/M.FPS).toFixed(2));
+    seconds.setAttribute('aria-label',`第${index+1}关键帧${field==='holdFrames'?'停留':'过渡'}时间（秒）`);seconds.dataset.key=index;seconds.dataset.field=field;
+    if(!index&&field==='transitionFrames')seconds.dataset.first='';
+    seconds.onchange=()=>{try{if(seconds.value==='')throw Error('时间不能为空');const n=Number(seconds.value);if(!Number.isFinite(n)||n<0||n>60)throw Error('时间需在0—60秒之间');const v=Math.round(n*M.FPS);if(field==='transitionFrames'&&index&&v<1)throw Error('过渡时间需大于0秒');k[field]=v;changed();}catch(e){fail(e);seconds.value=Number((k[field]/M.FPS).toFixed(2));}};
+    row.append(seconds,node('small','秒'));td.append(row);return td;
   }
   function render() {
     if(!project.timeline.includes(selected))selected=null;
     $('animation-name').value=name;$('animation-speed').value=project.settings.speed;$('animation-acceleration').value=project.settings.acceleration;
-    $('animation-loop').checked=project.settings.loop;$('animation-return').value=project.settings.returnFrames;$('animation-return-label').hidden=!project.settings.loop;
+    $('animation-loop').checked=project.settings.loop;$('animation-return').value=Number((project.settings.returnFrames/M.FPS).toFixed(2));$('animation-return-label').hidden=!project.settings.loop;
     const merged=M.merge(project.sources),conflicts=$('animation-conflicts');conflicts.textContent=merged.errors.join('\n');conflicts.hidden=!merged.errors.length;
     $('animation-sources').replaceChildren();
     project.sources.forEach((s,i)=>{const row=node('div'),text=node('span',s.filename),remove=node('button','移除');remove.onclick=()=>{project.sources.splice(i,1);changed();};row.append(text,remove);$('animation-sources').append(row);});
@@ -96,20 +104,18 @@
     try{const file=$('animation-import').files[0];if(!file)return;if(file.size>16*1024*1024)throw Error('动画文件不能超过16MB');const raw=C.parseJSON(await file.text(),16*1024*1024),next=M.validate(raw);let generated=null;
       if(raw.generated){generated=M.compile(next);if(raw.generated.targets!==generated.targets||raw.generated.frames!==generated.frames||JSON.stringify(raw.generated.ids)!==JSON.stringify(generated.ids))throw Error('动画轨迹与关键帧不一致，请检查文件');}
       if(token!==epoch)return;if(dirty&&!confirm('有尚未下载的动画修改，仍要打开其他动画吗？'))return;
-      name=C.fileBaseName(file.name);project=next;work=generated;selected=null;dirty=false;render();note(generated?'动画已核验，可以播放或继续编辑。':'草稿已读取，请继续编排并制作。');
+      name=C.fileBaseName(file.name);project=next;work=generated;selected=null;dirty=false;render();note(generated?'动画文件已核验，可保存或继续编辑；播放前请点击制作动画完成真机准备。':'草稿已读取，请继续编排并制作。');
     }catch(e){if(token===epoch)fail(e);}finally{if(token===epoch){working=false;$('animation-import').value='';render();}}
   };
-  for(const [id,key] of [['animation-speed','speed'],['animation-acceleration','acceleration'],['animation-return','returnFrames']])$(id).onchange=()=>{const previous=project.settings[key];try{const value=Number($(id).value);if(key==='returnFrames')C.integer(value,1,3600,'回程帧数');project.settings[key]=value;M.validate(project);changed();}catch(e){project.settings[key]=previous;fail(e);render();}};
+  for(const [id,key] of [['animation-speed','speed'],['animation-acceleration','acceleration'],['animation-return','returnFrames']])$(id).onchange=()=>{const previous=project.settings[key];try{let value=Number($(id).value);if(key==='returnFrames'){if($(id).value===''||!Number.isFinite(value)||value<=0||value>60)throw Error('回程时间需大于0秒，且不超过60秒');value=Math.round(value*M.FPS);if(value<1)throw Error('回程时间需大于0秒');}project.settings[key]=value;M.validate(project);changed();}catch(e){project.settings[key]=previous;fail(e);render();}};
   $('animation-loop').onchange=()=>{project.settings.loop=$('animation-loop').checked;changed();};
   $('animation-fit').onclick=()=>{try{const index=project.timeline.indexOf(selected);project=M.fit(project);selected=project.timeline[index]??null;changed();note('已延长过短过渡，请重新制作动画；原有较长过渡保持。');}catch(e){fail(e);}};
-  $('animation-generate').onclick=()=>{try{generate();}catch(e){fail(e);}};
+  $('animation-generate').onclick=e=>{generate(e).catch(fail);};
   $('animation-draft').onclick=()=>{try{download(true);}catch(e){fail(e);}};
   $('animation-save').onclick=()=>{try{download(false);}catch(e){fail(e);}};
   $('animation-play').onclick=e=>{
-    if(ctrl.busy||!work||run)return;const key={active:true,epoch};run=key;let beat=performance.now();
-    const pulse=()=>{if(run===key&&key.active){beat=performance.now();requestAnimationFrame(pulse);}};pulse();
-    const held=()=>run===key&&key.active&&active&&key.epoch===epoch&&document.visibilityState==='visible'&&performance.now()-beat<350;
-    ctrl.animate(work,project.settings,held,{trusted:e.isTrusted,filename:name,cancel:()=>{key.active=false;},progress:v=>{$('animation-progress').value=v;}}).catch(fail).finally(()=>{key.active=false;if(run===key)run=null;renderStatus();});renderStatus();
+    const key=run;if(!key?.prepared||!work||ctrl.phase!=='armed')return;
+    ctrl.animate(work,project.settings,key.held,{trusted:e.isTrusted}).catch(fail);renderStatus();
   };
   $('animation-stop').onclick=()=>{cancelPending();ctrl.stop().catch(fail);};
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});

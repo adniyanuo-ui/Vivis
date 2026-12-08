@@ -55,9 +55,9 @@
   const smooth=u=>u*u*u*(10+u*(-15+6*u));
   function minFrames(a,b,speed,acceleration) {
     if(!SPEEDS.includes(speed)||!ACCELS.includes(acceleration))throw Error('运动参数无效');
-    const d=Math.max(0,...a.map((v,i)=>Math.abs(v-b[i]))),acc=(acceleration||128)*100;
+    const d=Math.max(0,...a.map((v,i)=>Math.abs(v-b[i]))),acc=(acceleration===0?255:acceleration)*100;
     // Quintic rest-to-rest: max q'=1.875; max |q''|=10/sqrt(3).
-    // Raw zero is hardware maximum; use the finite 128-profile software envelope.
+    // Raw zero is hardware maximum; use 255 for planning only, still write zero.
     return d===0?1:Math.max(1,Math.ceil(FPS*Math.max(1.875*d/speed,Math.sqrt((10/Math.sqrt(3))*d/acc))));
   }
   function fit(raw) {
@@ -71,12 +71,12 @@
     const span=(a,b,n)=>{if(n){spans.push({start:cursor,end:cursor+n,a,b});cursor+=n;}if(cursor>MAX_INTERVALS)throw Error('动画总时长不能超过10分钟');};
     for(let i=0;i<p.timeline.length;i++) {
       const k=p.timeline[i],next=c.targets[i];
-      if(i){const minimum=minFrames(previous,next,s.speed,s.acceleration);if(k.transitionFrames<minimum)throw Error(`第${i+1}关键帧过渡过短，至少${minimum}帧（${(minimum/FPS).toFixed(2)}秒）；可点击“延长过短过渡”`);span(previous,next,k.transitionFrames);marks.push({frame:cursor,pose:k.pose});}
+      if(i){const minimum=minFrames(previous,next,s.speed,s.acceleration);if(k.transitionFrames<minimum)throw Error(`第${i+1}关键帧过渡过短，至少${(minimum/FPS).toFixed(2)}秒；可点击“延长过短过渡”`);span(previous,next,k.transitionFrames);marks.push({frame:cursor,pose:k.pose});}
       span(next,next,k.holdFrames);previous=next;
     }
     let closure=false;
     if(s.loop&&previous.some((v,i)=>v!==start[i])){
-      const minimum=minFrames(previous,start,s.speed,s.acceleration);if(s.returnFrames<minimum)throw Error(`循环回程过短，至少${minimum}帧；可点击“延长过短过渡”`);
+      const minimum=minFrames(previous,start,s.speed,s.acceleration);if(s.returnFrames<minimum)throw Error(`循环回程过短，至少${(minimum/FPS).toFixed(2)}秒；可点击“延长过短过渡”`);
       span(previous,start,s.returnFrames);marks.push({frame:cursor,pose:p.timeline[0].pose});closure=true;
     }
     if(!cursor)throw Error('动画需至少1帧停留或过渡时间');
