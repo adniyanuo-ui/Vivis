@@ -4,8 +4,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:;worker-src blob:;style-src 'unsafe-inline';connect-src blob:;media-src blob:;object-src 'none';base-uri 'none';form-action 'none'">
 <title>翌脑科技 · 表情标定</title><style>/*__STYLE__*/</style>
 </head><body>
-<header><div><h1>表情标定</h1><span>翌脑科技 · v0.3.6</span></div><button id="connect">连接串口</button><button id="home" disabled>回中位</button><button id="stop" class="stop" disabled>停止</button></header>
-<div class="modes" aria-label="工作类型"><button id="mode-calibration" aria-pressed="true" class="active">52基础表情</button><button id="mode-library" aria-pressed="false">综合表情库</button><button id="mode-verification" aria-pressed="false">效果验证</button></div>
+<header><div><h1>表情标定</h1><span>翌脑科技 · v0.4.0</span></div><button id="connect">连接串口</button><button id="home" disabled>回中位</button><button id="stop" class="stop" disabled>停止</button></header>
+<div class="modes" aria-label="工作类型"><button id="mode-calibration" aria-pressed="true" class="active">52基础表情</button><button id="mode-library" aria-pressed="false">综合表情库</button><button id="mode-verification" aria-pressed="false">效果验证</button><button id="mode-animation" aria-pressed="false">真机动画</button></div>
 <div class="toolbar" id="editor-toolbar"><label>文件名 <input id="name" maxlength="100" aria-label="文件名"></label><button id="new">新建</button><label class="button">打开JSON<input id="import" type="file" accept=".json" hidden></label><button id="save-draft">保存草稿</button><button id="export" class="primary">导出JSON</button><span id="progress">已保存 0/52</span></div>
 <div id="status" role="status"></div><div id="error" role="alert" hidden></div><div id="warning" role="status" aria-live="polite" hidden></div>
 <main id="editor-main"><aside><div class="aside-heading"><div id="aside-label" class="aside-label">52个基础表情</div><button id="add-expression" hidden>新增表情</button></div><input id="shape-search" type="search" aria-label="搜索基础表情" placeholder="搜索表情（中文 / 英文）" autocomplete="off"><nav id="shapes" aria-label="表情列表"></nav></aside>
@@ -36,6 +36,17 @@
 <p class="footnote">跟随速度上限<span id="follow-speed"></span>计数/秒。默认选择标有“左”的摄像头；未标注左右时请按画面选择。只跟随一张脸；左右按本人方向，不作镜像交换。此模型不支持伸舌，伸舌通道保持0。</p>
 </section></div><p id="verify-message" role="status"></p>
 </section>
+<section id="animation-page" hidden>
+<div class="toolbar animation-toolbar"><label>文件名 <input id="animation-name" maxlength="100" placeholder="例如：轻松等待12.8" aria-label="动画文件名"></label><button id="animation-new">新建动画</button><label class="button">打开动画<input id="animation-import" type="file" accept=".json" hidden></label><button id="animation-draft">保存草稿</button><button id="animation-save" class="primary">制作并保存</button></div>
+<div class="animation-settings"><label>最大速度 <select id="animation-speed"></select> 计数/秒</label><label>加速度 <select id="animation-acceleration"></select></label><label><input id="animation-loop" type="checkbox">循环播放</label><label id="animation-return-label" hidden>循环回程 <input id="animation-return" type="number" min="1" max="3600" value="60"> 帧</label><span>60fps · 60帧间隔＝1秒</span></div>
+<div class="animation-layout"><aside><label class="button">添加表情库<input id="animation-libraries" type="file" accept=".json" multiple hidden></label><div id="animation-sources"></div><div id="animation-materials"></div></aside><div class="animation-editor">
+<p id="animation-message" role="status">先添加综合表情库，再点击表情加入时间线。</p><div id="animation-conflicts" class="error-text" role="alert" hidden></div>
+<div id="animation-ruler" aria-label="动画时间线"></div>
+<table class="animation-table"><thead><tr><th>顺序</th><th>关键帧表情</th><th>过渡时间</th><th>停留时间</th><th>强度%</th><th>调整顺序</th></tr></thead><tbody id="animation-keys"></tbody></table>
+<div class="verify-actions"><button id="animation-fit">延长过短过渡</button><button id="animation-generate">制作动画</button><button id="animation-play" class="primary" disabled>播放动画</button><button id="animation-stop" disabled>停止动画</button></div>
+<progress id="animation-progress" value="0" max="1"></progress><p id="animation-summary"></p>
+<p class="footnote">同一表情可重复加入；第一帧由当前编码器位置平滑就位。秒数和帧数任选一种填写，过渡太短时可一键延长。未设置的参与轴取2047，未参与动画的轴保持。编辑不触发运动，点击播放才驱动机器头。速度和加速度只在动画运行时临时设置，结束后核验恢复。</p>
+</div></div></section>
 <script id="verification-resources" type="application/json">/*__RESOURCES__*/</script>
-<script>/*__DATA__*/</script><script>/*__CORE__*/</script><script>/*__SERIAL__*/</script><script>/*__MOTION__*/</script><script id="verification-math">/*__VERIFICATION_MATH__*/</script><script>/*__STREAM__*/</script><script>/*__APP__*/</script><script>/*__VERIFICATION__*/</script>
+<script>/*__DATA__*/</script><script>/*__CORE__*/</script><script>/*__SERIAL__*/</script><script>/*__MOTION__*/</script><script id="verification-math">/*__VERIFICATION_MATH__*/</script><script>/*__STREAM__*/</script><script id="animation-math">/*__ANIMATION_MATH__*/</script><script>/*__ANIMATION_MOTION__*/</script><script>/*__APP__*/</script><script>/*__VERIFICATION__*/</script><script>/*__ANIMATION__*/</script>
 </body></html>

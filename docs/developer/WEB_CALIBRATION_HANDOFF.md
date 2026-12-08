@@ -1,5 +1,9 @@
 # Windows独立标定工具：新会话开发交接
 
+## 0. 当前交付：v0.4.0 真机动画（2026-12-08）
+
+继续仅在`/home/james/project/Vivis-calibration-web`、`feat/web-calibration`开发，不改主线。新增第四页“真机动画”，方案、文件结构、RAM41临时许可／恢复与验收步骤见[动画说明](WEB_CALIBRATION_ANIMATION.md)，当前总览见[客户端说明](WEB_CALIBRATION_CLIENT.md)，最新测试范围在AGENTS.md首节。交付`outputs/releases/yinao-calibrator-0.4.0.zip`。Windows与真实机械效果待用户现场测试，不能把虚拟串口结果当作完成实机验收。首版不自动接入聊天调度；不要擅自将其合入P1。
+
 ## 1. 用户已授权的任务
 
 用户要求在当前Orin＋Codex上开发标定工具，交付给Windows同事本机使用；交付后Orin关机，Windows仍必须能运行。开发应从本主线分叉到独立会话，过程记录留在开发会话，完成后回原主线继续P1任务。

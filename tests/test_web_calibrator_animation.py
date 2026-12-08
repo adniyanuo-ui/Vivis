@@ -1,0 +1,174 @@
+"""Animation data, browser workflows and virtual serial. Never opens real devices."""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from build_web_calibrator import build
+from web_calibrator_browser import Browser
+
+HELPERS = r"""
+globalThis.$=id=>document.getElementById(id);
+globalThis.pause=ms=>new Promise(r=>setTimeout(r,ms));
+globalThis.waitFor=async f=>{for(let i=0;i<1500;i++){if(f())return;await pause(10)}throw Error('Wait expired')};
+globalThis.confirm=()=>true;
+globalThis.lib=(entries=[['微笑',[[2,2227]]],['倾听',[[5,1927]]]])=>{
+ const C=CalibratorCore,p=C.blankLibrary();p.expressions=entries.map(([name,axes],i)=>({id:'p'+i,name,posSize:axes.length,positions:axes.map(([id,position])=>({id,position}))}));
+ p.savedExpressions=p.expressions.map(e=>e.id);p.limits=[...new Set(entries.flatMap(e=>e[1].map(a=>a[0])))].map(id=>({id,min:1000,max:3000}));return C.projectFile(p);
+};
+globalThis.anim=()=>{
+ const M=CalibratorAnimationMath,p=M.blank();p.sources=[M.source('表情库.json',JSON.stringify(lib()))];
+ p.timeline=[{pose:'微笑',transitionFrames:0,holdFrames:6,strength:100},{pose:'倾听',transitionFrames:60,holdFrames:6,strength:50}];return p;
+};
+globalThis.putFiles=async(id,entries)=>{const dt=new DataTransfer();for(const [name,data] of entries)dt.items.add(new File([typeof data==='string'?data:JSON.stringify(data)],name));$(id).files=dt.files;$(id).dispatchEvent(new Event('change'));await pause(100)};
+globalThis.files=[];URL.createObjectURL=blob=>{files.push({blob});return 'blob:offline-download'};HTMLAnchorElement.prototype.click=function(){files.at(-1).name=this.download};
+globalThis.content=async i=>JSON.parse(await files[i].blob.text());
+if(navigator.serial)navigator.serial.requestPort=()=>{throw Error('Real serial forbidden')};
+"""
+
+
+class AnimationBase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = ROOT / 'outputs/calibration_tests' / cls.__name__
+        cls.folder.mkdir(parents=True, exist_ok=True)
+        cls.package = cls.folder / 'client'
+        build(cls.package)
+        cls.b = Browser(cls.folder)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.b.close()
+
+    def setUp(self):
+        self.b.open((self.package / '标定工具.html').as_uri())
+        self.b.evaluate(HELPERS)
+
+
+class AnimationDataTests(AnimationBase):
+    def test_01_identical_names_deduplicate_sorted_ids(self):
+        r=self.b.evaluate("""(()=>{const M=CalibratorAnimationMath,a=lib([['微笑',[[5,2200],[2,2100]]]]),b=lib([['微笑',[[2,2100],[5,2200]]]]),q=M.merge([M.source('a.json',JSON.stringify(a)),M.source('b.json',JSON.stringify(b))]);return {size:q.poses.size,errors:q.errors,sources:q.poses.get('微笑').sources}})()""")
+        self.assertEqual(r,dict(size=1,errors=[],sources=['a.json','b.json']))
+
+    def test_02_conflicts_include_name_source_id_and_limits(self):
+        r=self.b.evaluate("""(()=>{const M=CalibratorAnimationMath,a=lib(),b=lib();b.expressions[0].positions[0].position++;b.limits[0].min++;return M.merge([M.source('a.json',JSON.stringify(a)),M.source('b.json',JSON.stringify(b))]).errors})()""")
+        self.assertTrue(any('微笑' in s and 'ID2' in s and 'a.json' in s and 'b.json' in s for s in r))
+        self.assertTrue(any('标定范围冲突' in s for s in r))
+
+    def test_03_unconfirmed_empty_missing_bounds_not_playable(self):
+        r=self.b.evaluate("""(()=>{const M=CalibratorAnimationMath,out=[];for(const type of ['unsaved','empty','bounds']){const p=anim(),d=p.sources[0].data;if(type==='unsaved')d.savedExpressions=[];if(type==='empty'){d.expressions[0].positions=[];d.expressions[0].posSize=0}if(type==='bounds')d.limits=[];try{M.compile(p)}catch(e){out.push(e.message)}}return out})()""")
+        self.assertEqual(len(r),3)
+        self.assertIn('保存确认',r[0]);self.assertIn('没有参与',r[1]);self.assertIn('物理限位',r[2])
+
+    def test_04_sparse_strength_union_and_exact_keyframes(self):
+        r=self.b.evaluate("""(()=>{const M=CalibratorAnimationMath,p=anim();p.sources[0].data.expressions.push({id:'unused',name:'未使用',posSize:1,positions:[{id:9,position:2400}]});p.sources[0].data.savedExpressions.push('unused');p.sources[0].data.limits.push({id:9,min:1000,max:3000});const w=M.compile(p),b=CalibratorVerifyMath.decode(w.targets);return {ids:w.ids,first:[...M.targetAt(w,b,0)],boundary:[...M.targetAt(w,b,66/60)],last:[...M.targetAt(w,b,w.duration)],frames:w.frames,duration:w.duration}})()""")
+        self.assertEqual(r['ids'],[2,5]);self.assertEqual(r['first'],[[2,2227],[5,2047]])
+        self.assertEqual(r['boundary'],[[2,2047],[5,1987]]);self.assertEqual(r['last'],r['boundary']);self.assertEqual(r['frames'],73)
+
+    def test_05_velocity_acceleration_and_fit_respect_authored_times(self):
+        r=self.b.evaluate("""(()=>{const M=CalibratorAnimationMath,p=anim();p.timeline[1].transitionFrames=1;let refused=false;try{M.compile(p)}catch{refused=true}const q=M.fit(p),minimum=M.minFrames([2227,2047],[2047,1987],600,128),t=minimum/60,d=180;const before=q.timeline[1].transitionFrames;q.timeline[1].transitionFrames=300;return {refused,minimum,fitted:before,long:M.fit(q).timeline[1].transitionFrames,peakSpeed:1.875*d/t,peakAcc:(10/Math.sqrt(3))*d/t/t,zero:M.minFrames([1000],[3000],600,0)}})()""")
+        self.assertTrue(r['refused']);self.assertEqual(r['minimum'],r['fitted']);self.assertEqual(r['long'],300)
+        self.assertLessEqual(r['peakSpeed'],600);self.assertLessEqual(r['peakAcc'],12800);self.assertGreater(r['zero'],0)
+
+    def test_06_loop_has_exact_closed_return_and_shared_boundary(self):
+        r=self.b.evaluate("""(()=>{const M=CalibratorAnimationMath,p=anim();p.settings.loop=true;const w=M.compile(M.fit(p)),b=CalibratorVerifyMath.decode(w.targets);let exact=true;for(let f=0;f<w.frames;f++){const view=new DataView(b.buffer);if([...M.targetAt(w,b,f/60)].some(([id,p],j)=>p!==view.getUint16((f*w.ids.length+j)*2,true)))exact=false}return {closure:w.closure,equal:JSON.stringify([...M.targetAt(w,b,0)])===JSON.stringify([...M.targetAt(w,b,w.duration)]),exact,marks:w.marks}})()""")
+        self.assertTrue(r['closure']);self.assertTrue(r['equal']);self.assertTrue(r['exact']);self.assertEqual(len(r['marks']),3)
+
+    def test_07_bounds_bad_frames_and_duration_caps(self):
+        r=self.b.evaluate("""(()=>{const M=CalibratorAnimationMath,out=[];for(const type of ['bound','fraction','huge','parameter','neutral']){const p=anim();if(type==='bound')p.sources[0].data.limits[0].min=2100;if(type==='fraction')p.timeline[1].transitionFrames=.5;if(type==='huge')p.timeline=Array.from({length:20},(_,i)=>({...p.timeline[i%2],transitionFrames:i?3600:0,holdFrames:3600}));if(type==='parameter')p.settings.speed=500;if(type==='neutral'){p.timeline=[{pose:M.NEUTRAL,strength:100,transitionFrames:0,holdFrames:60}]};try{M.compile(p)}catch(e){out.push(e.message)}}return out})()""")
+        self.assertEqual(len(r),5);self.assertTrue(any('10分钟' in s for s in r))
+
+
+class AnimationUITests(AnimationBase):
+    def setUp(self):
+        super().setUp()
+        self.b.evaluate("$('mode-animation').click();pause(60)")
+
+    def test_01_import_multiple_add_repeat_reorder_and_edit(self):
+        r=self.b.evaluate("""(async()=>{await putFiles('animation-libraries',[['a.json',lib()],['b.json',lib([['惊喜',[[2,2300]]]])]]);const add=pose=>[...$('animation-materials').children].find(b=>b.dataset.pose===pose).click();add('微笑');add('倾听');add('微笑');$('animation-keys').children[1].lastChild.children[0].click();const input=$('animation-keys').children[1].querySelector('[data-field=transitionFrames]');input.value=120;input.dispatchEvent(new Event('change'));$('animation-generate').click();return {visible:!$('animation-page').hidden,sources:CalibratorAnimation.project.sources.length,poses:CalibratorAnimation.project.timeline.map(k=>k.pose),first:CalibratorAnimation.project.timeline[0].transitionFrames,second:CalibratorAnimation.project.timeline[1].transitionFrames,work:!!CalibratorAnimation.work,disabled:$('animation-play').disabled}})()""")
+        self.assertTrue(r['visible']);self.assertEqual(r['sources'],2);self.assertEqual(r['poses'],['倾听','微笑','微笑']);self.assertEqual(r['first'],0);self.assertEqual(r['second'],120);self.assertTrue(r['work']);self.assertTrue(r['disabled'])
+
+    def test_02_conflicts_stay_disabled_after_status_refresh(self):
+        r=self.b.evaluate("""(async()=>{await putFiles('animation-libraries',[['a.json',lib()],['b.json',lib([['微笑',[[2,2300]]]])]]);CalibratorApp.ctrl.changed();return {error:$('animation-conflicts').textContent,disabled:[...$('animation-materials').children].every(b=>b.disabled),n:CalibratorAnimation.project.timeline.length}})()""")
+        self.assertIn('微笑',r['error']);self.assertTrue(r['disabled']);self.assertEqual(r['n'],0)
+
+    def test_03_draft_full_download_reopen_self_contained_and_name(self):
+        r=self.b.evaluate("""(async()=>{await putFiles('animation-import',[['原动画.json',anim()]]);$('animation-name').value='实测动画.json';$('animation-draft').click();const draft=await content(0);$('animation-save').click();const full=await content(1);await putFiles('animation-import',[['改名.json',full]]);const loaded=!!CalibratorAnimation.work;$('animation-save').click();return {draft,full,loaded,file:files[0].name,fullFile:files[1].name,reopened:$('animation-name').value,last:files.at(-1).name}})()""")
+        self.assertNotIn('name',r['draft']);self.assertNotIn('generated',r['draft']);self.assertIn('generated',r['full']);self.assertTrue(r['loaded']);self.assertEqual(r['file'],'实测动画.草稿.json');self.assertEqual(r['fullFile'],'实测动画.json');self.assertEqual(r['reopened'],'改名');self.assertEqual(r['last'],'改名.json');self.assertEqual(len(r['full']['sources']),1)
+
+    def test_04_tampered_compiled_file_rejected_atomically(self):
+        r=self.b.evaluate("""(async()=>{const p=anim();p.generated=CalibratorAnimationMath.compile(p);p.generated.targets='AAAA';await putFiles('animation-import',[['错误.json',p]]);return {error:$('animation-message').textContent,n:CalibratorAnimation.project.timeline.length}})()""")
+        self.assertIn('不一致',r['error']);self.assertEqual(r['n'],0)
+
+    def test_05_seconds_copy_delete_fit_and_invalidation(self):
+        r=self.b.evaluate("""(async()=>{await putFiles('animation-import',[['动画.json',anim()]]);$('animation-generate').click();const before=!!CalibratorAnimation.work,seconds=$('animation-keys').children[1].querySelector('.animation-time input');seconds.value=2;seconds.dispatchEvent(new Event('change'));const f=CalibratorAnimation.project.timeline[1].transitionFrames;$('animation-keys').children[1].lastChild.children[2].click();$('animation-keys').children[2].lastChild.children[3].click();return {before,after:!!CalibratorAnimation.work,frames:f,n:CalibratorAnimation.project.timeline.length}})()""")
+        self.assertEqual(r,dict(before=True,after=False,frames=120,n=2))
+
+    def test_06_leave_animation_and_return_preserves_draft(self):
+        r=self.b.evaluate("""(async()=>{await putFiles('animation-import',[['动画.json',anim()]]);$('mode-library').click();await pause(100);const hidden=$('animation-page').hidden;$('mode-animation').click();await pause(100);return {hidden,returned:!$('animation-page').hidden,n:CalibratorAnimation.project.timeline.length}})()""")
+        self.assertEqual(r,dict(hidden=True,returned=True,n=2))
+
+
+class AnimationMotionTests(AnimationBase):
+    def setUp(self):
+        super().setUp()
+        self.b.evaluate("globalThis.CALIBRATOR_TEST_DEVICES=[{id:2,model:521,min:1000,max:3000},{id:5,model:11272,min:1000,max:3000},{id:9,model:10760,min:1000,max:3000}];"+(ROOT/'web/calibrator/testing/demo.js').read_text())
+
+    def test_01_complete_restores_exact_original_parameters_unused_untouched(self):
+        r=self.b.evaluate("""(async()=>{const c=CalibratorApp.ctrl,I=CalibratorIO,p=new CalibratorDemo.DemoPort();p.devices.get(2).b.set(I.bytes16(0),46);p.devices.get(5).b.set(I.bytes16(1000),46);p.devices.get(5).b[41]=64;c.options.probeTimeoutMs=1;await c.connect(p);const q=anim();q.settings.speed=900;const w=CalibratorAnimationMath.compile(q);await c.animate(w,q.settings,()=>true,{filename:'test'});return {ready:c.ready,outcome:c.lastMotionReport.outcome,stopped:c.lastMotionReport.cleanup.stopped,restored:c.lastMotionReport.cleanup.restored,axes:[2,5].map(id=>({id,speed:I.u16(p.devices.get(id).b,46),acc:p.devices.get(id).b[41],goal:I.u16(p.devices.get(id).b,42)})),writes:p.writes,report:c.lastMotionReport}})()""")
+        self.assertTrue(r['ready']);self.assertEqual(r['outcome'],'complete');self.assertTrue(r['stopped']);self.assertEqual(r['restored'],[2,5]);self.assertEqual(r['axes'],[dict(id=2,speed=0,acc=0,goal=2047),dict(id=5,speed=1000,acc=64,goal=1987)])
+        self.assertTrue(all(w['id'] in [2,5] and w['address'] in [40,41,42,46] for w in r['writes']));self.assertTrue(any(w['address']==42 and w['values'][4:]==[132,3] for w in r['writes']))
+
+    def test_02_cancel_holds_encoder_restores_and_no_late_writes(self):
+        r=self.b.evaluate("""(async()=>{const c=CalibratorApp.ctrl,p=new CalibratorDemo.DemoPort();c.options.probeTimeoutMs=1;await c.connect(p);const q=anim();q.settings.loop=true;const w=CalibratorAnimationMath.compile(CalibratorAnimationMath.fit(q));const run=c.animate(w,q.settings,()=>true);await waitFor(()=>c.phase==='moving');await pause(180);await c.stop();await run;const n=p.writes.length;await pause(200);return {n,later:p.writes.length,outcome:c.lastMotionReport.outcome,speed:CalibratorIO.u16(p.devices.get(2).b,46),acc:p.devices.get(2).b[41],ready:c.ready,kept:c.lastMotionReport.cleanup.keptEndpoint}})()""")
+        self.assertEqual(r['n'],r['later']);self.assertEqual(r['outcome'],'cancelled');self.assertEqual(r['speed'],600);self.assertEqual(r['acc'],0);self.assertTrue(r['ready']);self.assertFalse(r['kept'])
+
+    def test_03_cancel_preflight_never_writes(self):
+        r=self.b.evaluate("""(async()=>{const c=CalibratorApp.ctrl,p=new CalibratorDemo.DemoPort();c.options.probeTimeoutMs=1;await c.connect(p);const q=anim(),run=c.animate(CalibratorAnimationMath.compile(q),q.settings,()=>true);await c.stop();await run;return {writes:p.writes.length,ready:c.ready}})()""")
+        self.assertEqual(r,dict(writes=0,ready=True))
+
+    def test_04_auth_speed_acceleration_and_other_modes_remain_restricted(self):
+        r=self.b.evaluate("""(async()=>{const I=CalibratorIO,p=new CalibratorDemo.DemoPort(),b=new I.Bus(p);await b.open();let active=true;const a=b.beginAnimation([2],900,128,()=>active),errors=[];const refuse=async(tag,fn)=>{try{await fn()}catch{errors.push(tag)}};await refuse('no_auth',()=>b.sync(2,41,[128]));await refuse('wrong_id',()=>b.acceleration(5,128,()=>true,a));await refuse('wrong_value',()=>b.acceleration(2,64,()=>true,a));await refuse('programme900',()=>b.beginStream([2],900,()=>true));await b.acceleration(2,128,()=>true,a);active=false;await refuse('expired',()=>b.acceleration(2,128,()=>true,a));active=true;b.endStream(a);await refuse('revoked',()=>b.acceleration(2,128,()=>true,a));await refuse('eeprom',()=>b.sync(2,9,[0,4]));await refuse('pid',()=>b.sync(2,21,[16]));await refuse('restore',()=>b.restoreAcceleration(2,0,()=>true));await b.close();return errors})()""")
+        self.assertEqual(r,['no_auth','wrong_id','wrong_value','programme900','expired','revoked','eeprom','pid','restore'])
+
+    def test_05_out_of_actual_bounds_or_missing_axis_never_writes(self):
+        r=self.b.evaluate("""(async()=>{const c=CalibratorApp.ctrl,p=new CalibratorDemo.DemoPort();c.options.probeTimeoutMs=1;await c.connect(p);const q=anim(),w=CalibratorAnimationMath.compile(q),errors=[];w.ids[0]=10;try{await c.animate(w,q.settings,()=>true)}catch(e){errors.push(e.message)}w.ids[0]=2;p.devices.get(2).b.set(CalibratorIO.bytes16(2150),11);try{await c.animate(w,q.settings,()=>true)}catch(e){errors.push(e.message)}return {errors,writes:p.writes.length,ready:c.ready}})()""")
+        self.assertEqual(len(r['errors']),2);self.assertIn('ID10',r['errors'][0]);self.assertEqual(r['writes'],0);self.assertTrue(r['ready'])
+
+    def test_06_ui_blur_cancels_active_animation(self):
+        r=self.b.evaluate("""(async()=>{const c=CalibratorApp.ctrl,p=new CalibratorDemo.DemoPort();c.options.probeTimeoutMs=1;await c.connect(p);$('mode-animation').click();await pause(80);const q=anim();q.settings.loop=true;await putFiles('animation-import',[['动画.json',CalibratorAnimationMath.fit(q)]]);$('animation-generate').click();$('animation-play').click();await waitFor(()=>c.phase==='moving');const disabled=$('animation-speed').disabled;window.dispatchEvent(new Event('blur'));await c.operation;await pause(30);return {disabled,outcome:c.lastMotionReport.outcome,ready:c.ready,acc:p.devices.get(2).b[41],playDisabled:$('animation-play').disabled}})()""")
+        self.assertTrue(r['disabled']);self.assertEqual(r['outcome'],'cancelled');self.assertTrue(r['ready']);self.assertEqual(r['acc'],0);self.assertFalse(r['playDisabled'])
+
+    def test_07_bad_feedback_fault_keeps_pending_originals(self):
+        r=self.b.evaluate("""(async()=>{const c=CalibratorApp.ctrl,p=new CalibratorDemo.DemoPort();c.options.probeTimeoutMs=1;c.options.timeoutMs=20;await c.connect(p);const q=anim();let error='';const run=c.animate(CalibratorAnimationMath.compile(q),q.settings,()=>true).catch(e=>error=e.message);await waitFor(()=>c.phase==='moving');p.corruptReads=2;await run;return {error,ready:c.ready,broken:c.bus.broken,pending:c.pendingRestores.get(p).get(2),report:c.lastMotionReport.outcome}})()""")
+        self.assertTrue(r['error']);self.assertFalse(r['ready']);self.assertTrue(r['broken']);self.assertEqual(r['pending']['acceleration'],0);self.assertEqual(r['report'],'failed')
+
+
+    def test_08_failed_restore_readonly_reconnect_then_owned_motion_recovers(self):
+        r=self.b.evaluate("""(async()=>{const c=CalibratorApp.ctrl,p=new CalibratorDemo.DemoPort();c.options.probeTimeoutMs=1;await c.connect(p);const q=anim();c.bus.restoreAcceleration=async()=>{throw Error('injected restore failure')};let failed=false;try{await c.animate(CalibratorAnimationMath.compile(q),q.settings,()=>true)}catch{failed=true}const pending=c.pendingRestores.get(p).get(2),before=p.writes.length;await c.disconnect();await c.connect(p);const reconnectWrites=p.writes.length-before;await c.preview(2,()=>2100,()=>true);return {failed,pending,reconnectWrites,acc:p.devices.get(2).b[41],speed:CalibratorIO.u16(p.devices.get(2).b,46),ready:c.ready,left:c.pendingRestores.get(p).has(2)}})()""")
+        self.assertTrue(r['failed']);self.assertEqual(r['pending']['acceleration'],0);self.assertEqual(r['reconnectWrites'],0);self.assertEqual(r['acc'],0);self.assertEqual(r['speed'],600);self.assertTrue(r['ready']);self.assertFalse(r['left'])
+
+    def test_09_cancel_during_acceleration_change_restores_every_owner(self):
+        r=self.b.evaluate("""(async()=>{const c=CalibratorApp.ctrl,p=new CalibratorDemo.DemoPort();c.options.probeTimeoutMs=1;await c.connect(p);const change=c.bus.acceleration.bind(c.bus);let live=true;c.bus.acceleration=async(...args)=>{await change(...args);live=false};const q=anim();await c.animate(CalibratorAnimationMath.compile(q),q.settings,()=>live);return {outcome:c.lastMotionReport.outcome,ready:c.ready,acc:[2,5].map(id=>p.devices.get(id).b[41]),restored:c.lastMotionReport.cleanup.restored}})()""")
+        self.assertEqual(r['outcome'],'cancelled');self.assertTrue(r['ready']);self.assertEqual(r['acc'],[0,0]);self.assertEqual(r['restored'],[2,5])
+
+    def test_10_full_35_axis_group_settlement_and_restore(self):
+        r=self.b.evaluate("""(async()=>{const c=CalibratorApp.ctrl,p=new CalibratorDemo.DemoPort({devices:Array.from({length:35},(_,i)=>({id:i+2,model:i%2?521:11272,min:1000,max:3000}))});c.options.probeTimeoutMs=1;await c.connect(p);const M=CalibratorAnimationMath,q=M.blank();q.sources=[M.source('全部.json',JSON.stringify(lib([['中位',Array.from({length:35},(_,i)=>[i+2,2047])]])))];q.timeline=[{pose:'中位',transitionFrames:0,holdFrames:6,strength:100}];await c.animate(M.compile(q),q.settings,()=>true);return {ready:c.ready,outcome:c.lastMotionReport.outcome,restored:c.lastMotionReport.cleanup.restored.length,wrong:[...p.devices].some(([id,d])=>d.b[41]!== (id===32?128:0)||CalibratorIO.u16(d.b,46)!==600)}})()""")
+        self.assertTrue(r['ready']);self.assertEqual(r['outcome'],'complete');self.assertEqual(r['restored'],35);self.assertFalse(r['wrong'])
+
+    def test_11_connect_while_animation_tab_active_keeps_single_selected_tab(self):
+        self.b.evaluate("""(async()=>{$('mode-animation').click();await pause(50);const p=new CalibratorDemo.DemoPort();CalibratorApp.ctrl.options.probeTimeoutMs=1;navigator.serial.requestPort=async()=>p})()""")
+        point=self.b.evaluate("(()=>{const r=$('connect').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()")
+        for event in ['mousePressed','mouseReleased']:
+            self.b.call('Input.dispatchMouseEvent',dict(type=event,button='left',clickCount=1,**point))
+        r=self.b.evaluate("""(async()=>{await waitFor(()=>CalibratorApp.ctrl.ready&&!CalibratorApp.ctrl.busy);await pause(60);return {selected:[...document.querySelectorAll('[id^=mode-].active')].map(b=>b.id),visible:!$('animation-page').hidden}})()""")
+        self.assertEqual(r,dict(selected=['mode-animation'],visible=True))
+
+    def test_12_encoder_slightly_outside_bound_uses_legal_start_and_completes(self):
+        r=self.b.evaluate("""(async()=>{const c=CalibratorApp.ctrl,p=new CalibratorDemo.DemoPort();p.devices.get(2).position=999;c.options.probeTimeoutMs=1;await c.connect(p);const q=anim();await c.animate(CalibratorAnimationMath.compile(q),q.settings,()=>true);return {outcome:c.lastMotionReport.outcome,ready:c.ready,legal:p.writes.filter(w=>w.address===42&&w.id===2).every(w=>CalibratorIO.u16(w.values,0)>=1000)}})()""")
+        self.assertEqual(r,dict(outcome='complete',ready=True,legal=True))
+
+
+if __name__ == '__main__':
+    unittest.main()

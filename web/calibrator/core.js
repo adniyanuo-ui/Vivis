@@ -10,8 +10,8 @@
     if (!Number.isInteger(v) || v < lo || v > hi) throw new Error(`${label}必须是${lo}—${hi}的整数`);
     return v;
   };
-  function parseJSON(text) {
-    if (typeof text !== 'string' || text.length > 4 * 1024 * 1024) throw new Error('文件过大或不是文本');
+  function parseJSON(text,maxLength=4*1024*1024) {
+    if (!Number.isInteger(maxLength)||maxLength<1||maxLength>16*1024*1024||typeof text !== 'string' || text.length > maxLength) throw new Error('文件过大或不是文本');
     text = text.replace(/^\uFEFF/, '');
     let i = 0;
     const space = () => { while (/\s/.test(text[i] || '') && i < text.length) i++; };

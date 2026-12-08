@@ -140,9 +140,17 @@
     }
     rememberSpeed(s,temporarySpeed) {
       let records=this.pendingRestores.get(this.bus.port);if(!records){records=new Map();this.pendingRestores.set(this.bus.port,records);}
-      const pending=records.get(s.id),same=pending&&pending.model===s.model&&pending.min===s.min&&pending.max===s.max&&(s.speed===pending.temporarySpeed||pending.temporarySpeeds?.includes(s.speed));
+      const pending=records.get(s.id),identity=pending&&pending.model===s.model&&pending.min===s.min&&pending.max===s.max;
+      if(identity&&pending.acceleration!==undefined&&!new Set([pending.acceleration,...(pending.temporaryAccelerations??[])]).has(s.acceleration))throw new Error(`ID${s.id}加速度与待恢复记录不一致，请检查参数后重连`);
+      const same=identity&&(s.speed===pending.temporarySpeed||pending.temporarySpeeds?.includes(s.speed)||(pending.acceleration!==undefined&&s.speed===pending.speed));
+      if(identity&&pending.acceleration!==undefined&&!same)throw new Error(`ID${s.id}速度与待恢复记录不一致，请检查参数后重连`);
       const owner={id:s.id,speed:same?pending.speed:s.speed,temporarySpeed,temporarySpeeds:[temporarySpeed],model:s.model,min:s.min,max:s.max};
+      if(same&&pending.acceleration!==undefined){owner.acceleration=pending.acceleration;owner.temporaryAccelerations=[...(pending.temporaryAccelerations??[])];this.bus.originalAccelerations.set(s.id,owner.acceleration);}
       records.set(s.id,owner);this.bus.originalSpeeds.set(s.id,owner.speed);return owner;
+    }
+    async restoreOwner(owner,permit) {
+      if(owner.acceleration!==undefined){await this.bus.restoreAcceleration(owner.id,owner.acceleration,permit);this.states.set(owner.id,{...this.states.get(owner.id),acceleration:owner.acceleration});}
+      await this.bus.restoreSpeed(owner.id,owner.speed,permit);
     }
     preview(id,getTarget,held,action={}) {
       if (!(action.trusted || this.bus?.simulated)) return Promise.reject(new Error('请直接拖动滑杆或输入端点后按回车'));
@@ -246,7 +254,7 @@
               const stopped=await this.waitForStop(id,valid);
               Object.assign(report.cleanup,{stopped:true,position:stopped.position,holdGoal});
             }
-            await this.bus.restoreSpeed(id,owner.speed,valid);
+            await this.restoreOwner(owner,valid);
             report.cleanup.speedRestored=true;
             this.pendingRestores.get(this.bus.port)?.delete(id);this.motionFault='';
             this.note(completed?`ID${id}运动完成，保持表情位置；原速度已恢复。`:`ID${id}已停止，原速度已恢复。`);
@@ -352,7 +360,7 @@
           try {
             if(!completed){const states=await this.groupFeedback(ids,valid);await command(positions(states),'stop_hold',valid);await this.groupStopped(ids,valid);}
             report.cleanup.stopped=true;
-            for(const [id,o] of owners){await this.bus.restoreSpeed(id,o.speed,valid);this.pendingRestores.get(this.bus.port)?.delete(id);}
+            for(const [id,o] of owners){await this.restoreOwner(o,valid);this.pendingRestores.get(this.bus.port)?.delete(id);}
             report.cleanup.speedRestored=true;this.motionFault='';
             this.note(completed?'联动完成，保持100%表情；原速度已恢复。':'联动已停止，保持当前位置；原速度已恢复。');
           }catch(e) {
@@ -457,7 +465,7 @@
             if(!reached)await command(new Map([...current].map(([id,s])=>[id,Math.max(s.min,Math.min(s.max,s.position))])),'stop_hold',valid,current);
             if(!reached)await this.homeStopped(ids,valid);
             report.cleanup.stopped=true;
-            for(const [id,owner] of owners){await this.bus.restoreSpeed(id,owner.speed,valid);this.pendingRestores.get(this.bus.port)?.delete(id);}
+            for(const [id,owner] of owners){await this.restoreOwner(owner,valid);this.pendingRestores.get(this.bus.port)?.delete(id);}
             report.cleanup.speedRestored=true;
             this.motionFault='';this.note(reached?'回中完成，反馈已稳定；原速度已恢复。':'回中已停止；原速度已恢复。');
           } catch(e) {

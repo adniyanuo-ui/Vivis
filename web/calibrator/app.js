@@ -34,9 +34,9 @@
     $('error').hidden=false;text('error',e.message||String(e));
     if(e.motionReport&&!downloadedReports.has(e.motionReport)) {
       downloadedReports.add(e.motionReport);
-      const report=e.motionReport.mode==='programme'?{...e.motionReport,project:e.motionReport.programme?.name??'节目验证'}:{...e.motionReport,expression:shape,project:project.name};
+      const report=e.motionReport.mode==='animation'?{...e.motionReport,project:e.motionReport.animation?.filename??'真机动画'}:e.motionReport.mode==='programme'?{...e.motionReport,project:e.motionReport.programme?.name??'节目验证'}:{...e.motionReport,expression:shape,project:project.name};
       const stamp=report.createdAt.replace(/[^0-9]/g,'').slice(0,14);
-      download(`运动诊断_${report.mode==='home'?'回中':report.mode==='programme'?'节目':report.id===undefined?'联动':'ID'+report.id}_${stamp}.json`,report,{markSaved:false});
+      download(`运动诊断_${report.mode==='animation'?'真机动画':report.mode==='home'?'回中':report.mode==='programme'?'节目':report.id===undefined?'联动':'ID'+report.id}_${stamp}.json`,report,{markSaved:false});
       $('error').append(document.createTextNode('；诊断文件已请求下载，请保留。'));
     }
     renderStatus();
@@ -154,7 +154,7 @@
       button.textContent=active?(stopping?'停止中…':kind==='move'?'停止联动':'停止摆动'):kind==='move'?'联动运动':'联动摆动';
       button.disabled=active?stopping:blocked||!library||!connected()||!ctrl.ready||!C.shape(project,shape).positions.length;
     }
-    for(const id of ['new','export','save-shape','name','show-all','expression-name','add-expression','mode-calibration','mode-library','mode-verification'])$(id).disabled=blocked||(id==='show-all'&&C.shape(project,shape).posSize===0);
+    for(const id of ['new','export','save-shape','name','show-all','expression-name','add-expression','mode-calibration','mode-library','mode-verification','mode-animation'])$(id).disabled=blocked||(id==='show-all'&&C.shape(project,shape).posSize===0);
     if(verificationActive)for(const m of ['calibration','library','verification'])$(`mode-${m}`).disabled=uiBusy;
     for(const input of $('unavailable-bindings').querySelectorAll('input'))input.disabled=blocked;
     $('save-draft').disabled=uiBusy;
@@ -176,6 +176,7 @@
       button.textContent=activeCycle?(stopping?'停止中…':'停止摆动'):'开始摆动';button.disabled=(activeCycle&&stopping)||(!activeCycle&&(unavailable||badStart));
       const feedback=row.querySelector('.feedback');if(l?.position!==undefined)feedback.textContent=`当前 ${l.position}`;
     }
+    globalThis.CalibratorAnimation?.renderStatus();
   }
   function renderAll() {
     const library=C.isLibrary(project),s=C.shape(project,shape);
@@ -188,10 +189,10 @@
     text('save-draft','保存草稿');text('export',library?'保存表情库':'导出JSON');text('aside-label',library?'综合表情库':'52个基础表情');
     text('position-heading','表情端点（回车运动）／实时拖动');
     text('footnote',`拖动滑杆或在端点框按回车，以${CalibratorMotion.POLICY.endpointSpeed}计数/秒前往目标；滑杆从编码器位置起步，松开后到最后目标保持。往返演示仍${CalibratorMotion.POLICY.speed}计数/秒，端点停留1秒。${library?'联动演示最高300计数/秒。':''}连续5次相邻读数差≤10计数视为稳定；偏差>30只提示。顶部停止可中止运动。`);
-    for(const m of ['calibration','library']){$(`mode-${m}`).classList.toggle('active',!verificationActive&&m===mode);$(`mode-${m}`).setAttribute('aria-pressed',String(!verificationActive&&m===mode));}
+    for(const m of ['calibration','library']){const selected=!verificationActive&&!globalThis.CalibratorAnimation?.active&&m===mode;$(`mode-${m}`).classList.toggle('active',selected);$(`mode-${m}`).setAttribute('aria-pressed',String(selected));}
     renderNav();renderRows();renderStatus();
   }
-  function stopTrial() { if(endpointGesture||trialRun?.kind==='endpoint')suppressSliderInput=true;endpointGesture=null;globalThis.CalibratorVerification?.cancelPending?.(); if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;if(poseRun)poseRun.active=false;if(ctrl.operation||ctrl.busy)ctrl.stop().catch(fail); }
+  function stopTrial() { if(endpointGesture||trialRun?.kind==='endpoint')suppressSliderInput=true;endpointGesture=null;globalThis.CalibratorVerification?.cancelPending?.();globalThis.CalibratorAnimation?.cancelPending(); if(trialRun)trialRun.active=false;if(homeRun)homeRun.active=false;if(poseRun)poseRun.active=false;if(ctrl.operation||ctrl.busy)ctrl.stop().catch(fail); }
   function cacheLimits() {
     if(connected())project.limits=[...ctrl.states.values()].filter(s=>!s.error).map(s=>({id:s.id,min:s.min,max:s.max}));
   }
@@ -207,6 +208,7 @@
   function stash() { slots[mode]={project,shape,showAll,needsDownload}; }
   function mayReplace(dirty=needsDownload) { return !dirty||window.confirm('有尚未下载的修改。仍要新建或打开其他文件吗？'); }
   async function activate(nextMode) {
+    await globalThis.CalibratorAnimation?.leave();
     await globalThis.CalibratorVerification?.leave();verificationActive=false;$('verification-page').hidden=true;$('editor-toolbar').hidden=false;$('editor-main').hidden=false;$('mode-verification').classList.remove('active');$('mode-verification').setAttribute('aria-pressed','false');
     await ctrl.stop();stash();mode=nextMode;
     const state=slots[mode]||{project:mode==='library'?C.blankLibrary():C.blank(),shape:mode==='library'?'pose_1':C.names()[0],showAll:false,needsDownload:false};
@@ -218,7 +220,7 @@
   }
   $('shape-search').oninput=$('shape-search').onsearch=renderNav;
   for(const m of ['calibration','library'])$(`mode-${m}`).onclick=()=>task(()=>activate(m));
-  $('mode-verification').onclick=()=>task(async()=>{await ctrl.stop();verificationActive=true;$('editor-toolbar').hidden=true;$('editor-main').hidden=true;$('verification-page').hidden=false;for(const m of ['calibration','library']){$(`mode-${m}`).classList.remove('active');$(`mode-${m}`).setAttribute('aria-pressed','false');}$('mode-verification').classList.add('active');$('mode-verification').setAttribute('aria-pressed','true');CalibratorVerification.enter();});
+  $('mode-verification').onclick=()=>task(async()=>{await globalThis.CalibratorAnimation?.leave();await ctrl.stop();verificationActive=true;$('editor-toolbar').hidden=true;$('editor-main').hidden=true;$('verification-page').hidden=false;for(const m of ['calibration','library']){$(`mode-${m}`).classList.remove('active');$(`mode-${m}`).setAttribute('aria-pressed','false');}$('mode-verification').classList.add('active');$('mode-verification').setAttribute('aria-pressed','true');CalibratorVerification.enter();});
   $('new').onclick=()=>task(async()=>{if(mayReplace())await replace(C.isLibrary(project)?C.blankLibrary():C.blank());});
   $('import').onchange=()=>task(async()=>{
     try { const file=$('import').files[0];if(!file)return;if(!/\.json$/i.test(file.name))throw new Error('只支持标定JSON、草稿或表情库JSON');

@@ -4,6 +4,7 @@
   const C = globalThis.CalibratorCore;
   const PREVIEW_SPEED=300,BAUD=1000000;
   const PROGRAMME_SPEEDS=Object.freeze([PREVIEW_SPEED,600,1200]),STREAM_AUTH=new WeakSet(),POST_WRITE_QUIET_MS=2;
+  const ANIMATION_SPEEDS=Object.freeze([300,600,900,1200]),ANIMATION_ACCELERATIONS=Object.freeze([32,64,96,128,200,0]);
   const MAX_PARAMS=250,MAX_SYNC_AXES=Math.floor((MAX_PARAMS-2)/7);
   class Cancelled extends Error {}
   class SerialFault extends Error {}
@@ -25,6 +26,7 @@
     const address = raw[5], count = raw[6];
     if (address === 40 && count === 1 && raw.length === 10 && [0, 1].includes(raw[8])) return;
     if(stream&&(!STREAM_AUTH.has(stream)||!stream.permit()))throw new Cancelled('节目控制许可已撤销');
+    if(address===41&&count===1&&raw.length===10&&((stream?.kind==='animation'&&stream.ids.includes(raw[7])&&raw[8]===stream.acceleration)||(restore?.id===raw[7]&&restore.acceleration===raw[8])))return;
     const speedCap=stream?stream.speed:PREVIEW_SPEED;
     if (address === 42 && count === 6 && raw.length >= 15 && (raw.length-8)%7===0 && (raw.length-8)/7<=MAX_SYNC_AXES) {
       const ids=new Set();
@@ -43,7 +45,7 @@
       this.port = port; this.timeoutMs = timeoutMs; this.onFault = onFault; this.onEvent = onEvent;
       this.probeTimeoutMs = probeTimeoutMs;
       this.opened = false; this.broken = false; this.pending = null; this.buffer = []; this.chain = Promise.resolve();
-      this.simulated = port.simulated === true; this.originalSpeeds = new Map(); this.history = [];
+      this.simulated = port.simulated === true; this.originalSpeeds = new Map();this.originalAccelerations=new Map(); this.history = [];
       this.recentTransmits = [];
       this.draining=false;this.readRequests=0;this.readFailures=0;
     }
@@ -241,6 +243,16 @@
       ids.forEach(id=>C.integer(id,0,253,'ID'));
       const auth=Object.freeze({bus:this,ids:Object.freeze([...ids]),speed,permit,cache:new Map()});STREAM_AUTH.add(auth);return auth;
     }
+    beginAnimation(ids,speed,acceleration,permit) {
+      if(!Array.isArray(ids)||!ids.length||ids.length>MAX_SYNC_AXES||new Set(ids).size!==ids.length||!ANIMATION_SPEEDS.includes(speed)||!ANIMATION_ACCELERATIONS.includes(acceleration)||!permit?.())throw new Error('动画参数或许可无效');
+      ids.forEach(id=>C.integer(id,0,253,'ID'));
+      const auth=Object.freeze({bus:this,kind:'animation',ids:Object.freeze([...ids]),speed,acceleration,permit,cache:new Map()});STREAM_AUTH.add(auth);return auth;
+    }
+    async acceleration(id,value,permit,auth) {
+      if(!STREAM_AUTH.has(auth)||auth.bus!==this||auth.kind!=='animation'||!auth.permit()||!auth.ids.includes(id)||auth.acceleration!==value)throw new Cancelled('动画加速度许可已撤销');
+      await this.sync(id,41,[value],permit,null,auth);
+      if((await this.read(id,41,1,permit))[0]!==value){const error=new SerialFault(`ID${id}加速度写入未能读回`);this.fail(error);throw error;}
+    }
     endStream(auth){if(auth)STREAM_AUTH.delete(auth);}
     async streamGoals(targets,speed,permit,auth=null) {
       if(!(targets instanceof Map)||!targets.size||targets.size>MAX_SYNC_AXES)throw new Error('实时舵机数量无效');
@@ -267,6 +279,11 @@
       await this.sync(id, 46, bytes16(speed), permit, restore);
       if (u16(await this.read(id, 46, 2, permit), 0) !== speed) throw new SerialFault('原速度恢复未核验');
     }
+    async restoreAcceleration(id,acceleration,permit) {
+      if(this.originalAccelerations.get(id)!==acceleration)throw new Error('只能恢复本会话原读回加速度');
+      C.integer(acceleration,0,254,'原加速度');await this.sync(id,41,[acceleration],permit,{id,acceleration});
+      if((await this.read(id,41,1,permit))[0]!==acceleration)throw new SerialFault(`ID${id}原加速度恢复未核验`);
+    }
     async close() {
       this.opened = false;
       if (this.pending) { clearTimeout(this.pending.timer); this.pending.reject(new Cancelled('连接已关闭')); this.pending = null; }
@@ -284,5 +301,5 @@
       const result = {confirmed: errors.length === 0, errors}; this.event('closed', result); return result;
     }
   }
-  globalThis.CalibratorIO = {Bus, Cancelled, SerialFault, packet, allowed, u16, bytes16,PREVIEW_SPEED,MAX_SYNC_AXES,PROGRAMME_SPEEDS};
+  globalThis.CalibratorIO = {Bus, Cancelled, SerialFault, packet, allowed, u16, bytes16,PREVIEW_SPEED,MAX_SYNC_AXES,PROGRAMME_SPEEDS,ANIMATION_SPEEDS,ANIMATION_ACCELERATIONS};
 })();

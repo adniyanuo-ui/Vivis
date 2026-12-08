@@ -69,7 +69,7 @@
           const beforeFeedback=performance.now(),current=await this.groupFeedback(ids,valid),passMs=performance.now()-beforeFeedback,holds=new Map([...current].map(([id,s])=>[id,Math.max(s.min,Math.min(s.max,s.position))]));
           for(const owner of owners.values())owner.temporarySpeed=P.speed;
           await this.bus.goals(holds,P.speed,valid);await this.groupStopped(ids,valid,{measuredPassMs:passMs});
-          for(const [id,o] of owners){await this.bus.restoreSpeed(id,o.speed,valid);this.pendingRestores.get(this.bus.port)?.delete(id);}
+          for(const [id,o] of owners){await this.restoreOwner(o,valid);this.pendingRestores.get(this.bus.port)?.delete(id);}
           this.note(completed?'节目已结束，保持当前位置。':'验证已停止，保持当前位置。');
         }catch(e){report.cleanupFailureTrace=(this.bus.faultTrace??this.bus.history).slice(-120);failure=Error(`${failure?failure.message+'；':''}验证停止／恢复速度未确认：${e.message}，请检查后重连`);}
       }else if(taken){failure??=Error('连接中断，无法确认机器头停止状态，请检查供电和USB');}

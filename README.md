@@ -1,6 +1,6 @@
 # 墨甲仿生灵巧脸：安装与播放
 
-Windows本机52表情标定工具位于独立的`feat/web-calibration`分支，见[Windows标定台说明](docs/developer/WEB_CALIBRATION_CLIENT.md)。该工具交付后独立运行，不要求Orin开机。
+Windows本机表情标定工具位于独立的`feat/web-calibration`分支，含52基础表情、综合表情库、效果验证与真机动画，见[Windows标定台说明](docs/developer/WEB_CALIBRATION_CLIENT.md)。该工具交付后独立运行，不要求Orin开机。
 
 当前P1交互研发成果位于`feat/multimodal-p1`分支；双RTX4090服务器复现见[服务器迁移说明](docs/developer/RTX4090_REPRODUCTION.md)。下文保留墨甲随箱安装与播放流程，当前P1功能和声源验收以该迁移说明及[现场验收记录](docs/developer/ACCEPTANCE.md)为准。
 

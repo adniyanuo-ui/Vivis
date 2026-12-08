@@ -37,7 +37,7 @@
         const address = raw[5], count = raw[6];
         for(let offset=7;offset<raw.length-1;offset+=count+1) {
           const id=raw[offset],d=this.devices.get(id);
-          if (!d || ![40, 42, 46].includes(address)) throw new Error('虚拟设备拒绝未知写入');
+          if (!d || ![40, 41, 42, 46].includes(address)) throw new Error('虚拟设备拒绝未知写入');
           this.update(d); d.b.set(raw.slice(offset+1,offset+1+count), address);
           if(address===42)d.settleUntil=performance.now()+this.settleMs;
           this.writes.push({id, address, values: [...raw.slice(offset+1,offset+1+count)]});

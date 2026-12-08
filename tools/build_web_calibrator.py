@@ -13,7 +13,7 @@ from calibrator_resources import resources
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'web/calibrator'
-VERSION = '0.3.6'
+VERSION = '0.4.0'
 
 
 def data():
@@ -48,7 +48,7 @@ def build(destination: Path):
     encoded = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
     html = (SOURCE / 'index.template.html').read_text()
     replacements = {'STYLE': (SOURCE / 'style.css').read_text(), 'DATA': 'globalThis.CALIBRATOR_DATA = ' + encoded + ';'}
-    replacements.update({k.upper(): (SOURCE / f'{k}.js').read_text() for k in ('core', 'serial', 'motion', 'verification_math', 'stream', 'app', 'verification')})
+    replacements.update({k.upper(): (SOURCE / f'{k}.js').read_text() for k in ('core', 'serial', 'motion', 'verification_math', 'stream', 'animation_math', 'animation_motion', 'app', 'verification', 'animation')})
     embedded = resources()
     replacements['RESOURCES'] = json.dumps(embedded,ensure_ascii=False,separators=(',', ':')).replace('<','\\u003c')
     for key, value in replacements.items():
