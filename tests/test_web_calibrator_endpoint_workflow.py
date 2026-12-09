@@ -96,9 +96,10 @@ class EndpointWorkflowTests(unittest.TestCase):
     def test_05_library_draft_retains_incomplete_edits_and_reopens(self):
         r=self.b.evaluate("""(async()=>{
           await connectDemo();$('mode-library').click();await pause(30);$('name').value='小翌表情库12.7';$('name').dispatchEvent(new Event('change'));
+          for(const e of CalibratorApp.project.expressions)CalibratorCore.describe(CalibratorApp.project,e.id,'用于草稿工作流测试');$('expression-description').value=CalibratorApp.project.expressions[0].description;
           await selectAxis(2);const n=document.querySelector('[data-position="2"]');n.value=2100;n.dispatchEvent(new Event('change'));
           captureFiles();$('save-shape').click();await pause(30);const inMemoryOnly=files.length===0,savedText=$('saved-state').textContent;
-          $('add-expression').click();await pause(30);$('expression-name').value='未完成惊喜';$('expression-name').dispatchEvent(new Event('change'));await selectAxis(5);
+          $('add-expression').click();await pause(30);$('expression-name').value='未完成惊喜';$('expression-name').dispatchEvent(new Event('change'));$('expression-description').value='用于草稿工作流测试';$('expression-description').dispatchEvent(new Event('input'));await selectAxis(5);
           document.querySelector('[data-position="5"]').value=2200;document.querySelector('[data-position="5"]').dispatchEvent(new Event('change'));
           $('save-draft').click();await pause(30);const file=files[0],draft=JSON.parse(await file.blob.text());
           $('new').click();await pause(30);const dt=new DataTransfer();dt.items.add(new File([JSON.stringify(draft)],file.name));$('import').files=dt.files;$('import').dispatchEvent(new Event('change'));await pause(50);

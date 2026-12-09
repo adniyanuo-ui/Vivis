@@ -15,7 +15,7 @@ globalThis.waitFor=async f=>{for(let i=0;i<1500;i++){if(f())return;await pause(1
 globalThis.confirm=()=>true;
 globalThis.playAnimation=async(c,work,settings,held,action={})=>{try{await c.prepareAnimation(work,settings,held,action);return await c.animate(work,settings,held,action)}catch(e){if(!(e instanceof CalibratorIO.Cancelled))throw e}};
 globalThis.lib=(entries=[['微笑',[[2,2227]]],['倾听',[[5,1927]]]])=>{
- const C=CalibratorCore,p=C.blankLibrary();p.expressions=entries.map(([name,axes],i)=>({id:'p'+i,name,posSize:axes.length,positions:axes.map(([id,position])=>({id,position}))}));
+ const C=CalibratorCore,p={schema:C.LEGACY_LIBRARY_SCHEMA,version:'1.0.0',name:'',expressions:[],savedExpressions:[],limits:[]};p.expressions=entries.map(([name,axes],i)=>({id:'p'+i,name,posSize:axes.length,positions:axes.map(([id,position])=>({id,position}))}));
  p.savedExpressions=p.expressions.map(e=>e.id);p.limits=[...new Set(entries.flatMap(e=>e[1].map(a=>a[0])))].map(id=>({id,min:1000,max:3000}));return C.projectFile(p);
 };
 globalThis.anim=()=>{
@@ -49,7 +49,7 @@ class AnimationBase(unittest.TestCase):
 
 class AnimationDataTests(AnimationBase):
     def test_01_identical_names_deduplicate_sorted_ids(self):
-        r=self.b.evaluate("""(()=>{const M=CalibratorAnimationMath,a=lib([['微笑',[[5,2200],[2,2100]]]]),b=lib([['微笑',[[2,2100],[5,2200]]]]),q=M.merge([M.source('a.json',JSON.stringify(a)),M.source('b.json',JSON.stringify(b))]);return {size:q.poses.size,errors:q.errors,sources:q.poses.get('微笑').sources}})()""")
+        r=self.b.evaluate("""(()=>{const M=CalibratorAnimationMath,a=lib([['微笑',[[5,2200],[2,2100]]]]),b=lib([['微笑',[[2,2100],[5,2200]]]]),q=M.merge([M.source('a.json',JSON.stringify(a)),M.source('b.json',JSON.stringify(b))]);return {size:q.poses.size,errors:q.errors,sources:M.resolve(q,'微笑').sources}})()""")
         self.assertEqual(r,dict(size=1,errors=[],sources=['a.json','b.json']))
 
     def test_02_conflicts_include_name_source_id_and_limits(self):
@@ -63,7 +63,7 @@ class AnimationDataTests(AnimationBase):
         self.assertIn('保存确认',r[0]);self.assertIn('物理限位',r[1])
 
     def test_04_sparse_strength_union_and_exact_keyframes(self):
-        r=self.b.evaluate("""(()=>{const M=CalibratorAnimationMath,p=anim();p.sources[0].data.expressions.push({id:'unused',name:'未使用',posSize:1,positions:[{id:9,position:2400}]});p.sources[0].data.savedExpressions.push('unused');p.sources[0].data.limits.push({id:9,min:1000,max:3000});const w=M.compile(p),b=CalibratorVerifyMath.decode(w.targets);return {ids:w.ids,first:[...M.targetAt(w,b,0)],boundary:[...M.targetAt(w,b,66/60)],last:[...M.targetAt(w,b,w.duration)],frames:w.frames,duration:w.duration}})()""")
+        r=self.b.evaluate("""(()=>{const M=CalibratorAnimationMath,p=anim();p.sources[0].data.families.push({id:'f_unused',name:'未使用'});p.sources[0].data.expressions.push({id:'unused',familyId:'f_unused',name:'未使用',description:'',posSize:1,positions:[{id:9,position:2400}]});p.sources[0].data.savedExpressions.push('unused');p.sources[0].data.limits.push({id:9,min:1000,max:3000});const w=M.compile(p),b=CalibratorVerifyMath.decode(w.targets);return {ids:w.ids,first:[...M.targetAt(w,b,0)],boundary:[...M.targetAt(w,b,66/60)],last:[...M.targetAt(w,b,w.duration)],frames:w.frames,duration:w.duration}})()""")
         self.assertEqual(r['ids'],[2,5]);self.assertEqual(r['first'],[[2,2227],[5,2047]])
         self.assertEqual(r['boundary'],[[2,2047],[5,1987]]);self.assertEqual(r['last'],r['boundary']);self.assertEqual(r['frames'],73)
 
@@ -81,7 +81,7 @@ class AnimationDataTests(AnimationBase):
         self.assertEqual(len(r),4);self.assertTrue(any('10分钟' in s for s in r))
 
     def test_08_empty_pose_means_all_neutral_including_other_connected_ids(self):
-        r=self.b.evaluate("""(()=>{const M=CalibratorAnimationMath,p=anim(),empty=lib([['平静',[]]]);empty.savedExpressions=[];p.sources.push(M.source('空表情.json',JSON.stringify(empty)));p.timeline[1].pose='平静';const w=M.compile(p),expanded=M.expandNeutral(w,new Map([2,5,9].map(id=>[id,{min:1000,max:3000}]))),b=CalibratorVerifyMath.decode(expanded.targets);return {all:w.neutralAll,stored:w.ids,ids:expanded.ids,first:[...M.targetAt(expanded,b,0)],last:[...M.targetAt(expanded,b,w.duration)],reason:M.merge(p.sources).poses.get('平静').reason}})()""")
+        r=self.b.evaluate("""(()=>{const M=CalibratorAnimationMath,p=anim(),empty=lib([['平静',[]]]);empty.savedExpressions=[];p.sources.push(M.source('空表情.json',JSON.stringify(empty)));p.timeline[1].pose='平静';const w=M.compile(p),expanded=M.expandNeutral(w,new Map([2,5,9].map(id=>[id,{min:1000,max:3000}]))),b=CalibratorVerifyMath.decode(expanded.targets);return {all:w.neutralAll,stored:w.ids,ids:expanded.ids,first:[...M.targetAt(expanded,b,0)],last:[...M.targetAt(expanded,b,w.duration)],reason:M.resolve(M.merge(p.sources),'平静').reason}})()""")
         self.assertEqual(r,dict(all=True,stored=[2],ids=[2,5,9],first=[[2,2227],[5,2047],[9,2047]],last=[[2,2047],[5,2047],[9,2047]],reason=''))
 
     def test_09_neutral_only_compiles_offline_and_expands_at_playback(self):

@@ -67,16 +67,16 @@
     const add=(pose,label,reason='')=>{const b=node('button',label);b.dataset.pose=pose;b.title=reason;b.disabled=!!reason||!!merged.errors.length;
       b.onclick=()=>{if(project.timeline.length>=256){fail(Error('最多256个关键帧'));return;}const index=project.timeline.indexOf(selected),at=index<0?project.timeline.length:index+1,k={pose,transitionFrames:at?60:0,holdFrames:30,strength:100};project.timeline.splice(at,0,k);selected=k;changed();note('已加入时间线；点击一行，再从左侧添加，可插入该行后面。');};
       if(reason)b.dataset.unavailable='true';if(merged.errors.length)b.dataset.conflict='true';$('animation-materials').append(b);};
-    add(M.NEUTRAL,'＋ 中位');for(const pose of merged.poses.values())add(pose.name,`＋ ${pose.name}${pose.reason?'（'+pose.reason+'）':''}`,pose.reason);
+    add(M.NEUTRAL,'＋ 中位');for(const pose of merged.poses.values()){add(pose.token,`＋ ${pose.name}${pose.reason?'（'+pose.reason+'）':''}`,pose.reason);$('animation-materials').lastChild.title=pose.descriptions.filter(d=>d.description).map(d=>`${d.source}：${d.description}`).join('\n')||pose.reason;}
     $('animation-keys').replaceChildren();$('animation-ruler').replaceChildren();let cursor=0;
     project.timeline.forEach((k,i)=>{
       cursor+=k.transitionFrames;const tr=node('tr');tr.dataset.key=i;tr.draggable=true;tr.tabIndex=0;tr.classList.toggle('selected',selected===k);tr.setAttribute('aria-selected',String(selected===k));
       tr.onclick=e=>{if(!e.target.closest('button'))select(k);};tr.onkeydown=e=>{if(e.target===tr&&['Enter',' '].includes(e.key)){e.preventDefault();select(k);}};
       tr.ondragstart=e=>{if(ctrl.busy||working||entering)e.preventDefault();else e.dataTransfer.setData('text/x-vivis-keyframe',String(i));};tr.ondragover=e=>{if(!ctrl.busy&&!working&&!entering)e.preventDefault();};tr.ondrop=e=>{e.preventDefault();const v=e.dataTransfer.getData('text/x-vivis-keyframe');if(!v||ctrl.busy||working||entering)return;const n=Number(v);if(Number.isInteger(n)&&n>=0&&n<project.timeline.length)move(n,i);};
-      tr.append(node('td',String(i+1)),node('td',k.pose===M.NEUTRAL?'中位':k.pose),timeCell(k,i,'transitionFrames'),timeCell(k,i,'holdFrames'));
+      tr.append(node('td',String(i+1)),node('td',M.poseLabel(merged,k.pose)),timeCell(k,i,'transitionFrames'),timeCell(k,i,'holdFrames'));
       const intensity=node('td'),input=node('input');input.type='number';input.min=0;input.max=100;input.step=1;input.value=k.strength;input.setAttribute('aria-label',`第${i+1}帧强度`);input.onchange=()=>{try{if(input.value==='')throw Error('强度不能为空');k.strength=C.integer(Number(input.value),0,100,'强度');changed();}catch(e){fail(e);input.value=k.strength;}};intensity.append(input);tr.append(intensity);
       const actions=node('td');for(const [label,fn] of [['上移',()=>move(i,i-1)],['下移',()=>move(i,i+1)],['删除',()=>{project.timeline.splice(i,1);if(selected===k)selected=project.timeline[Math.max(0,i-1)]??null;normalize();changed();}]]){const b=node('button',label);b.onclick=()=>{try{fn();}catch(e){fail(e);}};actions.append(b);}tr.append(actions);$('animation-keys').append(tr);
-      const chip=node('button',`${i+1}. ${k.pose===M.NEUTRAL?'中位':k.pose} · ${(cursor/60).toFixed(2)}秒`);chip.dataset.key=i;chip.setAttribute('aria-pressed',String(selected===k));chip.onclick=()=>{select(k);tr.scrollIntoView({block:'center',behavior:'smooth'});};$('animation-ruler').append(chip);cursor+=k.holdFrames;
+      const chip=node('button',`${i+1}. ${M.poseLabel(merged,k.pose)} · ${(cursor/60).toFixed(2)}秒`);chip.dataset.key=i;chip.setAttribute('aria-pressed',String(selected===k));chip.onclick=()=>{select(k);tr.scrollIntoView({block:'center',behavior:'smooth'});};$('animation-ruler').append(chip);cursor+=k.holdFrames;
     });
     renderStatus();
     for(const b of $('animation-materials').children)if(b.dataset.unavailable||b.dataset.conflict)b.disabled=true;

@@ -27,6 +27,7 @@ class FilenameTests(unittest.TestCase):
           globalThis.files=[];URL.createObjectURL=blob=>{files.push({blob});return 'blob:offline-download'};HTMLAnchorElement.prototype.click=function(){files.at(-1).name=this.download};
           globalThis.load=async(data,name)=>{const dt=new DataTransfer(),file=new File([JSON.stringify(data)],name);dt.items.add(file);$('import').files=dt.files;$('import').dispatchEvent(new Event('change'));await pause(40);return JSON.parse(await file.text())};
           globalThis.content=async i=>JSON.parse(await files[i].blob.text());
+          globalThis.describeAll=p=>{if(CalibratorCore.isLibrary(p))for(const e of p.expressions)CalibratorCore.describe(p,e.id,'用于文件名测试的表情描述');return p};
           if(navigator.serial)navigator.serial.requestPort=()=>{throw Error('Real serial forbidden')};
         })()""")
 
@@ -40,7 +41,7 @@ class FilenameTests(unittest.TestCase):
 
     def test_02_saved_library_name_matches_ui_and_download_even_without_blurring_name_field(self):
         r=self.b.evaluate("""(async()=>{
-          const p=CalibratorCore.blankLibrary();p.name='11111';await load(p,'12.06.json');
+          const p=describeAll(CalibratorCore.blankLibrary());p.name='11111';await load(p,'12.06.json');
           $('name').value='新表情库12.8.json';$('export').click();await waitFor(()=>files.length===1);
           const saved=await content(0),ui=$('name').value;
           await load(saved,'在文件管理器改名.json');$('export').click();await waitFor(()=>files.length===2);
@@ -53,7 +54,7 @@ class FilenameTests(unittest.TestCase):
         r=self.b.evaluate("""(async()=>{
           const C=CalibratorCore,out=[];
           for(const library of [false,true]){
-            let p=library?C.blankLibrary():C.blank();p.name='原名';const id=C.key(C.entries(p)[0]);C.setEntry(p,id,5,true,2238);p.limits=[{id:5,min:1987,max:2277}];C.saveShape(p,id,new Map([[5,p.limits[0]]]));
+            let p=describeAll(library?C.blankLibrary():C.blank());p.name='原名';const id=C.key(C.entries(p)[0]);C.setEntry(p,id,5,true,2238);p.limits=[{id:5,min:1987,max:2277}];C.saveShape(p,id,new Map([[5,p.limits[0]]]));
             await load(p,'固定名字.json');const original=C.projectFile(CalibratorApp.project);
             for(let i=0;i<3;i++){$('save-draft').click();await pause(30);const file=files.at(-1),saved=JSON.parse(await file.blob.text());out.push({name:file.name,hasInternalName:Object.hasOwn(saved,'name'),equal:JSON.stringify(saved)===JSON.stringify(original)});await load(saved,file.name)}
           }return out;
@@ -70,7 +71,7 @@ class FilenameTests(unittest.TestCase):
 
     def test_05_download_normalization_is_visible_and_shared_by_metadata(self):
         r=self.b.evaluate("""(async()=>{
-          const p=CalibratorCore.blankLibrary();p.name='旧名';await load(p,'旧名.json');const out=[];
+          const p=describeAll(CalibratorCore.blankLibrary());p.name='旧名';await load(p,'旧名.json');const out=[];
           for(const name of ['测试:新<>.json','x'.repeat(95)]){
             $('name').value=name;$('export').click();await pause(30);out.push({shown:$('name').value,file:files.at(-1).name,hasInternalName:Object.hasOwn(await content(files.length-1),'name')});
           }return out;
@@ -98,7 +99,7 @@ class FilenameTests(unittest.TestCase):
         r=self.b.evaluate("""(()=>{
           const C=CalibratorCore,out=[];
           for(const library of [true,false]){
-            const p=library?C.blankLibrary():C.blank();p.name='页面文件名';const id=C.key(C.entries(p)[0]);C.setEntry(p,id,5,true,2238);p.limits=[{id:5,min:1987,max:2277}];C.saveShape(p,id,new Map([[5,p.limits[0]]]));
+            const p=describeAll(library?C.blankLibrary():C.blank());p.name='页面文件名';const id=C.key(C.entries(p)[0]);C.setEntry(p,id,5,true,2238);p.limits=[{id:5,min:1987,max:2277}];C.saveShape(p,id,new Map([[5,p.limits[0]]]));
             const file=library?C.libraryFile(p):C.projectFile(p),copy=C.importData(JSON.stringify(file),'新文件名.json');
             out.push({hasName:Object.hasOwn(file,'name'),names:library?file.expressions.map(s=>s.name):null,copy,original:p,expected:{...p,name:'新文件名'}});
           }return out;

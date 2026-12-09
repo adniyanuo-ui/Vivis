@@ -62,14 +62,16 @@
   }
   function renderNav() {
     const nav=$('shapes'),library=C.isLibrary(project),query=library?'':$('shape-search').value.trim().toLowerCase();nav.replaceChildren();
-    for(const s of C.entries(project)) {
+    const append=(s,multiple=false)=>{
       const id=C.key(s);
-      if(query&&!`${D.translations[id]||''} ${id}`.toLowerCase().includes(query))continue;
-      const b=node('button',undefined,id===shape?'active':'');b.type='button';b.dataset.shape=id;
-      const label=node('span');label.append(node('strong',library?s.name:D.translations[id]||id));if(!library)label.append(node('small',id));
-      b.append(label,node('b',`${s.posSize}${C.saved(project).includes(id)?' ✓':''}`));
+      if(query&&!`${D.translations[id]||''} ${id}`.toLowerCase().includes(query))return;
+      const b=node('button',undefined,[id===shape?'active':'',multiple?'child-expression':''].join(' '));b.type='button';b.dataset.shape=id;
+      const label=node('span');label.append(node('strong',library?s.name:D.translations[id]||id));if(!library)label.append(node('small',id));else{b.title=s.description||'请填写表情描述';if(multiple)label.append(node('small',s.description?s.description.slice(0,55):'待填写描述'));}
+      b.append(label,node('b',`${s.posSize}${C.saved(project).includes(id)&&(!library||s.description.trim())?' ✓':''}`));
       b.onclick=()=>task(async()=>{await ctrl.stop();shape=id;showAll=false;renderAll();});nav.append(b);
-    }
+    };
+    if(library)for(const f of project.families){const list=C.children(project,f.id);if(list.length>1)nav.append(node('div',`${f.name}（${list.length}）`,'family-heading'));for(const s of list)append(s,list.length>1);}
+    else for(const s of C.entries(project))append(s);
     if(!nav.children.length)nav.append(node('p','未找到匹配表情','search-empty'));
   }
   function renderRows() {
@@ -144,7 +146,7 @@
     const library=C.isLibrary(project);
     text('warning',ctrl.warningText);$('warning').hidden=!ctrl.warningText;
     text('status',ctrl.message);$('status').hidden=!$('error').hidden&&!!ctrl.message&&($('error').textContent===ctrl.message||$('error').textContent.startsWith(ctrl.message+'；'));
-    text('progress',library?`${project.expressions.length}个综合表情 · 100%姿态`:`已保存 ${project.savedShapes.length}/52`);
+    text('progress',library?`${project.families.length}个家族 · ${project.expressions.length}个子表情`:`已保存 ${project.savedShapes.length}/52`);
     text('connect',connected()?'断开串口':'连接串口');$('connect').disabled=uiBusy||ctrl.busy;
     $('stop').disabled=!connected()||ctrl.phase==='stopping';
     $('home').disabled=!connected()||!ctrl.ready||uiBusy||ctrl.phase==='stopping';
@@ -154,12 +156,12 @@
       button.textContent=active?(stopping?'停止中…':kind==='move'?'停止联动':'停止摆动'):kind==='move'?'联动运动':'联动摆动';
       button.disabled=active?stopping:blocked||!library||!connected()||!ctrl.ready||!C.shape(project,shape).positions.length;
     }
-    for(const id of ['new','export','save-shape','name','show-all','expression-name','add-expression','mode-calibration','mode-library','mode-verification','mode-animation'])$(id).disabled=blocked||(id==='show-all'&&C.shape(project,shape).posSize===0);
+    for(const id of ['new','export','save-shape','name','show-all','expression-name','add-expression','family-name','expression-description','add-child','copy-child','copy-family','delete-child','mode-calibration','mode-library','mode-verification','mode-animation'])$(id).disabled=blocked||(id==='show-all'&&C.shape(project,shape).posSize===0);
     if(verificationActive)for(const m of ['calibration','library','verification'])$(`mode-${m}`).disabled=uiBusy;
     for(const input of $('unavailable-bindings').querySelectorAll('input'))input.disabled=blocked;
     $('save-draft').disabled=uiBusy;
     $('import').disabled=blocked;
-    text('saved-state',C.saved(project).includes(shape)?'已保存到页面；退出前请下载草稿或表情库':'待保存');
+    text('saved-state',library&&!C.shape(project,shape).description.trim()?'请填写描述后保存当前表情':C.saved(project).includes(shape)?'已保存到页面；退出前请下载草稿或表情库':'待保存');
     for(const row of $('axes').children) {
       const id=Number(row.dataset.id),l=limits().get(id),entry=C.shape(project,shape).positions.find(p=>p.id===id), valid=l&&!l.error;
       row.querySelector('.bounds').textContent=valid?`${l.min} — ${l.max}`:l?.error?'读取异常':'未读取';
@@ -183,10 +185,12 @@
     $('name').value=project.name;$('name').placeholder=library?'例如：小翌表情库12.3':'例如：标准头小翌12.3';
     text('shape-name',library?s.name:D.translations[shape]||shape);text('shape-code',library?'手动设置 · 强度100%':shape);
     $('shape-name').hidden=library;$('expression-name').hidden=!library;$('expression-name').value=library?s.name:'';
+    $('library-details').hidden=!library;
+    if(library){const f=C.family(project,shape),multiple=C.children(project,f.id).length>1;$('family-name-label').hidden=!multiple;$('family-name').value=f.name;$('expression-name').setAttribute('aria-label',multiple?'子表情名称':'表情名称');$('expression-description').value=s.description;$('copy-family').replaceChildren();for(const family of project.families){const option=node('option',family.name);option.value=family.id;option.selected=family.id===f.id;$('copy-family').append(option);}}
     $('add-expression').hidden=!library;$('show-all-label').hidden=false;$('export').hidden=false;
     $('pose-move').hidden=$('pose-cycle').hidden=!library;
     $('shape-search').hidden=library;
-    text('save-draft','保存草稿');text('export',library?'保存表情库':'导出JSON');text('aside-label',library?'综合表情库':'52个基础表情');
+    text('save-draft','保存草稿');text('export',library?'保存表情库':'导出JSON');text('aside-label',library?'表情家族':'52个基础表情');text('add-expression','新增家族');
     text('position-heading','表情端点（回车运动）／实时拖动');
     text('footnote',`拖动滑杆或在端点框按回车，以${CalibratorMotion.POLICY.endpointSpeed}计数/秒前往目标；滑杆从编码器位置起步，松开后到最后目标保持。往返演示仍${CalibratorMotion.POLICY.speed}计数/秒，端点停留1秒。${library?'联动演示最高300计数/秒。':''}连续5次相邻读数差≤10计数视为稳定；偏差>30只提示。顶部停止可中止运动。`);
     for(const m of ['calibration','library']){const selected=!verificationActive&&!globalThis.CalibratorAnimation?.active&&m===mode;$(`mode-${m}`).classList.toggle('active',selected);$(`mode-${m}`).setAttribute('aria-pressed',String(selected));}
@@ -230,10 +234,15 @@
   });
   $('name').onchange=()=>{try{filename();}catch(e){fail(e);$('name').value=project.name;}};
   $('expression-name').onchange=()=>{try{C.rename(project,shape,$('expression-name').value);changed();renderAll();}catch(e){fail(e);$('expression-name').value=C.shape(project,shape).name;}};
-  $('add-expression').onclick=()=>task(async()=>{await ctrl.stop();let name='新表情',i=2;while(project.expressions.some(s=>s.name===name))name=`新表情${i++}`;shape=C.addExpression(project,name);showAll=false;changed();renderAll();$('expression-name').focus();$('expression-name').select();});
+  $('family-name').onchange=()=>{try{C.renameFamily(project,C.family(project,shape).id,$('family-name').value);changed();renderAll();}catch(e){fail(e);$('family-name').value=C.family(project,shape).name;}};
+  $('expression-description').oninput=()=>{try{C.describe(project,shape,$('expression-description').value);changed();}catch(e){fail(e);}};
+  $('add-expression').onclick=()=>task(async()=>{await ctrl.stop();let name='新表情',i=2;while(project.families.some(s=>s.name===name))name=`新表情${i++}`;shape=C.addExpression(project,name);showAll=false;changed();renderAll();$('expression-name').focus();$('expression-name').select();});
+  $('add-child').onclick=()=>task(async()=>{await ctrl.stop();shape=C.addChild(project,C.family(project,shape).id);showAll=false;changed();renderAll();$('expression-name').focus();$('expression-name').select();});
+  $('copy-child').onclick=()=>task(async()=>{const target=$('copy-family').value;await ctrl.stop();shape=C.copyChild(project,shape,target);showAll=false;changed();renderAll();$('expression-name').focus();$('expression-name').select();});
+  $('delete-child').onclick=()=>task(async()=>{if(!confirm(`删除“${C.expressionLabel(project,C.shape(project,shape))}”？已下载的原文件不会改变。`))return;await ctrl.stop();shape=C.deleteChild(project,shape);showAll=false;changed();renderAll();});
   $('show-all').onchange=()=>{showAll=$('show-all').checked;renderRows();renderStatus();};
   $('save-shape').onclick=()=>task(()=>{C.saveShape(project,shape,limits());needsDownload=true;showAll=false;renderAll();text('saved-state','已保存到页面；退出前请下载草稿或表情库');});
-  $('save-draft').onclick=()=>task(()=>{const name=filename();cacheLimits();const draft=C.isLibrary(project)?C.libraryFile(project):C.projectFile(project);download(`${name}.草稿.json`,draft);});
+  $('save-draft').onclick=()=>task(()=>{const name=filename();cacheLimits();const draft=C.isLibrary(project)?C.libraryFile(project,{draft:true}):C.projectFile(project);download(`${name}.草稿.json`,draft);});
   $('export').onclick=()=>task(()=>{const name=filename();cacheLimits();download(`${name}.json`,C.isLibrary(project)?C.libraryFile(project):C.runtime(project,limits()));});
   for(const kind of ['move','cycle'])$(`pose-${kind}`).onclick=e=>{
     if(poseRun?.kind===kind){stopTrial();return;}

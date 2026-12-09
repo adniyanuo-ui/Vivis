@@ -14,37 +14,47 @@
     integer(s.returnFrames,1,3600,'循环回程帧数');
     p.sources=p.sources.map(x=>{if(typeof x.filename!=='string'||x.filename.length>160)throw Error('表情库来源不正确');return source(x.filename,JSON.stringify(x.data));});
     for(const [i,k] of p.timeline.entries()) {
-      if(typeof k.pose!=='string'||!k.pose||k.pose.length>80)throw Error('关键帧表情名称不正确');
+      if(typeof k.pose!=='string'||!k.pose||k.pose.length>1024)throw Error('关键帧表情名称不正确');
       integer(k.transitionFrames,i===0?0:1,i===0?0:3600,'过渡帧数');integer(k.holdFrames,0,3600,'停留帧数');integer(k.strength,0,100,'强度');
     }
     return p;
   }
   function merge(sources) {
-    const poses=new Map(),limits=new Map(),errors=[];
+    const poses=new Map(),limits=new Map(),errors=[],aliases=new Map();
+    const alias=(name,key)=>{if(!aliases.has(name))aliases.set(name,new Set());aliases.get(name).add(key);};
     for(const source of sources) {
       const p=C.importData(JSON.stringify(source.data),source.filename),bounds=new Map(p.limits.map(l=>[l.id,l]));
       for(const e of p.expressions) {
-        if(e.name===NEUTRAL)errors.push(`表情名“${NEUTRAL}”保留给中位，请在“${source.filename}”中改名`);
+        const identity=C.expressionIdentity(p,e),name=C.expressionLabel(p,e),key='@pose:'+JSON.stringify(identity);
+        if(identity[0]===NEUTRAL||identity[0].startsWith('@pose:'))errors.push(`表情家族名使用了保留标识，请在“${source.filename}”中改名`);
+        alias(name,key);if(identity[0]===identity[1])alias(identity[0],key);
         let reason=e.positions.length&&!p.savedExpressions.includes(e.id)?'尚未保存确认':'';
         const axes=e.positions.map(a=>{const l=bounds.get(a.id);if(!l)reason=`ID${a.id}缺少物理限位`;else if(a.position<l.min||a.position>l.max)reason=`ID${a.id}端点超出库中限位`;
           if(l){const old=limits.get(a.id);if(old&&(old.min!==l.min||old.max!==l.max))errors.push(`标定范围冲突：ID${a.id}在“${old.filename}”与“${source.filename}”的物理限位不同`);else limits.set(a.id,{...l,filename:source.filename});}
           return {id:a.id,min:l?.min??null,max:l?.max??null,position:a.position};}).sort((a,b)=>a.id-b.id);
-        const signature=JSON.stringify(axes),previous=poses.get(e.name);
+        const signature=JSON.stringify(axes),previous=poses.get(key);
         if(previous) {
           if(previous.signature!==signature) {
             const ids=[...new Set([...previous.axes,...axes].map(a=>a.id))].sort((a,b)=>a-b),differences=[];
             for(const id of ids){const a=previous.axes.find(a=>a.id===id),b=axes.find(a=>a.id===id);if(JSON.stringify(a)!==JSON.stringify(b))differences.push(`ID${id}：${a?`${a.min}—${a.max} / ${a.position}`:'未参与'} ↔ ${b?`${b.min}—${b.max} / ${b.position}`:'未参与'}`);}
-            errors.push(`表情冲突：“${e.name}”在“${previous.sources[0]}”与“${source.filename}”的信息不同（限位 / 端点）：${differences.join('；')}`);
-          }else{previous.sources.push(source.filename);if(!reason)previous.reason='';}
-        } else poses.set(e.name,{name:e.name,axes,signature,sources:[source.filename],reason});
+            errors.push(`表情冲突：“${name}”在“${previous.sources[0]}”与“${source.filename}”的信息不同（限位 / 端点）：${differences.join('；')}`);
+          }else{previous.sources.push(source.filename);previous.descriptions.push({source:source.filename,description:e.description});if(name!==identity[0])previous.name=name;if(!reason)previous.reason='';}
+        } else poses.set(key,{key,name,identity,axes,signature,sources:[source.filename],descriptions:[{source:source.filename,description:e.description}],reason});
       }
     }
-    return {poses,limits,errors:[...new Set(errors)]};
+    const labels=new Map();
+    for(const pose of poses.values()) {
+      const previous=labels.get(pose.name);if(previous&&previous!==pose.key)errors.push(`表情显示名称“${pose.name}”有歧义，请修改家族或子表情名称后重新导入`);labels.set(pose.name,pose.key);
+      pose.token=pose.name===pose.identity[0]&&aliases.get(pose.name)?.size===1?pose.name:pose.key;
+    }
+    return {poses,aliases,limits,errors:[...new Set(errors)]};
   }
+  function resolve(merged,token){if(merged.poses.has(token))return merged.poses.get(token);const keys=merged.aliases.get(token);if(keys?.size>1)throw Error(`表情名称“${token}”有歧义，请重新选择具体子表情`);return keys?.size===1?merged.poses.get([...keys][0]):undefined;}
+  function poseLabel(merged,token){if(token===NEUTRAL)return '中位';try{const p=resolve(merged,token);if(p)return p.name;if(token.startsWith('@pose:')){const parts=JSON.parse(token.slice(6));if(Array.isArray(parts)&&parts.length===2&&parts.every(p=>typeof p==='string'))return parts.join(' / ');}}catch{}return token;}
   function context(p) {
     const merged=merge(p.sources);if(merged.errors.length)throw Error(merged.errors.join('\n'));
     if(!p.timeline.length)throw Error('请先添加关键帧');
-    const used=p.timeline.map(k=>{if(k.pose===NEUTRAL)return null;const pose=merged.poses.get(k.pose);if(!pose)throw Error(`找不到表情“${k.pose}”`);if(pose.reason)throw Error(`“${k.pose}”${pose.reason}，请完善表情库后重新导入`);return pose;});
+    const used=p.timeline.map(k=>{if(k.pose===NEUTRAL)return null;const pose=resolve(merged,k.pose);if(!pose)throw Error(`找不到表情“${poseLabel(merged,k.pose)}”`);if(pose.reason)throw Error(`“${pose.name}”${pose.reason}，请完善表情库后重新导入`);return pose;});
     const neutralAll=used.some(pose=>!pose||!pose.axes.length);
     const ids=[...new Set(used.flatMap(pose=>pose?.axes.map(a=>a.id)??[]))].sort((a,b)=>a-b);
     if((!ids.length&&!neutralAll)||ids.length>35)throw Error('动画需包含1—35个参与舵机');
@@ -106,5 +116,5 @@
     const frame=Math.min(work.frames-1,Math.max(0,Math.floor(seconds*work.fps+1e-7))),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
     return new Map(work.ids.map((id,i)=>[id,view.getUint16((frame*work.ids.length+i)*2,true)]));
   }
-  globalThis.CalibratorAnimationMath={SCHEMA,FPS,NEUTRAL,SPEEDS,ACCELS,blank,source,validate,merge,context,smooth,minFrames,fit,compile,expandNeutral,targetAt};
+  globalThis.CalibratorAnimationMath={SCHEMA,FPS,NEUTRAL,SPEEDS,ACCELS,blank,source,validate,merge,resolve,poseLabel,context,smooth,minFrames,fit,compile,expandNeutral,targetAt};
 })();

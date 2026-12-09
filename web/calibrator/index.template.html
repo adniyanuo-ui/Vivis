@@ -4,12 +4,17 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:;worker-src blob:;style-src 'unsafe-inline';connect-src blob:;media-src blob:;object-src 'none';base-uri 'none';form-action 'none'">
 <title>翌脑科技 · 表情标定</title><style>/*__STYLE__*/</style>
 </head><body>
-<header><div><h1>表情标定</h1><span>翌脑科技 · v0.4.3</span></div><button id="connect">连接串口</button><button id="home" disabled>回中位</button><button id="stop" class="stop" disabled>停止</button></header>
+<header><div><h1>表情标定</h1><span>翌脑科技 · v0.5.0</span></div><button id="connect">连接串口</button><button id="home" disabled>回中位</button><button id="stop" class="stop" disabled>停止</button></header>
 <div class="modes" aria-label="工作类型"><button id="mode-calibration" aria-pressed="true" class="active">52基础表情</button><button id="mode-library" aria-pressed="false">综合表情库</button><button id="mode-verification" aria-pressed="false">效果验证</button><button id="mode-animation" aria-pressed="false">真机动画</button></div>
 <div class="toolbar" id="editor-toolbar"><label>文件名 <input id="name" maxlength="100" aria-label="文件名"></label><button id="new">新建</button><label class="button">打开JSON<input id="import" type="file" accept=".json" hidden></label><button id="save-draft">保存草稿</button><button id="export" class="primary">导出JSON</button><span id="progress">已保存 0/52</span></div>
 <div id="status" role="status"></div><div id="error" role="alert" hidden></div><div id="warning" role="status" aria-live="polite" hidden></div>
 <main id="editor-main"><aside><div class="aside-heading"><div id="aside-label" class="aside-label">52个基础表情</div><button id="add-expression" hidden>新增表情</button></div><input id="shape-search" type="search" aria-label="搜索基础表情" placeholder="搜索表情（中文 / 英文）" autocomplete="off"><nav id="shapes" aria-label="表情列表"></nav></aside>
 <section><div class="title"><div><h2 id="shape-name"></h2><input id="expression-name" aria-label="综合表情名称" maxlength="60" hidden><small id="shape-code"></small></div><label id="show-all-label" class="check"><input id="show-all" type="checkbox">显示全部舵机</label><button id="pose-move" hidden disabled>联动运动</button><button id="pose-cycle" hidden disabled>联动摆动</button><button id="save-shape" class="primary">保存当前表情</button></div>
+<div id="library-details" class="library-details" hidden>
+<div class="family-actions"><label id="family-name-label" hidden>家族名称 <input id="family-name" maxlength="60"></label><button id="add-child">新增子表情</button><label>复制到 <select id="copy-family" aria-label="复制到表情家族"></select></label><button id="copy-child">复制当前表情</button><button id="delete-child">删除当前表情</button></div>
+<label class="description-label">描述 description（必填）<textarea id="expression-description" maxlength="2000" rows="3" placeholder="描述表情外观、姿态和适用场景，供机器人模型选择调用。"></textarea></label>
+<p class="footnote">描述会保存到JSON。单个子表情也必填；未完成可先保存草稿。</p>
+</div>
 <div class="hint"><span id="empty"></span><span id="saved-state"></span></div>
 <div id="unavailable-bindings" class="unavailable-bindings" hidden></div>
 <div id="telemetry" class="telemetry" aria-live="off"><strong id="telemetry-title">舵机状态</strong><span id="telemetry-values">连接后点击舵机行查看状态。</span></div>

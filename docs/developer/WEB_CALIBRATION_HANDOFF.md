@@ -1,8 +1,8 @@
 # Windows独立标定工具：新会话开发交接
 
-## 0. 当前交付：v0.4.3 真机动画（2026-12-08）
+## 0. 当前交付：v0.5.0 家族／子表情、复制与必填描述（2026-12-09）
 
-继续仅在`/home/james/project/Vivis-calibration-web`、`feat/web-calibration`开发，不改主线。新增第四页“真机动画”，方案、文件结构、RAM41临时许可／恢复与验收步骤见[动画说明](WEB_CALIBRATION_ANIMATION.md)，当前总览见[客户端说明](WEB_CALIBRATION_CLIENT.md)，最新测试范围在AGENTS.md首节。交付`outputs/releases/yinao-calibrator-0.4.3.zip`。Windows与真实机械效果待用户现场测试，不能把虚拟串口结果当作完成实机验收。首版不自动接入聊天调度；不要擅自将其合入P1。
+继续仅在`/home/james/project/Vivis-calibration-web`、`feat/web-calibration`开发，不改主线。综合表情新增家族／子表情、同家族或跨家族复制。用户最后确认每项description必填，包括单子表情；草稿可不完整，正式保存提示补齐。库升级2.0，原库迁移保留数据；描述与稳定ID随JSON保存，后续模型调用尚未接入P1。结构与验收见[表情库说明](WEB_CALIBRATION_EXPRESSION_LIBRARY.md)。真机动画保留0.4.3准备／播放流程并支持具体子表情，说明见[动画说明](WEB_CALIBRATION_ANIMATION.md)，总览见[客户端说明](WEB_CALIBRATION_CLIENT.md)，最新测试范围在AGENTS.md首节。交付`outputs/releases/yinao-calibrator-0.5.0.zip`。Windows与真实机械效果待用户现场测试，不能把虚拟串口结果当作完成实机验收。首版不自动接入聊天调度；不要擅自将其合入P1。
 
 ## 1. 用户已授权的任务
 

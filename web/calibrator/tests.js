@@ -49,7 +49,7 @@
     const p=C.blankLibrary();eq(p.expressions.map(s=>s.name),['微笑','大笑','悲伤','生气','担忧']);ok(!p.calibration);
     C.setEntry(p,'pose_1',45,true,2050);C.setEntry(p,'pose_1',2,true,2047);
     eq(C.shape(p,'pose_1').positions,[{id:2,position:2047},{id:45,position:2050}]);eq(C.visibleIds(p,'pose_1',[45,3,2],false),[2,45]);eq(C.visibleIds(p,'pose_1',[45,3,2],true),[2,3,45]);
-    eq(Object.keys(p.expressions[0]).sort(),['id','name','posSize','positions']);C.saveShape(p,'pose_1',known);ok(C.saved(p).includes('pose_1'));
+    eq(Object.keys(p.expressions[0]).sort(),['description','familyId','id','name','posSize','positions']);C.describe(p,'pose_1','微笑，适合轻松问候');C.saveShape(p,'pose_1',known);ok(C.saved(p).includes('pose_1'));
   });
   await test('Library add/rename preserves poses and refuses duplicate or empty names',async()=>{
     const p=C.blankLibrary(),id=C.addExpression(p,'期待');C.setEntry(p,id,2,true,2100);C.rename(p,id,'得意');eq(C.shape(p,id).positions,[{id:2,position:2100}]);
@@ -58,17 +58,17 @@
   });
   await test('Partial library downloads require a filename and reopen without losing unfinished work',async()=>{
     const p=C.blankLibrary();await rejects(()=>C.libraryFile(p));p.name='小翌表情库12.3';C.setEntry(p,'pose_2',2,true,2100);
-    const out=C.libraryFile(p),copy=C.importData(JSON.stringify(out),'小翌表情库12.3.json');eq(out.savedExpressions,[]);ok(!Object.hasOwn(out,'name'));eq(C.projectFile(copy),out);eq(copy.name,p.name);
+    const out=C.libraryFile(p,{draft:true}),copy=C.importData(JSON.stringify(out),'小翌表情库12.3.json');eq(out.savedExpressions,[]);ok(!Object.hasOwn(out,'name'));eq(C.projectFile(copy),out);eq(copy.name,p.name);
     await rejects(()=>C.runtime(p,known));C.setEntry(p,'pose_2',2,false,2100);eq(C.shape(p,'pose_2').posSize,0);
   });
   await test('Library imports reject malformed IDs, counts, progress, undefined fields and duplicate names',async()=>{
-    for(const mutate of [p=>p.expressions[0].unused=true,p=>p.expressions[0].posSize=1,p=>p.expressions[1].id='pose_1',p=>p.expressions[1].name='微笑',p=>p.savedExpressions=['missing'],p=>p.version='2.0.0']){
+    for(const mutate of [p=>p.expressions[0].unused=true,p=>p.expressions[0].posSize=1,p=>p.expressions[1].id='pose_1',p=>p.expressions[1].name='微笑',p=>p.savedExpressions=['missing'],p=>p.version='99.0.0']){
       const p=C.blankLibrary();mutate(p);await rejects(()=>C.importData(JSON.stringify(p),'bad.json'));
     }
   });
   await test('Library endpoint save respects actual bounds; cached files preserve originals for correction',async()=>{
     const p=C.blankLibrary();p.name='未完成';C.setEntry(p,'pose_1',2,true,3000);await rejects(()=>C.saveShape(p,'pose_1',known));
-    eq(C.libraryFile(p).expressions[0].positions[0].position,3000);eq(C.saved(p),[]);
+    eq(C.libraryFile(p,{draft:true}).expressions[0].positions[0].position,3000);eq(C.saved(p),[]);
   });
   await test('A stalled write faults the link without replaying later goals',async()=>{
     const port=new CalibratorDemo.DemoPort(),bus=new I.Bus(port,{timeoutMs:20});await bus.open();const writer=bus.writer;

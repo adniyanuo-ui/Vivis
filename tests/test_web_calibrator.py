@@ -208,6 +208,7 @@ class WebCalibratorTests(unittest.TestCase):
           $('mode-calibration').click();await pause();$('mode-library').click();await pause();
           $('name').value='小翌表情库12.3.json';$('name').dispatchEvent(new Event('change'));
           $('expression-name').value='温和微笑';$('expression-name').dispatchEvent(new Event('change'));
+          for(const e of CalibratorApp.project.expressions)CalibratorCore.describe(CalibratorApp.project,e.id,e.name+'，用于库编辑测试');
           for(const [id,value] of [[45,2050],[2,2100]]){
             document.querySelector(`tr[data-id="${id}"] input[type=checkbox]`).click();await pause();
             const n=document.querySelector(`input[data-position="${id}"]`);n.value=value;n.dispatchEvent(new Event('change'));
@@ -215,21 +216,21 @@ class WebCalibratorTests(unittest.TestCase):
           $('save-shape').click();await pause();const onlySelected=document.querySelectorAll('#axes tr').length===2;
           $('add-expression').click();await pause();$('expression-name').value='期待';$('expression-name').dispatchEvent(new Event('change'));
           document.querySelector('tr[data-id="3"] input[type=checkbox]').click();await pause();
-          // Unfinished last expression is included in the downloadable library.
-          $('export').click();await pause();
+          // Unsaved pose edits remain in the file; all descriptions must be present.
+          $('expression-description').value='期待的表情，用于等待好消息';$('expression-description').dispatchEvent(new Event('input'));$('export').click();await pause();
           $('mode-calibration').click();await pause();const calibrationUntouched=CalibratorApp.project.calibration.blendShapes.every(s=>s.posSize===0);
           $('mode-library').click();await pause();
           return {namedFirst,onlySelected,calibrationUntouched,shape:CalibratorApp.shape,hidden:[$('export').hidden,$('show-all-label').hidden],writes:CalibratorApp.ctrl.bus.port.writes.length,error:$('error').hidden?null:$('error').textContent};
         })()""")
-        self.assertEqual(result,dict(namedFirst=True,onlySelected=True,calibrationUntouched=True,shape='pose_6',hidden=[False,False],writes=0,error=None))
+        self.assertTrue(result.pop('shape').startswith('pose_'));self.assertEqual(result,dict(namedFirst=True,onlySelected=True,calibrationUntouched=True,hidden=[False,False],writes=0,error=None))
         file=directory/'小翌表情库12.3.json'
         end=time.monotonic()+5
         while not file.exists() and time.monotonic()<end:time.sleep(.03)
-        raw=json.loads(file.read_text());self.assertEqual(raw['schema'],'yinao-expression-library-1.0');self.assertNotIn('calibration',raw);self.assertNotIn('name',raw)
+        raw=json.loads(file.read_text());self.assertEqual(raw['schema'],'yinao-expression-library-2.0');self.assertNotIn('calibration',raw);self.assertNotIn('name',raw)
         self.assertEqual(len(raw['expressions']),6);self.assertEqual(raw['expressions'][0]['name'],'温和微笑')
         self.assertEqual(raw['expressions'][0]['positions'],[dict(id=2,position=2100),dict(id=45,position=2050)])
         self.assertEqual(raw['savedExpressions'],['pose_1']);self.assertEqual(raw['expressions'][5]['posSize'],1)
-        self.assertTrue(all(set(s)=={'id','name','posSize','positions'} for s in raw['expressions']))
+        self.assertTrue(all(set(s)=={'id','familyId','name','description','posSize','positions'} for s in raw['expressions']))
         self.open();doc=b.call('DOM.getDocument')['root']['nodeId'];field=b.call('DOM.querySelector',dict(nodeId=doc,selector='#import'))['nodeId']
         b.call('DOM.setFileInputFiles',dict(nodeId=field,files=[str(file)]));time.sleep(.15)
         edited=b.evaluate("""(async()=>{
@@ -765,7 +766,7 @@ class WebCalibratorTests(unittest.TestCase):
               $('save-shape').click();await pause(20);const basic=structuredClone(CalibratorApp.project);for(const s of basic.calibration.blendShapes)C.saveShape(basic,s.shape,CalibratorApp.ctrl.states);const exported=C.runtime(basic,CalibratorApp.ctrl.states);
               $('mode-library').click();await pause(30);$('name').value='通用表情库';$('name').dispatchEvent(new Event('change'));const libraryRows=[...$('axes').children].map(r=>Number(r.dataset.id));
               for(const [id,position]of [[ids[0],2111],[ids.at(-1),2190]]){document.querySelector(`tr[data-id="${id}"] input[type=checkbox]`).click();await pause(20);const input=document.querySelector(`input[data-position="${id}"]`);input.value=position;input.dispatchEvent(new Event('change'));}
-              $('save-shape').click();await pause(20);const library=C.libraryFile(CalibratorApp.project),result={rows,labels,libraryRows,positions:exported.blendShapes[0].positions,libraryPositions:library.expressions[0].positions,outputKeys:Object.keys(exported).sort(),writes:p.writes.length,rolesBundled:!!CALIBRATOR_DATA.roles,error:$('error').hidden?null:$('error').textContent};await CalibratorApp.ctrl.disconnect();return result;
+              for(const e of CalibratorApp.project.expressions)C.describe(CalibratorApp.project,e.id,e.name+'，用于多设备测试');$('save-shape').click();await pause(20);const library=C.libraryFile(CalibratorApp.project),result={rows,labels,libraryRows,positions:exported.blendShapes[0].positions,libraryPositions:library.expressions[0].positions,outputKeys:Object.keys(exported).sort(),writes:p.writes.length,rolesBundled:!!CALIBRATOR_DATA.roles,error:$('error').hidden?null:$('error').textContent};await CalibratorApp.ctrl.disconnect();return result;
             })()""".replace('IDS',json.dumps(ids)))
             with self.subTest(ids=ids):
                 self.assertEqual(r['rows'],ids);self.assertEqual(r['libraryRows'],ids);self.assertEqual(r['labels'],[f'ID {sid}' for sid in ids]);self.assertEqual(r['writes'],0);self.assertFalse(r['rolesBundled']);self.assertIsNone(r['error'])
@@ -801,7 +802,7 @@ class WebCalibratorTests(unittest.TestCase):
         evidence=[]
         for library in [False,True]:
             self.open();b=self.browser
-            source=b.evaluate("""(()=>{const C=CalibratorCore,p=LIBRARY?C.blankLibrary():C.blank(),s=C.entries(p)[0];C.setEntry(p,C.key(s),31,true,2120);C.setEntry(p,C.key(s),99,true,2220);if(LIBRARY){p.name='旧表情库';p.savedExpressions=[s.id];p.limits=[{id:31,min:1900,max:2500},{id:99,min:1900,max:2500}];return p;}return p.calibration;})()""".replace('LIBRARY',str(library).lower()))
+            source=b.evaluate("""(()=>{const C=CalibratorCore,p=LIBRARY?C.blankLibrary():C.blank(),s=C.entries(p)[0];C.setEntry(p,C.key(s),31,true,2120);C.setEntry(p,C.key(s),99,true,2220);if(LIBRARY){C.describe(p,s.id,'历史表情，用于缺失ID的导入校验');p.name='旧表情库';p.savedExpressions=[s.id];p.limits=[{id:31,min:1900,max:2500},{id:99,min:1900,max:2500}];return p;}return p.calibration;})()""".replace('LIBRARY',str(library).lower()))
             path=self.folder/('old_library_missing_id.json' if library else 'old_calibration_missing_id.json');path.write_text(json.dumps(source,ensure_ascii=False,indent=2))
             b.evaluate("""(async()=>{CalibratorApp.ctrl.options.probeTimeoutMs=2;await CalibratorApp.ctrl.connect(new CalibratorDemo.DemoPort({devices:[{id:4,model:521,min:1900,max:2500},{id:31,model:10760,min:1900,max:2500}]}));document.getElementById('new').click();await new Promise(r=>setTimeout(r,30));})()""")
             doc=b.call('DOM.getDocument')['root']['nodeId'];field=b.call('DOM.querySelector',dict(nodeId=doc,selector='#import'))['nodeId'];b.call('DOM.setFileInputFiles',dict(nodeId=field,files=[str(path)]));time.sleep(.15)
